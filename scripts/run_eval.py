@@ -20,13 +20,17 @@ from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
-from compliance_mapper.db import connect
+from compliance_mapper.contracts import SearchFn
+from compliance_mapper.db import Connection, connect
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
 from compliance_mapper.eval_cases import EvalCase, build_eval_cases
+from compliance_mapper.fulltext import DEFAULT_NORMALIZATION, make_fulltext_search
+from compliance_mapper.hybrid import DEFAULT_DEPTH, make_hybrid_search
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
 from compliance_mapper.nist_oscal import read_statements, title_plus_statement
 from compliance_mapper.numpy_search import make_numpy_search
 from compliance_mapper.records import read_sections, read_topics
+from compliance_mapper.rrf import DEFAULT_RRF_K
 from compliance_mapper.runner import format_table, run_eval, write_result
 from compliance_mapper.search import make_db_search
 from compliance_mapper.splits import SPLIT_PARTS, file_sha256, find_split, select_case_ids
@@ -46,6 +50,14 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--backend", required=True, choices=["numpy", "db"])
     parser.add_argument("--embedder", required=True, choices=["fake", "bge-m3"])
     parser.add_argument("--limit", type=int, default=None, help="only the first N cases")
+    parser.add_argument("--method", choices=["dense", "fulltext", "hybrid"], default="dense")
+    parser.add_argument("--rrf-k", type=int, default=DEFAULT_RRF_K, help="hybrid: RRF k")
+    parser.add_argument(
+        "--depth", type=int, default=DEFAULT_DEPTH, help="hybrid: candidates per list"
+    )
+    parser.add_argument(
+        "--fts-normalization", type=int, default=DEFAULT_NORMALIZATION, help="ts_rank flag"
+    )
     parser.add_argument(
         "--split",
         required=True,
@@ -109,6 +121,33 @@ def print_memory() -> None:
     if mps is not None:
         line += f", MPS allocated: {mps:.0f} MB"
     print(line)
+
+
+def method_config(args: argparse.Namespace) -> dict[str, Any]:
+    """The search method and its settings, recorded in the result and in dev-trials.log."""
+    if args.method == "dense":
+        return {"method": "dense"}
+    if args.method == "fulltext":
+        return {"method": "fulltext", "fts_normalization": args.fts_normalization}
+    return {
+        "method": "hybrid",
+        "rrf_k": args.rrf_k,
+        "depth": args.depth,
+        "fts_normalization": args.fts_normalization,
+    }
+
+
+def make_search(
+    conn: Connection, embedder: Embedder, model_name: str, args: argparse.Namespace
+) -> SearchFn:
+    """Build the chosen database search: dense, full-text only, or the RRF hybrid."""
+    if args.method == "dense":
+        return make_db_search(conn, embedder, model_name)
+    if args.method == "fulltext":
+        return make_fulltext_search(conn, model_name, args.fts_normalization)
+    return make_hybrid_search(
+        conn, embedder, model_name, args.rrf_k, args.depth, args.fts_normalization
+    )
 
 
 def apply_split(
@@ -197,23 +236,28 @@ def main(argv: list[str] | None = None) -> int:
     cases = apply_query_text(cases, args.query_text, args.standard)
     cases, split_info = apply_split(cases, args)
 
-    embedder = make_embedder(args.embedder)
+    # Full-text search never embeds anything, so do not load a model for it (8 GB RAM);
+    # it still reads the rows stored for args.embedder's model name.
+    embedder = FakeEmbedder() if args.method == "fulltext" else make_embedder(args.embedder)
     model_name = model_name_for(args.embedder)
     run_config: dict[str, Any] = {
         "search": args.backend,
         "model": model_name,
         "query_text": args.query_text,
         "split": split_info,
+        **method_config(args),
     }
     results_dir = args.results_dir / "test" if args.split == "test" else args.results_dir
     output_path = results_dir / f"{args.run_name}.json"
 
     if args.backend == "numpy":
+        if args.method != "dense":
+            raise SystemExit("the numpy backend only implements --method dense")
         search_fn = make_numpy_search(read_topics(topics_path), sections, embedder)
         result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
     else:
         with connect() as conn:
-            search_fn = make_db_search(conn, embedder, model_name)
+            search_fn = make_search(conn, embedder, model_name, args)
             result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
 
     write_result(result, output_path)

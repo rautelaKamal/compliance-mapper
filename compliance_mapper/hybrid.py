@@ -1,0 +1,49 @@
+"""Hybrid search: dense (meaning) + full-text (words), fused with RRF.
+
+For each query:
+1. take the top `depth` topics from the dense search and from the full-text search,
+   both reading only the 'exclude:<X>' variant;
+2. fuse the two ranked lists with Reciprocal Rank Fusion (compliance_mapper.rrf);
+3. return the top k fused topics, with the RRF score as the score.
+
+`depth` is how far down each list RRF looks. It is at least k, so the result has
+min(k, topics) entries whenever the dense list is complete.
+"""
+
+from compliance_mapper.contracts import SearchFn
+from compliance_mapper.db import Connection
+from compliance_mapper.embedding import Embedder
+from compliance_mapper.fulltext import DEFAULT_NORMALIZATION, make_fulltext_search
+from compliance_mapper.rrf import DEFAULT_RRF_K, rrf_fuse
+from compliance_mapper.search import make_db_search
+
+DEFAULT_DEPTH = 50
+
+
+def ids_only(results: list[tuple[str, float]]) -> list[str]:
+    """Drop the scores: RRF only uses the order."""
+    return [cre_id for cre_id, _score in results]
+
+
+def make_hybrid_search(
+    conn: Connection,
+    embedder: Embedder,
+    model_name: str,
+    rrf_k: int = DEFAULT_RRF_K,
+    depth: int = DEFAULT_DEPTH,
+    normalization: int = DEFAULT_NORMALIZATION,
+) -> SearchFn:
+    """Return a search function that fuses dense and full-text rankings with RRF."""
+    dense = make_db_search(conn, embedder, model_name)
+    keywords = make_fulltext_search(conn, model_name, normalization)
+
+    def search(query_text: str, k: int, exclude_standard: str) -> list[tuple[str, float]]:
+        """Return up to k (cre_id, RRF score) pairs, best first."""
+        if k < 0:
+            raise ValueError(f"k must be >= 0, got {k}")
+        n = max(depth, k)
+        dense_ids = ids_only(dense(query_text, n, exclude_standard))
+        keyword_ids = ids_only(keywords(query_text, n, exclude_standard))
+        return rrf_fuse([dense_ids, keyword_ids], top_n=k, k=rrf_k)
+
+    return search

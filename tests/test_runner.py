@@ -202,6 +202,7 @@ def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture
         "k_max": 10,
         "query_text": "section",
         "split": result["config"]["split"],
+        "method": "dense",
     }
     assert result["config"]["split"]["part"] == "all"
     assert len(result["config"]["split"]["sha256"]) == 64

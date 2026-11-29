@@ -49,10 +49,12 @@ STEPS: list[tuple[str, str, dict[str, str]]] = [
 ]
 # Steps written down BEFORE they were run (owner's rule: one pre-declared hybrid variant,
 # judged by the same rules, logged whatever the result, no further hybrid variants).
-DECLARED: list[tuple[str, str, str, dict[str, str]]] = [
+# (label, declared on, short change for the table, full declaration, runs)
+DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
     (
         "step 1b",
         "2026-11-29",
+        "step 1, but the full-text side uses the title only (pre-declared)",
         "Pre-declared hybrid variant: the FULL-TEXT side uses the title only (the first line "
         "of the query; for NIST that is the OpenCRE title, for ISO 27001 and CWE the query "
         "has one line, so it is unchanged); the DENSE side is unchanged (NIST: title + OSCAL "
@@ -146,7 +148,7 @@ def main() -> int:
     rows = []
     baseline = sets_for(STEPS[0][2])
     previous_kept = baseline
-    run_steps = STEPS + [(label, text, runs) for label, _date, text, runs in DECLARED]
+    run_steps = STEPS + [(label, short, runs) for label, _date, short, _text, runs in DECLARED]
     for label, change, runs in run_steps:
         if not has_results(runs):
             continue
@@ -192,7 +194,7 @@ def main() -> int:
         *[
             f"- **{label}** (declared {date}; "
             f"{'run, see table above' if has_results(runs) else 'not run yet'}): {text}"
-            for label, date, text, runs in DECLARED
+            for label, date, _short, text, runs in DECLARED
         ],
         "",
         "## Per set, vs baseline (paired recall@5 difference)",

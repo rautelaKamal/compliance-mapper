@@ -4,8 +4,7 @@ Written in week-2 step 0.6, **before any week-2 change**. These rules decide wha
 as a result and what counts as an improvement. After week 2 starts they can only change
 with a dated entry in the change log at the bottom saying what changed and why.
 
-Status: **draft for the owner's review.** Week 2 does not start until it is approved.
-Items marked **[decision needed]** are proposals.
+Status: **approved by the owner on 2026-11-29**, with the edits listed in the change log.
 
 Counts quoted here come from scripts: `docs/case-counts.md` (`scripts/count_cases.py`),
 `splits/*.json` (`scripts/make_splits.py`) and `docs/WEEK-1-RESULTS.md`
@@ -56,20 +55,21 @@ at least 100 expert cases** (at least 200 in total).
 | ASVS | 277 | 138 / 139 | **easy case**: reported separately, never the headline (its wording echoes the CRE names; `docs/leakage-report.md`) |
 | ISO 27001 | 93 | — | cannot be official alone |
 | CWE | 116 | — | cannot be official alone |
-| ISO 27001 + CWE, pooled | 209 | 104 / 105 | **[decision needed]** see below |
+| ISO 27001 + CWE, pooled | 209 | 104 / 105 | **secondary test set** (below) |
 
-**[decision needed] ISO 27001 + CWE.** Neither qualifies alone. Two options:
+**ISO 27001 + CWE: pooled secondary test set** (option (a), chosen by the owner).
 
-- **(a) Recommended: a pooled secondary test set.** The split is already fixed in
-  `splits/pool-iso-27001-cwe.json` (104 dev / 105 test). Each case is searched with its own
-  standard held out (`exclude:ISO 27001` or `exclude:CWE`); only the scoring is pooled.
-  It is reported next to NIST, never instead of it. Why: it checks that week-2 changes
-  are not tuned to NIST's wording.
-- **(b) Dev-only tuning data.** All 209 cases are used for tuning, and no test score is
-  reported for them.
-
-Under either option NIST stays the headline. Pooled scoring and the two extra embedding
-variants are not built yet; they would be added before their first use.
+- The split is fixed in `splits/pool-iso-27001-cwe.json` (104 dev / 105 test). Each case
+  is searched with its own standard held out (`exclude:ISO 27001` or `exclude:CWE`); only
+  the scoring is pooled.
+- It is reported **next to NIST, never instead of it**. NIST stays the headline.
+- It is a **"no regression" check, not proof of gains**. With about 105 cases its 95% CI
+  is wide (roughly ±0.06–0.09 on recall@5, depending on the level), so only large changes
+  can show up in it.
+- Limits of its queries: **CWE queries are titles only** (OpenCRE gives CWE entries as
+  names, e.g. "Missing Encryption of Sensitive Data"). **ISO 27001 statements cannot be
+  added**: the standard's text is copyrighted, so its queries stay the short OpenCRE
+  section text.
 
 ## 4. Dev/test split
 
@@ -78,10 +78,13 @@ variants are not built yet; they would be added before their first use.
   pool by standard (`compliance_mapper/splits.py`). The split files are committed and
   never regenerated (`scripts/make_splits.py` refuses to overwrite).
 - **All week-2+ tuning, comparisons and choices use the DEV half only.**
-- **The TEST half is scored once at the end of each week**, with settings frozen
-  beforehand, and is never used to choose settings. `run_eval --split test` refuses to
-  run without `--final-test-run`. Test results go to `results/test/`, and each run is
-  appended to `results/test/test-runs.log`.
+- **Each TEST half (NIST, and the pooled ISO 27001 + CWE) is scored exactly once, at
+  the end of the project**, with the final configuration chosen on DEV. It is never used
+  to choose settings. **All weekly results are DEV only.**
+- `run_eval --split test` refuses to run without `--final-test-run` and a `--reason`.
+  Test results go to `results/test/`, and every test run is appended to
+  `results/test/test-runs.log` with its reason. A test run outside the one final
+  confirmation must also get a change-log entry here explaining why.
 - Every result file records which split it used: part, split file and its SHA-256
   (`config.split`).
 - Honest caveat: in week 1, before the split existed, all 300 NIST cases were scored,
@@ -92,7 +95,8 @@ variants are not built yet; they would be added before their first use.
 ## 5. Official metric
 
 - **Headline: recall@5 on the NIST TEST half, with its 95% bootstrap CI**, using the
-  official query text (§2). The TEST half is scored only at the end of each week.
+  official query text (§2), measured once at the end of the project (§4). Until then,
+  every reported number is a DEV number and is labelled as one.
 - recall@k = share of a case's gold topics that are in the top k, averaged over cases. Every
   NIST case has exactly one gold topic, so it equals "was the right topic in the top 5".
 - Also shown in every results row, never as the headline: recall@1, recall@10 and MRR,
@@ -105,12 +109,17 @@ variants are not built yet; they would be added before their first use.
   in each result file).
 - Two runs on the **same cases** are compared with a **paired bootstrap** of the per-case
   differences (B − A), with cases matched by `case_id` (`scripts/compare_runs.py`).
-- **A change counts as an improvement only if the paired 95% CI of the difference in
-  recall@5 on DEV excludes zero (is entirely above 0).** If it includes zero, the result
-  is "no clear difference". If it is entirely below zero, the change is worse.
-- In week 2, each change is measured on DEV against the week-1 baseline
-  (`results/w2_dev_baseline_nist_title-statement.json`). The difference from the previous
-  step is also shown, for information. The ablation table has one row per step.
+- Decisions use the **combined DEV set**: NIST dev (150) + pool dev (104) = **254 cases**.
+  NIST dev and pool dev are also shown separately in every row.
+- **Keep or drop a step:** a step is kept only if its paired 95% CI of the recall@5
+  difference **vs the PREVIOUS kept step** on combined DEV is **not entirely below zero**
+  (that is, it does not clearly make things worse).
+- **Claiming an improvement:** a change counts as an improvement only if the paired 95%
+  CI of the recall@5 difference **vs the DEV baseline** (week-1 dense search, official
+  query text) is **entirely above zero**. If it includes zero, the verdict is "no clear
+  difference".
+- The ablation table (`docs/ABLATION.md`, generated) shows both differences for every
+  step: vs previous and vs baseline, each with its paired CI.
 
 ## 7. Diagnostics (never the headline)
 
@@ -125,20 +134,57 @@ are never used to claim an improvement.
   (case-insensitive).
 - **NIST title-only row** and the **ASVS easy-case row**.
 
-## 8. Week-2 procedure (after approval)
+## 8. Multiple comparisons
 
-One change at a time, each measured on DEV against the baseline with paired CIs:
+With many ablations and settings, some "wins" will be luck: at 95%, about 1 in 20
+comparisons of two equally good settings will still look like a clear difference. To
+keep that visible:
+
+- **Every setting tried is logged**, including failures and dead ends: RRF k, full-text
+  vs vector weighting, candidate depth, reranker top-N, confidence threshold, verifier
+  prompt. `run_eval` appends one line per DEV run to `results/dev-trials.log`
+  automatically (time, run name, full config, recall@5 and CI), so nothing tried can be
+  left out.
+- The final configuration is picked on DEV and **confirmed once on TEST** (§4). A DEV
+  win that does not hold up on TEST is reported as such.
+
+## 9. Owner-written plain-English rules (planned for weeks 3–4)
+
+- About **30 hand-written plain-English rules** (e.g. "All admin logins need an OTP"),
+  each with its expected topic(s) **labelled before anything is run on them**. The
+  labels are committed first, so they cannot be adjusted to fit the output.
+- Reported **separately** from the NIST and pooled numbers, with their limits stated:
+  the set is small (wide CIs) and written by the owner, who also built the system.
+
+## 10. Week-2 procedure
+
+One change at a time, each measured on combined DEV with paired CIs vs the previous step
+and vs the baseline (§6):
 
 1. Postgres full-text search + hand-written RRF hybrid.
 2. Near-miss diagnostic column.
 3. bge-reranker.
 4. LLM verifier (Gemini free tier, Groq fallback), last.
 
-At the end of the week: one TEST-half run with frozen settings, and the ablation table
-updated.
+At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
 
 ---
 
 ## Change log
 
 - 2026-11-29 — first version (week-2 step 0.6), before any week-2 change.
+- 2026-11-29 — owner approval, with five edits:
+  1. ISO 27001 + CWE: option (a), a pooled secondary test set, reported next to NIST and
+     never instead of it; noted as a no-regression check with a wide CI; noted that CWE
+     queries are titles only and ISO statements cannot be added (copyright). (§3)
+  2. Each test half (NIST, pooled ISO+CWE) is run exactly once, at the end of the
+     project, with the final configuration chosen on DEV; weekly results are DEV only;
+     every test run is logged with its reason. (§4, §5)
+  3. Keep/drop decisions use the combined DEV set (254 cases), with NIST dev and pool dev
+     shown separately; a step is kept unless its paired recall@5 CI vs the previous step
+     is entirely below zero; improvement claims are vs the DEV baseline; both
+     differences are shown in the ablation table. (§6)
+  4. Multiple comparisons: every setting tried is appended to `results/dev-trials.log`;
+     the final configuration is picked on DEV and confirmed once on TEST. (§8)
+  5. Plan for weeks 3–4: about 30 owner-written plain-English rules, labelled before
+     anything is run, reported separately with their limits. (§9)

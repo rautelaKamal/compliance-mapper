@@ -63,7 +63,7 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
 - Read `docs/EVAL-RULES.md` before running or comparing any eval. It can only change
   with a dated change-log entry.
 - Tune and compare on the **DEV** half only (`--split dev`). The **TEST** half
-  (`--split test --final-test-run`) is scored once at the end of each week with frozen
+  (`--split test --final-test-run --reason ...`) is scored exactly once, at the end of the project, with the final
   settings, and never used to choose settings. Never regenerate `splits/*.json`.
 - Headline = recall@5 on the NIST TEST half with its 95% CI; NIST query text =
   title + OSCAL statement. ASVS is the "easy case", reported separately.

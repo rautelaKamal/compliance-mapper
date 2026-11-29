@@ -264,13 +264,15 @@ def test_cli_test_half_is_locked_without_the_flag(tmp_path: Path) -> None:
 
 
 def test_cli_final_test_run_goes_to_results_test_and_is_logged(tmp_path: Path) -> None:
-    path = run_cli(tmp_path, "weekly", "--split", "test", "--final-test-run")
+    path = run_cli(
+        tmp_path, "weekly", "--split", "test", "--final-test-run", "--reason", "unit test"
+    )
     result = json.loads(path.read_text(encoding="utf-8"))
     split = json.loads((FIXTURE / "splits" / "asvs.json").read_text(encoding="utf-8"))
     assert path.parent == tmp_path / "test"
     assert [c["case_id"] for c in result["cases"]] == split["test"]
     log = (tmp_path / "test" / "test-runs.log").read_text(encoding="utf-8")
-    assert "\tweekly\t" in log
+    assert "\tweekly\t" in log and "reason=unit test" in log
 
 
 def test_cli_dev_split_scores_only_dev_cases(tmp_path: Path) -> None:
@@ -278,3 +280,17 @@ def test_cli_dev_split_scores_only_dev_cases(tmp_path: Path) -> None:
     split = json.loads((FIXTURE / "splits" / "asvs.json").read_text(encoding="utf-8"))
     result = json.loads(path.read_text(encoding="utf-8"))
     assert [c["case_id"] for c in result["cases"]] == split["dev"]
+
+
+def test_cli_test_run_needs_a_reason(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="reason"):
+        run_cli(tmp_path, "no-reason", "--split", "test", "--final-test-run")
+
+
+def test_cli_dev_runs_are_logged_as_trials(tmp_path: Path) -> None:
+    run_cli(tmp_path, "trial-1", "--split", "dev")
+    run_cli(tmp_path, "trial-2", "--split", "dev")
+    run_cli(tmp_path, "not-a-trial", "--split", "all")
+    lines = (tmp_path / "dev-trials.log").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(x)["run_name"] for x in lines] == ["trial-1", "trial-2"]
+    assert json.loads(lines[0])["config"]["split"]["part"] == "dev"

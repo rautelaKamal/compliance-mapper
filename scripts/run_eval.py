@@ -14,6 +14,7 @@ not make the result file differ between runs.
 """
 
 import argparse
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -54,7 +55,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--final-test-run",
         action="store_true",
-        help="required with --split test: the once-a-week scoring of the locked test half",
+        help="required with --split test: the once-per-project scoring of the locked test half",
+    )
+    parser.add_argument(
+        "--reason", default="", help="required with --final-test-run: why the test half is run"
     )
     parser.add_argument(
         "--splits-dir", type=Path, default=config.REPO_ROOT / "splits", help="split files"
@@ -116,7 +120,9 @@ def apply_split(
     to results/test/ and are logged in results/test/test-runs.log.
     """
     if args.split == "test" and not args.final_test_run:
-        raise SystemExit("the TEST half is locked: add --final-test-run (once a week only)")
+        raise SystemExit("the TEST half is locked: add --final-test-run (once per project)")
+    if args.split == "test" and not args.reason.strip():
+        raise SystemExit("a TEST run needs --reason (it is written to results/test/test-runs.log)")
     path, split = find_split(args.splits_dir, args.standard)
     keep = select_case_ids(split, args.split)
     known = {c.case_id for c in cases}
@@ -134,13 +140,33 @@ def apply_split(
     return [c for c in cases if c.case_id in keep], info
 
 
-def log_test_run(results_dir: Path, run_name: str, metrics: dict[str, Any]) -> None:
+def log_dev_trial(results_dir: Path, result: dict[str, Any]) -> None:
+    """Append one JSON line per DEV run to results/dev-trials.log (EVAL-RULES section 8).
+
+    Every setting tried is recorded automatically, failures included, so the number of
+    comparisons behind any "win" is always visible.
+    """
+    line = {
+        "time": datetime.now(UTC).isoformat(timespec="seconds"),
+        "run_name": result["run_name"],
+        "config": result["config"],
+        "n_cases": result["metrics"]["n_cases"],
+        "recall@5": result["metrics"]["recall@5"],
+        "recall@5_ci": result["metrics_ci"]["recall@5"],
+    }
+    log = results_dir / "dev-trials.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(line, sort_keys=True) + "\n")
+
+
+def log_test_run(results_dir: Path, run_name: str, metrics: dict[str, Any], reason: str) -> None:
     """Append one line per TEST-half run, so every look at the test half is on record."""
     log = results_dir / "test" / "test-runs.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).isoformat(timespec="seconds")
     with log.open("a", encoding="utf-8") as f:
-        f.write(f"{stamp}\t{run_name}\trecall@5={metrics['recall@5']:.4f}\n")
+        f.write(f"{stamp}\t{run_name}\trecall@5={metrics['recall@5']:.4f}\treason={reason}\n")
 
 
 def apply_query_text(cases: list[EvalCase], mode: str, standard: str) -> list[EvalCase]:
@@ -192,7 +218,9 @@ def main(argv: list[str] | None = None) -> int:
 
     write_result(result, output_path)
     if args.split == "test":
-        log_test_run(args.results_dir, args.run_name, result["metrics"])
+        log_test_run(args.results_dir, args.run_name, result["metrics"], args.reason)
+    if args.split == "dev":
+        log_dev_trial(args.results_dir, result)
     print(format_table(result), end="")
     print(f"wrote {output_path}")
     print_memory()

@@ -2,8 +2,8 @@
 
 - Each split is 50/50 with a fixed seed, stratified where possible (NIST by control
   family, ASVS by chapter), so dev and test cover the same kinds of requirements.
-- Week-2+ tuning and comparisons use the DEV half only. The TEST half is scored once at
-  the end of each week and never used to choose settings.
+- Week-2+ tuning and comparisons use the DEV half only. The TEST half is scored exactly
+  once, at the end of the project, and never used to choose settings.
 - Splits are written to committed files (splits/*.json) once, so they never change when
   OpenCRE's data changes. Cases that appear later are in neither half and are reported.
 """

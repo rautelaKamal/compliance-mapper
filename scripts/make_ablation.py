@@ -67,6 +67,31 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
             CWE: "w2_dev_s1b_hybrid-rrf60-fts-title_cwe",
         },
     ),
+    (
+        "step 3",
+        "2026-11-29",
+        "step 1b + re-rank its top 50 with BAAI/bge-reranker-base (pre-declared)",
+        "Re-rank with a cross-encoder. Retriever = the configuration currently kept in "
+        "this table: **step 1b** (RRF k=60, depth 50, of dense bge-m3 on the full query and "
+        "Postgres full-text on the title only; NIST query = title + OSCAL statement). Each "
+        "DEV query's top-50 candidates are cached to disk first (scripts.cache_candidates, "
+        "bge-m3 only), then bge-m3 is gone (separate process) before the reranker is "
+        "loaded. Reranker: **BAAI/bge-reranker-base**, Hugging Face revision 2cfc18c, "
+        "12-layer XLM-RoBERTa, 1,112 MB fp32 weights (~556 MB in fp16 on MPS), MIT, "
+        "English + Chinese. Chosen over BAAI/bge-reranker-v2-m3 (2,271 MB, 24 layers): it "
+        "is the smallest bge reranker, half the memory and about half the compute, and "
+        "our texts are English, so v2-m3's multilingual training adds nothing; the laptop "
+        "has 8 GB. Top-N = 50: all cached candidates are re-ranked, the final top 10 is "
+        "scored. Input: at most 512 tokens per pair (the model's limit); the query keeps "
+        "at most 256 tokens and the topic text gets the rest (512 - 4 special tokens - "
+        "query tokens), both cut from the end; the same rule for every run, with the cut "
+        "counts reported. Judged on combined DEV vs step 1b and vs the baseline, same rules.",
+        {
+            NIST: "w2_dev_s3_rerank-base-top50_nist-800-53-v5",
+            ISO: "w2_dev_s3_rerank-base-top50_iso-27001",
+            CWE: "w2_dev_s3_rerank-base-top50_cwe",
+        },
+    ),
 ]
 
 # Settings tried that are not steps (shown for the multiple-comparisons record).

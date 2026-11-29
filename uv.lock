@@ -116,6 +116,7 @@ dependencies = [
 [package.optional-dependencies]
 embed = [
     { name = "sentence-transformers" },
+    { name = "transformers" },
 ]
 
 [package.dev-dependencies]
@@ -130,6 +131,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sentence-transformers", marker = "extra == 'embed'", specifier = ">=6.3.0" },
+    { name = "transformers", marker = "extra == 'embed'", specifier = ">=5.0" },
 ]
 provides-extras = ["embed"]
 

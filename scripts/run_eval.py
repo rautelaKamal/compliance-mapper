@@ -25,7 +25,7 @@ from compliance_mapper.db import Connection, connect
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
 from compliance_mapper.eval_cases import EvalCase, build_eval_cases
 from compliance_mapper.fulltext import DEFAULT_NORMALIZATION, make_fulltext_search
-from compliance_mapper.hybrid import DEFAULT_DEPTH, make_hybrid_search
+from compliance_mapper.hybrid import DEFAULT_DEPTH, first_line, make_hybrid_search, same_text
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
 from compliance_mapper.nist_oscal import read_statements, title_plus_statement
 from compliance_mapper.numpy_search import make_numpy_search
@@ -36,6 +36,7 @@ from compliance_mapper.search import make_db_search
 from compliance_mapper.splits import SPLIT_PARTS, file_sha256, find_split, select_case_ids
 
 K_MAX = 10
+KEYWORD_QUERIES = {"same": same_text, "title": first_line}
 QUERY_SECTION = "section"
 QUERY_TITLE_STATEMENT = "title+statement"
 NIST = "NIST 800-53 v5"
@@ -57,6 +58,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--fts-normalization", type=int, default=DEFAULT_NORMALIZATION, help="ts_rank flag"
+    )
+    parser.add_argument(
+        "--fulltext-query",
+        choices=list(KEYWORD_QUERIES),
+        default="same",
+        help="hybrid: full-text side sees the whole query (same) or its first line (title)",
     )
     parser.add_argument(
         "--split",
@@ -134,6 +141,7 @@ def method_config(args: argparse.Namespace) -> dict[str, Any]:
         "rrf_k": args.rrf_k,
         "depth": args.depth,
         "fts_normalization": args.fts_normalization,
+        "fulltext_query": args.fulltext_query,
     }
 
 
@@ -146,7 +154,13 @@ def make_search(
     if args.method == "fulltext":
         return make_fulltext_search(conn, model_name, args.fts_normalization)
     return make_hybrid_search(
-        conn, embedder, model_name, args.rrf_k, args.depth, args.fts_normalization
+        conn,
+        embedder,
+        model_name,
+        args.rrf_k,
+        args.depth,
+        args.fts_normalization,
+        KEYWORD_QUERIES[args.fulltext_query],
     )
 
 

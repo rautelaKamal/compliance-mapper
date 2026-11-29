@@ -6,7 +6,7 @@ from compliance_mapper.db import Connection
 from compliance_mapper.embed_topics import embed_variant
 from compliance_mapper.embedding import FakeEmbedder
 from compliance_mapper.fulltext import make_fulltext_search
-from compliance_mapper.hybrid import make_hybrid_search
+from compliance_mapper.hybrid import first_line, make_hybrid_search
 from compliance_mapper.rrf import rrf_fuse
 from compliance_mapper.search import make_db_search
 
@@ -56,3 +56,25 @@ def test_hybrid_equals_rrf_of_its_two_parts(embedded: Connection) -> None:
     words = [c for c, _ in make_fulltext_search(embedded, "fake")(query, 5, "ASVS")]
     assert hybrid(query, 3, "ASVS") == rrf_fuse([dense, words], top_n=3, k=60)
     assert len(hybrid(query, 5, "ASVS")) == 5  # dense list is complete -> min(k, n)
+
+
+def test_first_line_is_the_title_of_a_title_plus_statement_query() -> None:
+    assert first_line("AC-1 POLICY AND PROCEDURES\na. Develop a policy.") == (
+        "AC-1 POLICY AND PROCEDURES"
+    )
+    assert first_line("Missing Encryption of Sensitive Data") == (
+        "Missing Encryption of Sensitive Data"
+    )
+
+
+def test_hybrid_title_only_keywords_equals_rrf_of_dense_full_and_keywords_title(
+    embedded: Connection,
+) -> None:
+    embedder = FakeEmbedder()
+    query = "Encrypt data\nadministrative logins need a one-time password"
+    hybrid = make_hybrid_search(
+        embedded, embedder, "fake", rrf_k=60, depth=5, keyword_query=first_line
+    )
+    dense = [c for c, _ in make_db_search(embedded, embedder, "fake")(query, 5, "ASVS")]
+    words = [c for c, _ in make_fulltext_search(embedded, "fake")("Encrypt data", 5, "ASVS")]
+    assert hybrid(query, 3, "ASVS") == rrf_fuse([dense, words], top_n=3, k=60)

@@ -1,0 +1,204 @@
+{
+ "data": [
+  {
+   "doctype": "CRE",
+   "id": "546-564",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "155-155",
+      "name": "Architecture",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Contains"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "486-813",
+      "name": "Configuration",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Contains"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "170-772",
+      "name": "Cryptography",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Contains"
+    }
+   ],
+   "name": "Cross-cutting concerns",
+   "tags": [
+    "family:standard",
+    "maturity:stable",
+    "audience:architect",
+    "source:opencre_master_sheet",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "CRE",
+   "id": "155-155",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "546-564",
+      "name": "Cross-cutting concerns",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Is Part Of"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "326-704",
+      "name": "Architecture/design processes",
+      "tags": [
+       "Architecture"
+      ]
+     },
+     "ltype": "Related"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "820-878",
+      "name": "Document all trust boundaries and significant data flows",
+      "tags": [
+       "Architecture"
+      ]
+     },
+     "ltype": "Related"
+    },
+    {
+     "document": {
+      "doctype": "Standard",
+      "hyperlink": "https://owasp.org/Top10/A04_2021-Insecure_Design/",
+      "id": "OWASP Top 10 2021:A04:Insecure Design:https://owasp.org/Top10/A04_2021-Insecure_Design/",
+      "name": "OWASP Top 10 2021",
+      "section": "Insecure Design",
+      "sectionID": "A04",
+      "tags": [
+       "source:owasp_top_10_2021",
+       "audience:developer",
+       "family:standard",
+       "maturity:stable",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "Architecture",
+   "tags": [
+    "family:standard",
+    "maturity:stable",
+    "audience:architect",
+    "source:opencre_master_sheet",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "CRE",
+   "id": "077-235",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "883-173",
+      "name": "Model hosting supply chain mannagement",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Related"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "768-532",
+      "name": "Model input confidentiality controls",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Related"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "738-144",
+      "name": "Conventional threats to AI input, output and augmentation data",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Is Part Of"
+    },
+    {
+     "document": {
+      "doctype": "Standard",
+      "hyperlink": "https://atlas.mitre.org/techniques/AML.T0037",
+      "id": "MITRE ATLAS:AML.T0037:Data from Local System:https://atlas.mitre.org/techniques/AML.T0037",
+      "name": "MITRE ATLAS",
+      "section": "Data from Local System",
+      "sectionID": "AML.T0037",
+      "tags": [
+       "audience:developer",
+       "source:mitre_atlas",
+       "maturity:stable",
+       "family:standard",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "Model input leak"
+  }
+ ],
+ "page": 1,
+ "total_pages": 1
+}

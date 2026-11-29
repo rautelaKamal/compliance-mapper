@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import compliance_mapper.leakage as lk
 from compliance_mapper.embedding import FakeEmbedder
 from compliance_mapper.leakage import (
     VARIANT_EXCLUDED,
@@ -328,3 +329,30 @@ def test_report_script_end_to_end(tmp_path: Path) -> None:
     # Second run reads every vector from the cache.
     assert report_main(argv) == 0
     assert json.loads(out_json.read_text())["analysis"]["n_texts_embedded"] == 0
+
+
+def _result_with_name_gap(standard: str, words_gap: float | None) -> lk.StandardResult:
+    """Build a StandardResult whose only meaningful number is the name-only words gap."""
+    empty = lk.OverlapSummary(None, None, None, None, None, None, None, None)
+    name_only = lk.OverlapSummary(None, None, None, None, None, None, None, words_gap)
+    return lk.StandardResult(
+        standard=standard,
+        n_cases=0,
+        n_short_cases=0,
+        n_measured_cases=0,
+        n_topics_changed_by_exclusion=0,
+        n_exact_copies=0,
+        leakage_score=None,
+        overlap={lk.VARIANT_EXCLUDED: empty, lk.VARIANT_NAME_ONLY: name_only},
+        cosine={},
+    )
+
+
+def test_name_echo_reads_name_only_content_word_gap_and_ranks() -> None:
+    # A: 0.25 of a section's content words are in its right topic's NAME beyond chance;
+    # B: 0.10; C: not measurable -> ranked last.
+    a = _result_with_name_gap("A", 0.25)
+    b = _result_with_name_gap("B", 0.10)
+    c = _result_with_name_gap("C", None)
+    assert lk.name_echo(a) == 0.25
+    assert lk.rank_by_name_echo([b, c, a]) == [("A", 0.25), ("B", 0.10), ("C", None)]

@@ -12,7 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 # Heavy (torch). Only needed to compute real embeddings; never installed in CI.
 embed = [
-    "sentence-transformers>=3.0",
+    "sentence-transformers>=6.3.0",
 ]
 
 [dependency-groups]

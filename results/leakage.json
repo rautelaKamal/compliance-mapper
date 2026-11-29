@@ -1,0 +1,480 @@
+{
+  "analysis": {
+    "embed_seconds": 3.276009294000687,
+    "min_sections": 50,
+    "model_name": "BAAI/bge-m3",
+    "mps_allocated_mb": 1128.375,
+    "n_sections": 3141,
+    "n_texts_cached": 10305,
+    "n_texts_embedded": 0,
+    "n_topics": 522,
+    "peak_rss_mb": 899.234375,
+    "standards": [
+      {
+        "cosine": {
+          "excluded": {
+            "gap": 0.19287080200579676,
+            "linked": 0.6648470128916661,
+            "nonlinked": 0.4719762108858694
+          },
+          "name_only": {
+            "gap": 0.25607358754026877,
+            "linked": 0.7080378918656374,
+            "nonlinked": 0.4519643043253686
+          },
+          "no_exclusion": {
+            "gap": 0.3914749943391546,
+            "linked": 0.8865811181412707,
+            "nonlinked": 0.4951061238021161
+          }
+        },
+        "leakage_score": 0.008546264165068089,
+        "n_cases": 277,
+        "n_exact_copies": 0,
+        "n_measured_cases": 277,
+        "n_short_cases": 0,
+        "n_topics_changed_by_exclusion": 277,
+        "overlap": {
+          "excluded": {
+            "containment_gap": 0.008546264165068089,
+            "containment_linked": 0.008558855124557537,
+            "containment_nonlinked": 1.2590959489447717e-05,
+            "jaccard_linked": 0.006303939148898548,
+            "jaccard_nonlinked": 9.858242735860601e-06,
+            "words_gap": 0.2660339744437599,
+            "words_linked": 0.2843977914493457,
+            "words_nonlinked": 0.01836381700558578
+          },
+          "name_only": {
+            "containment_gap": 0.007991786779725316,
+            "containment_linked": 0.008003453847134597,
+            "containment_nonlinked": 1.1667067409281602e-05,
+            "jaccard_linked": 0.006602094802009332,
+            "jaccard_nonlinked": 9.356353322347308e-06,
+            "words_gap": 0.23792422282007397,
+            "words_linked": 0.24670623193188346,
+            "words_nonlinked": 0.008782009111809487
+          },
+          "no_exclusion": {
+            "containment_gap": 0.999727312847811,
+            "containment_linked": 1.0,
+            "containment_nonlinked": 0.00027268715218903235,
+            "jaccard_linked": 0.7695521596109297,
+            "jaccard_nonlinked": 0.00011810853261906978,
+            "words_gap": 0.9305589024949602,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.06944109750503984
+          }
+        },
+        "standard": "ASVS",
+        "top_cases": [
+          [
+            "ASVS:V14.5.4",
+            0.2778
+          ],
+          [
+            "ASVS:V2.8.3",
+            0.1818
+          ],
+          [
+            "ASVS:V8.1.3",
+            0.1765
+          ],
+          [
+            "ASVS:V2.8.6",
+            0.16
+          ],
+          [
+            "ASVS:V8.3.7",
+            0.1579
+          ]
+        ]
+      },
+      {
+        "cosine": {
+          "excluded": {
+            "gap": 0.09422833848721396,
+            "linked": 0.5117348628384726,
+            "nonlinked": 0.4175065243512586
+          },
+          "name_only": {
+            "gap": 0.10242425424123891,
+            "linked": 0.5709975034952752,
+            "nonlinked": 0.4685732492540363
+          },
+          "no_exclusion": {
+            "gap": 0.17868423109162473,
+            "linked": 0.601503828301675,
+            "nonlinked": 0.4228195972100503
+          }
+        },
+        "leakage_score": -4.524886877828054e-05,
+        "n_cases": 116,
+        "n_exact_copies": 0,
+        "n_measured_cases": 85,
+        "n_short_cases": 31,
+        "n_topics_changed_by_exclusion": 247,
+        "overlap": {
+          "excluded": {
+            "containment_gap": -4.524886877828054e-05,
+            "containment_linked": 0.0,
+            "containment_nonlinked": 4.524886877828054e-05,
+            "jaccard_linked": 0.0,
+            "jaccard_nonlinked": 2.3235905588846767e-05,
+            "words_gap": 0.22411297092248267,
+            "words_linked": 0.24603162163506992,
+            "words_nonlinked": 0.02191865071258724
+          },
+          "name_only": {
+            "containment_gap": 0.0,
+            "containment_linked": 0.0,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.0,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.12935094357512347,
+            "words_linked": 0.137224409530444,
+            "words_nonlinked": 0.007873465955320534
+          },
+          "no_exclusion": {
+            "containment_gap": 0.9997052013826984,
+            "containment_linked": 1.0,
+            "containment_nonlinked": 0.00029479861730168625,
+            "jaccard_linked": 0.11225598541844177,
+            "jaccard_nonlinked": 5.560052905010528e-05,
+            "words_gap": 0.9630875518108933,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.036912448189106654
+          }
+        },
+        "standard": "CWE",
+        "top_cases": []
+      },
+      {
+        "cosine": {
+          "excluded": {
+            "gap": 0.1239182519503817,
+            "linked": 0.5633590368814366,
+            "nonlinked": 0.43944078493105493
+          },
+          "name_only": {
+            "gap": 0.1608318045116473,
+            "linked": 0.6387702236252446,
+            "nonlinked": 0.4779384191135973
+          },
+          "no_exclusion": {
+            "gap": 0.19729309338294065,
+            "linked": 0.6368067306216045,
+            "nonlinked": 0.4395136372386639
+          }
+        },
+        "leakage_score": 0.0,
+        "n_cases": 93,
+        "n_exact_copies": 1,
+        "n_measured_cases": 35,
+        "n_short_cases": 58,
+        "n_topics_changed_by_exclusion": 46,
+        "overlap": {
+          "excluded": {
+            "containment_gap": 0.0,
+            "containment_linked": 0.0,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.0,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.3653418366833945,
+            "words_linked": 0.41935483870967744,
+            "words_nonlinked": 0.05401300202628294
+          },
+          "name_only": {
+            "containment_gap": 0.0,
+            "containment_linked": 0.0,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.0,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.192870357581521,
+            "words_linked": 0.2063620071684588,
+            "words_nonlinked": 0.013491649586937804
+          },
+          "no_exclusion": {
+            "containment_gap": 0.9999360204734485,
+            "containment_linked": 1.0,
+            "containment_nonlinked": 6.397952655150351e-05,
+            "jaccard_linked": 0.21029201613809234,
+            "jaccard_nonlinked": 2.8387554637978036e-05,
+            "words_gap": 0.9428472185840151,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.057152781415984934
+          }
+        },
+        "standard": "ISO 27001",
+        "top_cases": []
+      },
+      {
+        "cosine": {
+          "excluded": {
+            "gap": 0.07293556420755787,
+            "linked": 0.4399369204044342,
+            "nonlinked": 0.36700135619687635
+          },
+          "name_only": {
+            "gap": 0.1129323836549001,
+            "linked": 0.5187712236245473,
+            "nonlinked": 0.4058388399696472
+          },
+          "no_exclusion": {
+            "gap": 0.22888336598949405,
+            "linked": 0.6011986047029495,
+            "nonlinked": 0.37231523871345545
+          }
+        },
+        "leakage_score": 0.0019154030327214685,
+        "n_cases": 300,
+        "n_exact_copies": 0,
+        "n_measured_cases": 179,
+        "n_short_cases": 121,
+        "n_topics_changed_by_exclusion": 66,
+        "overlap": {
+          "excluded": {
+            "containment_gap": 0.0019154030327214685,
+            "containment_linked": 0.0019154030327214685,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.0019154030327214685,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.13201289238237413,
+            "words_linked": 0.15172089947089945,
+            "words_nonlinked": 0.019708007088525322
+          },
+          "name_only": {
+            "containment_gap": 0.0019154030327214685,
+            "containment_linked": 0.0019154030327214685,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.0019154030327214685,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.10068904172886899,
+            "words_linked": 0.10635185185185185,
+            "words_nonlinked": 0.005662810122982868
+          },
+          "no_exclusion": {
+            "containment_gap": 0.9999883836055143,
+            "containment_linked": 1.0,
+            "containment_nonlinked": 1.1616394485608181e-05,
+            "jaccard_linked": 0.19975627508081173,
+            "jaccard_nonlinked": 2.1570030898889237e-06,
+            "words_gap": 0.971826003615351,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.028173996384648976
+          }
+        },
+        "standard": "NIST 800-53 v5",
+        "top_cases": [
+          [
+            "NIST 800-53 v5:SC-20 Secure Name/address Resolution Service (authoritative Source)",
+            0.2
+          ],
+          [
+            "NIST 800-53 v5:SC-21 Secure Name/address Resolution Service (recursive or Caching Resolver)",
+            0.1429
+          ]
+        ]
+      },
+      {
+        "cosine": {
+          "excluded": {
+            "gap": 0.25224217374976976,
+            "linked": 0.659066607709974,
+            "nonlinked": 0.4068244339602043
+          },
+          "name_only": {
+            "gap": 0.42571515162505247,
+            "linked": 0.8856002227403224,
+            "nonlinked": 0.4598850711152699
+          },
+          "no_exclusion": {
+            "gap": 0.2831203572028552,
+            "linked": 0.6890096440911293,
+            "nonlinked": 0.4058892868882741
+          }
+        },
+        "leakage_score": 0.8333333333333334,
+        "n_cases": 64,
+        "n_exact_copies": 24,
+        "n_measured_cases": 6,
+        "n_short_cases": 58,
+        "n_topics_changed_by_exclusion": 41,
+        "overlap": {
+          "excluded": {
+            "containment_gap": 0.8333333333333334,
+            "containment_linked": 0.8333333333333334,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.7222222222222222,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.8362484005118361,
+            "words_linked": 0.8854166666666666,
+            "words_nonlinked": 0.04916826615483045
+          },
+          "name_only": {
+            "containment_gap": 0.8333333333333334,
+            "containment_linked": 0.8333333333333334,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.8333333333333334,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.8328999720089572,
+            "words_linked": 0.8588541666666667,
+            "words_nonlinked": 0.025954194657709533
+          },
+          "no_exclusion": {
+            "containment_gap": 1.0,
+            "containment_linked": 1.0,
+            "containment_nonlinked": 0.0,
+            "jaccard_linked": 0.8472222222222222,
+            "jaccard_nonlinked": 0.0,
+            "words_gap": 0.950302403230966,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.04969759676903391
+          }
+        },
+        "standard": "OWASP AI Exchange",
+        "top_cases": [
+          [
+            "OWASP AI Exchange:devmodelleak",
+            1.0
+          ],
+          [
+            "OWASP AI Exchange:devmodelpoison",
+            1.0
+          ],
+          [
+            "OWASP AI Exchange:evasion",
+            1.0
+          ],
+          [
+            "OWASP AI Exchange:outputcontainsconventionalinjection",
+            1.0
+          ],
+          [
+            "OWASP AI Exchange:promptinjectioniohandling",
+            1.0
+          ]
+        ]
+      },
+      {
+        "cosine": {
+          "excluded": {
+            "gap": -0.015261130715217286,
+            "linked": 0.256564320656902,
+            "nonlinked": 0.2718254513721193
+          },
+          "name_only": {
+            "gap": -0.007366142248247276,
+            "linked": 0.3213923657448175,
+            "nonlinked": 0.3287585079930648
+          },
+          "no_exclusion": {
+            "gap": 0.10535863719769628,
+            "linked": 0.39616986063965914,
+            "nonlinked": 0.29081122344196286
+          }
+        },
+        "leakage_score": null,
+        "n_cases": 59,
+        "n_exact_copies": 0,
+        "n_measured_cases": 0,
+        "n_short_cases": 59,
+        "n_topics_changed_by_exclusion": 112,
+        "overlap": {
+          "excluded": {
+            "containment_gap": null,
+            "containment_linked": null,
+            "containment_nonlinked": null,
+            "jaccard_linked": null,
+            "jaccard_nonlinked": null,
+            "words_gap": -0.0008359054935893269,
+            "words_linked": 0.0,
+            "words_nonlinked": 0.0008359054935893269
+          },
+          "name_only": {
+            "containment_gap": null,
+            "containment_linked": null,
+            "containment_nonlinked": null,
+            "jaccard_linked": null,
+            "jaccard_nonlinked": null,
+            "words_gap": 0.0,
+            "words_linked": 0.0,
+            "words_nonlinked": 0.0
+          },
+          "no_exclusion": {
+            "containment_gap": null,
+            "containment_linked": null,
+            "containment_nonlinked": null,
+            "jaccard_linked": null,
+            "jaccard_nonlinked": null,
+            "words_gap": 0.9137337532957988,
+            "words_linked": 1.0,
+            "words_nonlinked": 0.0862662467042012
+          }
+        },
+        "standard": "OWASP Web Security Testing Guide (WSTG)",
+        "top_cases": []
+      }
+    ],
+    "wall_seconds": 5.202817334007705
+  },
+  "command": "uv run python -m scripts.leakage_report --embedder bge-m3 --min-sections 50",
+  "generated_at": "2026-11-29 13:09 UTC",
+  "model_load_seconds": 22.93,
+  "name_echo": {
+    "ASVS": 0.23792422282007397,
+    "CWE": 0.12935094357512347,
+    "ISO 27001": 0.192870357581521,
+    "NIST 800-53 v5": 0.10068904172886899,
+    "OWASP AI Exchange": 0.8328999720089572,
+    "OWASP Web Security Testing Guide (WSTG)": 0.0
+  },
+  "ranking": [
+    {
+      "leakage_score": 0.8333333333333334,
+      "n_measured_cases": 6,
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "leakage_score": 0.008546264165068089,
+      "n_measured_cases": 277,
+      "standard": "ASVS"
+    },
+    {
+      "leakage_score": 0.0019154030327214685,
+      "n_measured_cases": 179,
+      "standard": "NIST 800-53 v5"
+    },
+    {
+      "leakage_score": 0.0,
+      "n_measured_cases": 35,
+      "standard": "ISO 27001"
+    },
+    {
+      "leakage_score": -4.524886877828054e-05,
+      "n_measured_cases": 85,
+      "standard": "CWE"
+    },
+    {
+      "leakage_score": null,
+      "n_measured_cases": 0,
+      "standard": "OWASP Web Security Testing Guide (WSTG)"
+    }
+  ],
+  "recommendation": {
+    "easy_case_leaks": false,
+    "easy_case_standard": null,
+    "eligible": [
+      "NIST 800-53 v5",
+      "ASVS"
+    ],
+    "main_score": 0.0019154030327214685,
+    "main_standard": "NIST 800-53 v5",
+    "notes": []
+  },
+  "settings": {
+    "easy_case_standard": "ASVS",
+    "leak_threshold": 0.05,
+    "ngram_size": 5
+  }
+}

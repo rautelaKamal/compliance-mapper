@@ -434,6 +434,26 @@ def leakage_score(excluded: OverlapSummary) -> float | None:
     return excluded.containment_gap
 
 
+def name_echo(result: StandardResult) -> float | None:
+    """How much the CRE NAMES alone echo a standard's wording, beyond chance.
+
+    = name-only content-word containment with linked topics minus with other topics: the
+    share of a section's distinct content words that appear in the NAME of its correct
+    topic, minus the same share for wrong topics. The 5-gram leakage score cannot see
+    this route, because CRE names are almost always shorter than five words. Since OpenCRE
+    topics have no description, names are the main way a standard's wording can shape the
+    index even after exclusion, so this is reported next to the leakage score.
+    """
+    return result.overlap[VARIANT_NAME_ONLY].words_gap
+
+
+def rank_by_name_echo(results: Sequence[StandardResult]) -> list[tuple[str, float | None]]:
+    """Return (standard, name echo) sorted from most to least echo; missing values last."""
+    pairs = [(r.standard, name_echo(r)) for r in results]
+    scored = sorted((p for p in pairs if p[1] is not None), key=lambda p: (-(p[1] or 0.0), p[0]))
+    return scored + sorted((p for p in pairs if p[1] is None), key=lambda p: p[0])
+
+
 def top_leaking_cases(
     cases: Sequence[Case], rows: Sequence[SectionOverlap], limit: int = 5
 ) -> list[tuple[str, float]]:

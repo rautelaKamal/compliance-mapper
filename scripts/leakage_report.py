@@ -29,7 +29,9 @@ from compliance_mapper.leakage import (
     VARIANT_NO_EXCLUSION,
     AnalysisResult,
     Recommendation,
+    name_echo,
     rank_by_leakage,
+    rank_by_name_echo,
     recommend,
     run_analysis,
     score_rows,
@@ -247,6 +249,40 @@ def ranking_text(analysis: AnalysisResult) -> list[str]:
     return lines
 
 
+def name_echo_text(analysis: AnalysisResult, rec: Recommendation) -> list[str]:
+    """Return the name-echo section: the leakage route the 5-gram score cannot see."""
+    by_name = {r.standard: r for r in analysis.standards}
+    lines = [
+        "## Name echo (do CRE names copy a standard's words?)",
+        "",
+        "*Name echo* = name-only content-word containment with linked topics minus with",
+        "other topics: the share of a section's distinct content words that appear in the",
+        "NAME of its correct topic, beyond chance. CRE names are almost always shorter than",
+        "five words, so the 5-gram leakage score above cannot detect names that echo a",
+        "standard. With no topic descriptions, the name is the main way a standard's wording",
+        "reaches the index after exclusion, so this is shown as a second leakage signal.",
+        "It is not used by the recommendation rule (which was fixed before seeing data).",
+        "",
+        "| Standard | name echo | name-only cosine gap |",
+        "|---|---:|---:|",
+    ]
+    for standard, echo in rank_by_name_echo(analysis.standards):
+        cos = by_name[standard].cosine[VARIANT_NAME_ONLY]
+        lines.append(f"| {standard} | {fmt(echo)} | {fmt(cos.gap)} |")
+    easy = by_name.get(EASY_CASE_STANDARD)
+    main = by_name.get(rec.main_standard) if rec.main_standard else None
+    if easy is not None and main is not None and main is not easy:
+        e, m = name_echo(easy), name_echo(main)
+        if e is not None and m is not None and m > 0:
+            lines += [
+                "",
+                f"- {EASY_CASE_STANDARD} name echo {e:.3f} vs main standard "
+                f"{main.standard} {m:.3f}: {e / m:.1f}x.",
+            ]
+    lines.append("")
+    return lines
+
+
 def recommendation_text(rec: Recommendation) -> list[str]:
     """Return the recommendation section, written from the Recommendation record."""
     lines = ["## Recommendation", ""]
@@ -300,6 +336,7 @@ def render_report(
     lines += overlap_table(analysis)
     lines += cosine_table(analysis)
     lines += ranking_text(analysis)
+    lines += name_echo_text(analysis, rec)
     lines += recommendation_text(rec)
     lines += cost_text(analysis, load_seconds)
     return "\n".join(lines)
@@ -321,6 +358,7 @@ def to_json(
         "analysis": dataclasses.asdict(analysis),
         "ranking": [dataclasses.asdict(r) for r in rank_by_leakage(score_rows(analysis.standards))],
         "recommendation": dataclasses.asdict(rec),
+        "name_echo": dict(rank_by_name_echo(analysis.standards)),
     }
 
 

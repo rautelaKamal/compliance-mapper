@@ -129,7 +129,7 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
-    { name = "sentence-transformers", marker = "extra == 'embed'", specifier = ">=3.0" },
+    { name = "sentence-transformers", marker = "extra == 'embed'", specifier = ">=6.3.0" },
 ]
 provides-extras = ["embed"]
 

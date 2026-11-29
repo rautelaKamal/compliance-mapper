@@ -47,7 +47,7 @@ UTF-8, one JSON object per line, sorted by key fields so files are deterministic
 | field | type | source in API |
 |---|---|---|
 | `standard_name` | str | standard doc `name` (e.g. `"ASVS"`, `"NIST 800-53 v5"`) |
-| `section_id` | str | `sectionID` if non-empty, else `section`. Must be unique within a standard; ingestion merges exact duplicates (same id, same text → union of links) and reports any remaining collision count in `docs/data-summary.md`. |
+| `section_id` | str | `sectionID` if non-empty, else `section`. Must be unique within a standard; ingestion merges exact duplicates (same id, same text → union of links). Real collisions (same id, different text — seen in ENISA, ETSI, ISO 27001, MITRE ATLAS, NIST AI 100-2) get `section_id = "<section_id> <section_text>"`; every renamed key is listed in `docs/data-summary.md`. |
 | `section_text` | str | `section` (may be only a title, e.g. `"CM-2 BASELINE CONFIGURATION"`); `""` if absent |
 | `hyperlink` | str \| null | `hyperlink` |
 | `opencre_doc_id` | str | the doc's `id` field, kept for traceability |

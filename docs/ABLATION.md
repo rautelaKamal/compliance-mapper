@@ -19,10 +19,15 @@ Shown for transparency; decisions use combined DEV only.
 
 ## Diagnostics (never the headline)
 
-| step | NIST dev recall@5 without 'XX-1 Policy and Procedures' cases |
-|---|---|
-| baseline | 0.2937 [0.224, 0.371] (n=143) |
-| step 1 | 0.2517 [0.182, 0.329] (n=143) |
+Diagnostics explain errors; they are never used to keep, drop or claim a step.
+
+- **near miss @10** = share of cases with NO gold topic in the top 10 but WITH a parent, child or sibling of a gold topic (in OpenCRE's topic tree) in the top 10. A falling value can mean near misses turned into hits, or into far misses: read it next to recall, never alone.
+- **recall@5 without policy cases** = NIST dev recall@5 with the 'XX-1 Policy and Procedures' cases left out.
+
+| step | near miss @10, combined DEV | near miss @10, NIST dev | near miss @10, pool DEV | NIST dev recall@5 without policy cases |
+|---|---|---|---|---|
+| baseline | 0.3386 (86/254) | 0.3533 (53/150) | 0.3173 (33/104) | 0.2937 [0.224, 0.371] (n=143) |
+| step 1 | 0.3150 (80/254) | 0.3867 (58/150) | 0.2115 (22/104) | 0.2517 [0.182, 0.329] (n=143) |
 
 ## Other settings tried (not steps)
 

@@ -21,7 +21,9 @@ from compliance_mapper import config
 from compliance_mapper.bootstrap import bootstrap_ci, paired_bootstrap, per_case_scores, verdict
 from compliance_mapper.diagnostics import is_policy_case
 from compliance_mapper.pooling import pool_results
+from compliance_mapper.records import read_topics
 from compliance_mapper.splits import section_id_of
+from compliance_mapper.week1_report import Parents, count_tree_near_misses, parent_map
 
 NIST, ISO, CWE = "NIST 800-53 v5", "ISO 27001", "CWE"
 # (label, what changed, {standard: run name}) in the order the steps were taken.
@@ -98,6 +100,14 @@ def policy_excluded_r5(nist: dict[str, Any]) -> str:
     return f"{sum(values) / len(values):.4f} [{low:.3f}, {high:.3f}] (n={len(values)})"
 
 
+def near_miss_cell(result: dict[str, Any], parents: Parents) -> str:
+    """Diagnostic near miss @10: share of cases with no gold topic in the top 10 but with a
+    parent, child or sibling of a gold topic in the top 10 (EVAL-RULES section 7)."""
+    n_near = count_tree_near_misses(result["cases"], parents)
+    n = result["metrics"]["n_cases"]
+    return f"{n_near / n:.4f} ({n_near}/{n})"
+
+
 def count_trials(path: Path) -> int:
     """Number of DEV runs recorded in results/dev-trials.log (0 if it does not exist)."""
     if not path.exists():
@@ -107,6 +117,7 @@ def count_trials(path: Path) -> int:
 
 def main() -> int:
     """Compute every row and write docs/ABLATION.md."""
+    parents = parent_map(read_topics(config.TOPICS_JSONL))
     rows = []
     baseline = sets_for(STEPS[0][2])
     previous_kept = baseline
@@ -161,9 +172,24 @@ def main() -> int:
         "",
         "## Diagnostics (never the headline)",
         "",
-        "| step | NIST dev recall@5 without 'XX-1 Policy and Procedures' cases |",
-        "|---|---|",
-        *[f"| {label} | {policy_excluded_r5(sets['nist'])} |" for label, _c, sets, *_r in rows],
+        "Diagnostics explain errors; they are never used to keep, drop or claim a step.",
+        "",
+        "- **near miss @10** = share of cases with NO gold topic in the top 10 but WITH a "
+        "parent, child or sibling of a gold topic (in OpenCRE's topic tree) in the top 10. "
+        "A falling value can mean near misses turned into hits, or into far misses: read it "
+        "next to recall, never alone.",
+        "- **recall@5 without policy cases** = NIST dev recall@5 with the 'XX-1 Policy and "
+        "Procedures' cases left out.",
+        "",
+        "| step | near miss @10, combined DEV | near miss @10, NIST dev | near miss @10, pool "
+        "DEV | NIST dev recall@5 without policy cases |",
+        "|---|---|---|---|---|",
+        *[
+            f"| {label} | {near_miss_cell(sets['combined'], parents)} "
+            f"| {near_miss_cell(sets['nist'], parents)} | {near_miss_cell(sets['pool'], parents)} "
+            f"| {policy_excluded_r5(sets['nist'])} |"
+            for label, _c, sets, *_r in rows
+        ],
         "",
         "## Other settings tried (not steps)",
         "",

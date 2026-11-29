@@ -22,13 +22,10 @@ min(k, rows in variant) rows. A test checks that the plan never uses the HNSW in
 even when sequential scans are discouraged.
 """
 
-from collections.abc import Callable
-
+from compliance_mapper.contracts import SearchFn
 from compliance_mapper.db import Connection, vector_literal
 from compliance_mapper.embedding import Embedder
 from compliance_mapper.topic_text import variant_name
-
-SearchFn = Callable[[str, int, str], list[tuple[str, float]]]
 
 # Exact cosine ranking. <=> is pgvector's cosine DISTANCE (1 - cosine similarity), so
 # 1 - distance is the similarity: higher is better. Ties are broken by cre_id.

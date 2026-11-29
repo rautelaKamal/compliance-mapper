@@ -12,10 +12,10 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from compliance_mapper.contracts import SearchFn
 from compliance_mapper.embedding import Embedder
 from compliance_mapper.metrics import rank_results
 from compliance_mapper.records import Section, Topic
-from compliance_mapper.runner import SearchFn
 from compliance_mapper.topic_text import build_topic_text, sections_by_topic, variant_name
 
 

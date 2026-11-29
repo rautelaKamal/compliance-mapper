@@ -5,10 +5,11 @@ deterministic: the same cases and the same search results always give byte-ident
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from compliance_mapper.contracts import SearchFn
 from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.metrics import (
     first_hit_rank,
@@ -17,10 +18,6 @@ from compliance_mapper.metrics import (
     recall_at_k,
     reciprocal_rank,
 )
-
-# The search signature from docs/CONTRACTS.md section 4:
-# search(query_text, k, exclude_standard) -> [(cre_id, score), ...], best first.
-SearchFn = Callable[[str, int, str], list[tuple[str, float]]]
 
 # The recall cut-offs the result file reports (keys "recall@1", "recall@5", "recall@10").
 RECALL_KS = (1, 5, 10)

@@ -85,7 +85,10 @@ class BgeM3Embedder:
             kwargs["model_kwargs"] = {"torch_dtype": torch.float16}
         self.model = SentenceTransformer(model_name, device=self.device, **kwargs)
         self.model.max_seq_length = max_seq_length
-        self.dim = int(self.model.get_sentence_embedding_dimension())
+        dim = self.model.get_sentence_embedding_dimension()
+        if dim is None:
+            raise ValueError(f"{model_name} does not report an embedding dimension")
+        self.dim = int(dim)
 
     def embed(self, texts: list[str]) -> np.ndarray:
         """Encode texts in batches and return unit-length float32 vectors."""

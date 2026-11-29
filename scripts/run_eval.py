@@ -14,18 +14,18 @@ not make the result file differ between runs.
 """
 
 import argparse
-import importlib
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
+from compliance_mapper.db import connect
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
 from compliance_mapper.eval_cases import build_eval_cases
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
 from compliance_mapper.numpy_search import make_numpy_search
 from compliance_mapper.records import read_sections, read_topics
-from compliance_mapper.runner import SearchFn, format_table, run_eval, write_result
+from compliance_mapper.runner import format_table, run_eval, write_result
+from compliance_mapper.search import make_db_search
 
 K_MAX = 10
 FAKE_MODEL_NAME = "fake"
@@ -72,18 +72,6 @@ def make_embedder(embedder_name: str) -> Embedder:
     return BgeM3Embedder(model_name=config.embed_model_name(), batch_size=config.embed_batch_size())
 
 
-def load_make_db_search() -> Callable[..., SearchFn]:
-    """Return compliance_mapper.search.make_db_search, imported only when --backend db runs.
-
-    TEMPORARY: compliance_mapper/search.py is written on another branch and does not exist
-    on this one, so a normal import would break this script. After merging, the lead
-    replaces this function with `from compliance_mapper.search import make_db_search`.
-    """
-    module = importlib.import_module("compliance_mapper.search")
-    make_db_search: Callable[..., SearchFn] = module.make_db_search
-    return make_db_search
-
-
 def print_memory() -> None:
     """Print peak memory (RSS, and Apple GPU memory when available) for this run."""
     line = f"peak RSS: {peak_rss_mb():.0f} MB"
@@ -113,10 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         search_fn = make_numpy_search(read_topics(topics_path), sections, embedder)
         result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
     else:
-        import psycopg
-
-        make_db_search = load_make_db_search()
-        with psycopg.connect(config.database_url()) as conn:
+        with connect() as conn:
             search_fn = make_db_search(conn, embedder, model_name)
             result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
 

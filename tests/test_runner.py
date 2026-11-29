@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
+from compliance_mapper.contracts import SearchFn
 from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.runner import (
-    SearchFn,
     format_table,
     result_to_json,
     run_eval,

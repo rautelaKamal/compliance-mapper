@@ -58,6 +58,20 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
   variant that contains X.
 - Check `docs/leakage-report.md` before choosing or changing the test standard.
 
+## Evaluation rules (binding: `docs/EVAL-RULES.md`)
+
+- Read `docs/EVAL-RULES.md` before running or comparing any eval. It can only change
+  with a dated change-log entry.
+- Tune and compare on the **DEV** half only (`--split dev`). The **TEST** half
+  (`--split test --final-test-run`) is scored once at the end of each week with frozen
+  settings, and never used to choose settings. Never regenerate `splits/*.json`.
+- Headline = recall@5 on the NIST TEST half with its 95% CI; NIST query text =
+  title + OSCAL statement. ASVS is the "easy case", reported separately.
+- A change is an improvement only if the paired bootstrap 95% CI of the recall@5
+  difference on DEV is entirely above zero (`scripts/compare_runs.py`).
+- Near-miss and "XX-1 Policy and Procedures"-excluded numbers are diagnostics, never the
+  headline.
+
 ## Where things are
 
 - Shared formats and signatures: `docs/CONTRACTS.md` (change it only deliberately, and
@@ -75,4 +89,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest
 docker compose up -d --wait  # Postgres 17 + pgvector on localhost:5433
+uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name <name> \
+  --backend db --embedder bge-m3 --split dev --query-text title+statement
+uv run python -m scripts.compare_runs results/A.json results/B.json   # paired CI
 ```

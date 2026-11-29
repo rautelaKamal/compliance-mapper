@@ -1,0 +1,13 @@
+{
+  "batch_size": 16,
+  "embed_seconds": 77.66,
+  "exclude_standard": "NIST 800-53 v5",
+  "model": "BAAI/bge-m3",
+  "model_load_seconds": 21.68,
+  "mps_allocated_mb": 2152.625,
+  "n_texts": 522,
+  "peak_rss_mb": 753.5,
+  "texts_per_sec": 6.72,
+  "total_seconds": 80.34,
+  "variant": "exclude:NIST 800-53 v5"
+}

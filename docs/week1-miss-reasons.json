@@ -1,0 +1,13 @@
+{
+  "_about": "Hand-written one-line reasons for the worst misses listed in docs/WEEK-1-RESULTS.md, written after reading each query, gold topic and retrieved topics. Prose only, no numbers. scripts/make_week1_report.py refuses to run if a listed miss has no reason here.",
+  "NIST 800-53 v5:SC-22 Architecture and Provisioning for Name/address Resolution Service": "Defensible answer: top-1 'Secure name/address resolution service' fits the title; the expert chose 'Network security', a broader topic in another branch of the CRE tree.",
+  "NIST 800-53 v5:SI-1 Policy and Procedures": "No topic words in the query: the meaning lives in the family code SI (System and Information Integrity), which the model cannot decode.",
+  "NIST 800-53 v5:IA-1 Policy and Procedures": "Same family-code problem: 'IA' means Identification and Authentication, but the text only says 'Policy and Procedures'.",
+  "NIST 800-53 v5:SI-7 Software, Firmware, and Information Integrity": "Surprising gold: the expert linked 'Design review'; the retrieved 'Dependency integrity' and 'Log integrity' match the wording better.",
+  "NIST 800-53 v5:IR-1 Policy and Procedures": "Family-code problem again: 'IR' is Incident Response; generic policy wording pulls in other policy topics.",
+  "NIST 800-53 v5:SC-45 System Time Synchronization": "Near miss: top-1 'Log time synchronization' is close; the gold 'Endpoint management' mentions clock sync only as one line among many.",
+  "NIST 800-53 v5:IA-5 AUTHENTICATOR MANAGEMENT": "Granularity: top-1 'Authentication mechanism' sits below the gold 'Authentication' in the CRE tree; the expert linked the broader parent.",
+  "NIST 800-53 v5:CP-9 System Backup": "Defensible answer: top-1 'Backup' is the literal match; the expert chose 'Contingency planning', a broader topic in another branch of the CRE tree.",
+  "NIST 800-53 v5:IA-11 RE-AUTHENTICATION": "Word match beats expert intent: 'Re-authentication from federation or assertion' (below the gold in the tree) shares the word; the expert linked the broader 'Session management'.",
+  "NIST 800-53 v5:PL-1 Policy and Procedures": "Family-code problem: 'PL' is Planning; nothing in the text points to 'Planning and resource management'."
+}

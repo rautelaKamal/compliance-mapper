@@ -146,6 +146,8 @@ de-duplicated, ordered by (`standard_name`, `section_id`), joined by newlines, c
 ```json
 {"run_name": "...", "config": {"search": "...", "model": "...", "standard": "...", "k_max": 10},
  "metrics": {"n_cases": 0, "recall@1": 0.0, "recall@5": 0.0, "recall@10": 0.0, "mrr": 0.0},
+ "metrics_ci": {"recall@1": [0.0, 0.0], "recall@5": [0.0, 0.0], "recall@10": [0.0, 0.0], "mrr": [0.0, 0.0]},
+ "ci_method": {"method": "percentile bootstrap over cases", "n_resamples": 1000, "seed": 20261129, "level": 0.95},
  "cases": [{"case_id": "...", "gold_cre_ids": ["..."], "retrieved": [["cre_id", 0.0]],
             "first_hit_rank": null}]}
 ```
@@ -153,3 +155,7 @@ de-duplicated, ordered by (`standard_name`, `section_id`), joined by newlines, c
 - recall@k (per case) = |gold ∩ top-k| / |gold|; reported value = mean over cases.
 - MRR = mean over cases of 1 / (rank of first gold topic), 0 if none in the top `k_max`.
 - JSON written with sorted keys and 2-space indent so re-runs diff cleanly.
+- `metrics_ci` (added in week-2 step 0.3): 95% percentile-bootstrap interval of each metric
+  over cases, 1,000 resamples, fixed seed (`compliance_mapper/bootstrap.py`). Two runs on the
+  same cases are compared with `scripts/compare_runs.py` (paired bootstrap of per-case
+  differences).

@@ -73,7 +73,9 @@ def test_metrics_match_hand_worked_numbers() -> None:
 
 def test_result_has_the_contract_shape() -> None:
     result = run_eval(CASES, stub_search(ANSWERS, []), "STD", 10, "unit", CONFIG)
-    assert set(result) == {"run_name", "config", "metrics", "cases"}
+    assert set(result) == {"run_name", "config", "metrics", "metrics_ci", "ci_method", "cases"}
+    assert set(result["metrics_ci"]) == {"recall@1", "recall@5", "recall@10", "mrr"}
+    assert result["ci_method"]["n_resamples"] == 1000
     assert result["run_name"] == "unit"
     assert result["config"] == {"search": "stub", "model": "none", "standard": "STD", "k_max": 10}
     assert result["cases"][0] == {

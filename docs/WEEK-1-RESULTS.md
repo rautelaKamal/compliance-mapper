@@ -34,11 +34,24 @@ Caveat: its sections are control titles, not sentences (121 of 300 have fewer th
 
 | test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 | 0.2067 | 0.2667 | 0.1261 |
-| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 | 0.2600 | 0.3333 | 0.1953 |
-| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 | 0.8267 | 0.8809 | 0.6862 |
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
+| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
+
+Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).
 
 For NIST, 'section text' is the OpenCRE title only (e.g. 'AC-1 POLICY AND PROCEDURES'). 'title + OSCAL statement' appends the control's official statement from the NIST OSCAL catalog (step 0.1, source in `docs/opencre-data.md`); it is query text only and never enters the index (`scripts/check_index_leakage.py`).
+
+### NIST: title only (A) vs title + OSCAL statement (B), same 300 cases
+
+| metric | A | B | B − A | paired 95% CI | verdict |
+|---|---:|---:|---:|---|---|
+| recall@1 | 0.0700 | 0.1433 | +0.0733 | [+0.027, +0.120] | improvement |
+| recall@5 | 0.2067 | 0.2600 | +0.0533 | [-0.007, +0.110] | no clear difference |
+| recall@10 | 0.2667 | 0.3333 | +0.0667 | [+0.000, +0.133] | no clear difference |
+| mrr | 0.1261 | 0.1953 | +0.0691 | [+0.023, +0.113] | improvement |
+
+Rule (docs/EVAL-RULES.md): a change counts as an improvement only if the paired 95% CI of the per-case difference excludes zero (`scripts/compare_runs.py`).
 
 - **Headline: recall@5 = 0.2067 on NIST 800-53 v5** (300 cases). On ASVS (easy case) recall@5 = 0.8267 (277 cases). Every test case on both standards has exactly one gold topic, so recall@k here equals 'was the right topic in the top k'.
 - ASVS recall@5 is 4.0x the NIST number. That gap mixes two causes we cannot yet separate: ASVS wording echoes the CRE names (above), and ASVS queries are full sentences while NIST queries are short titles. Either way, an ASVS-only evaluation would make the system look far better than it is on wording it was not built around.

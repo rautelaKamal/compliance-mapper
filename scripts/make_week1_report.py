@@ -24,6 +24,7 @@ from compliance_mapper.week1_report import (
     parent_map,
     worst_misses,
 )
+from scripts.compare_runs import compare
 
 MAIN_RUN = "w1_dense_nist-800-53-v5"
 EASY_RUN = "w1_dense_asvs"
@@ -65,12 +66,33 @@ def metrics_table(runs: list[dict[str, Any]]) -> list[str]:
         "|---|---|---|---|---:|---:|---:|---:|---:|",
     ]
     for r in runs:
-        m, c = r["metrics"], r["config"]
+        m, c, ci = r["metrics"], r["config"], r["metrics_ci"]
+        cells = " | ".join(
+            with_ci(m[k], ci[k]) for k in ("recall@1", "recall@5", "recall@10", "mrr")
+        )
         lines.append(
             f"| {c['standard']} | {QUERY_LABELS[c.get('query_text', 'section')]} "
-            f"| {c['search']} | {c['model']} | {m['n_cases']} "
-            f"| {f4(m['recall@1'])} | {f4(m['recall@5'])} | {f4(m['recall@10'])} "
-            f"| {f4(m['mrr'])} |"
+            f"| {c['search']} | {c['model']} | {m['n_cases']} | {cells} |"
+        )
+    lines += [
+        "",
+        "Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).",
+    ]
+    return lines
+
+
+def with_ci(value: float, ci: list[float]) -> str:
+    """'0.2067 [0.160, 0.253]': a metric with its 95% bootstrap interval."""
+    return f"{value:.4f} [{ci[0]:.3f}, {ci[1]:.3f}]"
+
+
+def comparison_table(rows: list[dict[str, Any]]) -> list[str]:
+    """Markdown table of a paired comparison (scripts.compare_runs.compare output)."""
+    lines = ["| metric | A | B | B − A | paired 95% CI | verdict |", "|---|---:|---:|---:|---|---|"]
+    for r in rows:
+        lines.append(
+            f"| {r['metric']} | {r['a']:.4f} | {r['b']:.4f} | {r['diff']:+.4f} "
+            f"| [{r['low']:+.3f}, {r['high']:+.3f}] | {r['verdict']} |"
         )
     return lines
 
@@ -258,6 +280,13 @@ def render(ctx: dict[str, Any]) -> str:
         "from the NIST OSCAL catalog (step 0.1, source in `docs/opencre-data.md`); it is "
         "query text only and never enters the index (`scripts/check_index_leakage.py`).",
         "",
+        "### NIST: title only (A) vs title + OSCAL statement (B), same 300 cases",
+        "",
+        *comparison_table(ctx["title_vs_statement"]),
+        "",
+        "Rule (docs/EVAL-RULES.md): a change counts as an improvement only if the paired 95% "
+        "CI of the per-case difference excludes zero (`scripts/compare_runs.py`).",
+        "",
         f"- **Headline: recall@5 = {f4(mm['recall@5'])} on {main_std}** "
         f"({mm['n_cases']} cases). On ASVS (easy case) recall@5 = {f4(em['recall@5'])} "
         f"({em['n_cases']} cases). Every test case on both standards has exactly one gold "
@@ -364,6 +393,7 @@ def main() -> int:
         ),
     }
     ctx["compare"] = compare_runs(ctx["main"], ctx["ref"])
+    ctx["title_vs_statement"] = compare(ctx["main"], ctx["statement"])
     out = config.DOCS_DIR / "WEEK-1-RESULTS.md"
     out.write_text(render(ctx), encoding="utf-8")
     update_readme(

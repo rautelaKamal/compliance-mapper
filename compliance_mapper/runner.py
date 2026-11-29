@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from compliance_mapper.bootstrap import BOOTSTRAP_SEED, CI_LEVEL, N_RESAMPLES, metric_cis
 from compliance_mapper.contracts import SearchFn
 from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.metrics import (
@@ -114,7 +115,19 @@ def run_eval(
         "run_name": run_name,
         "config": build_config(config, exclude_standard, k_max),
         "metrics": compute_metrics(case_records, k_max),
+        "metrics_ci": metric_cis(case_records, k_max),
+        "ci_method": ci_method(),
         "cases": case_records,
+    }
+
+
+def ci_method() -> dict[str, Any]:
+    """Describe how metrics_ci was computed, so the file explains its own error bars."""
+    return {
+        "method": "percentile bootstrap over cases",
+        "n_resamples": N_RESAMPLES,
+        "seed": BOOTSTRAP_SEED,
+        "level": CI_LEVEL,
     }
 
 
@@ -145,4 +158,14 @@ def format_table(result: dict[str, Any]) -> str:
     widths = [max(len(c), len(v)) for c, v in zip(columns, values, strict=True)]
     names_row = "  ".join(c.rjust(w) for c, w in zip(columns, widths, strict=True))
     values_row = "  ".join(v.rjust(w) for v, w in zip(values, widths, strict=True))
-    return f"{header}\n{names_row}\n{values_row}\n"
+    table = f"{header}\n{names_row}\n{values_row}\n"
+    cis = result.get("metrics_ci")
+    if cis:
+        ci_values = [""] + [f"[{cis[c][0]:.3f},{cis[c][1]:.3f}]" for c in columns[1:]]
+        widths = [max(w, len(v)) for w, v in zip(widths, ci_values, strict=True)]
+        rows = [columns, values, ci_values]
+        table = f"{header}\n" + "".join(
+            "  ".join(v.rjust(w) for v, w in zip(row, widths, strict=True)) + "\n" for row in rows
+        )
+        table += "(95% bootstrap CI in brackets)\n"
+    return table

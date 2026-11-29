@@ -14701,6 +14701,12 @@
       ]
     }
   ],
+  "ci_method": {
+    "level": 0.95,
+    "method": "percentile bootstrap over cases",
+    "n_resamples": 1000,
+    "seed": 20261129
+  },
   "config": {
     "k_max": 10,
     "model": "BAAI/bge-m3",
@@ -14714,6 +14720,24 @@
     "recall@1": 0.143333,
     "recall@10": 0.333333,
     "recall@5": 0.26
+  },
+  "metrics_ci": {
+    "mrr": [
+      0.154805,
+      0.23612
+    ],
+    "recall@1": [
+      0.103333,
+      0.183333
+    ],
+    "recall@10": [
+      0.283333,
+      0.386667
+    ],
+    "recall@5": [
+      0.209917,
+      0.31
+    ]
   },
   "run_name": "w1_dense_nist-800-53-v5_title-statement"
 }

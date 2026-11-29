@@ -21,9 +21,11 @@ standard's own sections and links are never in the index while it is being teste
 
 | test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 | 0.2067 | 0.2667 | 0.1261 |
-| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 | 0.2600 | 0.3333 | 0.1953 |
-| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 | 0.8267 | 0.8809 | 0.6862 |
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
+| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
+
+Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).
 
 <!-- results:end -->
 

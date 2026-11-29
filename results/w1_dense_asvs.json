@@ -13574,6 +13574,12 @@
       ]
     }
   ],
+  "ci_method": {
+    "level": 0.95,
+    "method": "percentile bootstrap over cases",
+    "n_resamples": 1000,
+    "seed": 20261129
+  },
   "config": {
     "k_max": 10,
     "model": "BAAI/bge-m3",
@@ -13586,6 +13592,24 @@
     "recall@1": 0.577617,
     "recall@10": 0.880866,
     "recall@5": 0.826715
+  },
+  "metrics_ci": {
+    "mrr": [
+      0.636643,
+      0.731676
+    ],
+    "recall@1": [
+      0.516245,
+      0.635469
+    ],
+    "recall@10": [
+      0.841155,
+      0.920578
+    ],
+    "recall@5": [
+      0.779783,
+      0.870036
+    ]
   },
   "run_name": "w1_dense_asvs"
 }

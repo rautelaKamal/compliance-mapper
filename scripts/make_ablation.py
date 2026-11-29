@@ -47,6 +47,26 @@ STEPS: list[tuple[str, str, dict[str, str]]] = [
         },
     ),
 ]
+# Steps written down BEFORE they were run (owner's rule: one pre-declared hybrid variant,
+# judged by the same rules, logged whatever the result, no further hybrid variants).
+DECLARED: list[tuple[str, str, str, dict[str, str]]] = [
+    (
+        "step 1b",
+        "2026-11-29",
+        "Pre-declared hybrid variant: the FULL-TEXT side uses the title only (the first line "
+        "of the query; for NIST that is the OpenCRE title, for ISO 27001 and CWE the query "
+        "has one line, so it is unchanged); the DENSE side is unchanged (NIST: title + OSCAL "
+        "statement); RRF k=60 and depth 50 unchanged. Judged on combined DEV with the paired "
+        "bootstrap, same keep/improvement rules, vs the previous kept step (step 1) and vs "
+        "the baseline. Logged whatever the result; no further hybrid variants after it.",
+        {
+            NIST: "w2_dev_s1b_hybrid-rrf60-fts-title_nist",
+            ISO: "w2_dev_s1b_hybrid-rrf60-fts-title_iso-27001",
+            CWE: "w2_dev_s1b_hybrid-rrf60-fts-title_cwe",
+        },
+    ),
+]
+
 # Settings tried that are not steps (shown for the multiple-comparisons record).
 TRIALS: list[tuple[str, dict[str, str]]] = [
     (
@@ -58,6 +78,11 @@ TRIALS: list[tuple[str, dict[str, str]]] = [
         },
     ),
 ]
+
+
+def has_results(runs: dict[str, str]) -> bool:
+    """True once every run of a step has a result file (a declared step may not be run yet)."""
+    return all((config.RESULTS_DIR / f"{name}.json").exists() for name in runs.values())
 
 
 def load(run_name: str) -> dict[str, Any]:
@@ -121,7 +146,10 @@ def main() -> int:
     rows = []
     baseline = sets_for(STEPS[0][2])
     previous_kept = baseline
-    for label, change, runs in STEPS:
+    run_steps = STEPS + [(label, text, runs) for label, _date, text, runs in DECLARED]
+    for label, change, runs in run_steps:
+        if not has_results(runs):
+            continue
         sets = sets_for(runs)
         if label == "baseline":
             vs_prev, vs_base, keep, claim = "—", "—", "baseline", "—"
@@ -156,6 +184,16 @@ def main() -> int:
             f"| {r5(sets['pool'])} | {vs_prev} | {vs_base} | {keep} | {claim} |"
         )
     lines += [
+        "",
+        "## Pre-declared steps",
+        "",
+        "Written here before they were run; the commit history shows the order.",
+        "",
+        *[
+            f"- **{label}** (declared {date}; "
+            f"{'run, see table above' if has_results(runs) else 'not run yet'}): {text}"
+            for label, date, text, runs in DECLARED
+        ],
         "",
         "## Per set, vs baseline (paired recall@5 difference)",
         "",

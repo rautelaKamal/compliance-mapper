@@ -9,6 +9,12 @@ Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27
 | baseline | dense bge-m3, exact cosine (week 1); NIST query = title + OSCAL statement | 0.2871 [0.236, 0.340] (n=254) | 0.2867 [0.213, 0.367] | 0.2877 [0.207, 0.373] | — | — | baseline | — |
 | step 1 | + Postgres full-text, fused with dense by RRF (k=60, depth 50 per list) | 0.3072 [0.253, 0.363] (n=254) | 0.2467 [0.180, 0.313] | 0.3946 [0.308, 0.477] | +0.0202 [-0.026, +0.064] | +0.0202 [-0.026, +0.064] | keep | no clear difference |
 
+## Pre-declared steps
+
+Written here before they were run; the commit history shows the order.
+
+- **step 1b** (declared 2026-11-29; not run yet): Pre-declared hybrid variant: the FULL-TEXT side uses the title only (the first line of the query; for NIST that is the OpenCRE title, for ISO 27001 and CWE the query has one line, so it is unchanged); the DENSE side is unchanged (NIST: title + OSCAL statement); RRF k=60 and depth 50 unchanged. Judged on combined DEV with the paired bootstrap, same keep/improvement rules, vs the previous kept step (step 1) and vs the baseline. Logged whatever the result; no further hybrid variants after it.
+
 ## Per set, vs baseline (paired recall@5 difference)
 
 Shown for transparency; decisions use combined DEV only.

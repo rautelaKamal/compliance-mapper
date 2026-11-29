@@ -231,10 +231,14 @@ def render(ctx: dict[str, Any]) -> str:
         "",
         "## Data",
         "",
-        f"- {ctx['n_topics']} OpenCRE topics (none has a description), {ctx['n_sections']} "
-        f"sections across {ctx['n_standards']} standards, {ctx['n_expert']} expert "
-        f"(`Linked To`) and {ctx['n_auto']} automatic links. Only expert links are gold. "
-        "Details: `docs/data-summary.md`.",
+        f"- {ctx['n_topics']} OpenCRE topics (none has a description) and {ctx['n_sections']} "
+        f"sections across {ctx['n_standards']} standards.",
+        f"- {ctx['n_expert'] + ctx['n_auto']} section–topic links = {ctx['n_expert']} expert "
+        f"(`Linked To`) + {ctx['n_auto']} automatic (`Automatically linked to`). Both API "
+        "directions return this same set (a cross-check, not double counting).",
+        f"- {ctx['n_cases']} cases = sections with non-empty text and at least one expert "
+        "link; a case's gold topics are its expert links only. Definitions: "
+        "`docs/data-summary.md`.",
         "",
         "## Leakage findings",
         "",
@@ -405,6 +409,7 @@ def main() -> int:
         "n_standards": len({s.standard_name for s in sections}),
         "n_expert": sum(1 for x in links if x.link_type == "Linked To"),
         "n_auto": sum(1 for x in links if x.link_type != "Linked To"),
+        "n_cases": sum(1 for s in sections if s.section_text.strip() and s.expert_cre_ids()),
         "n_miss": len(misses(main_run["cases"])),
         "n_near": count_tree_near_misses(main_run["cases"], parent_map(topics_list)),
         "policy": policy_case_stats(main_run, queries),

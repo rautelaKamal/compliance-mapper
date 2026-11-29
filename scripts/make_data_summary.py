@@ -126,7 +126,7 @@ def check_lines(report: dict[str, Any]) -> list[str]:
         f"- section link types (target doctype / ltype): {report['section_link_types']}",
         f"- CRE ids linked from sections but missing from topics: "
         f"{len(report['linked_cre_ids_missing_from_topics'])}",
-        f"- link cross-check, unique (doc id, CRE id, link type): standard pages "
+        f"- link cross-check (both directions), unique (doc id, CRE id, link type): standard pages "
         f"{cross['from_standard_pages']}, `/all_cres` {cross['from_all_cres']}, in both "
         f"{cross['in_both']}, only on standard pages {cross['only_standard_pages']} "
         f"{cross['only_standard_pages_by_ltype']}, only in `/all_cres` {cross['only_all_cres']} "
@@ -165,6 +165,31 @@ def collision_list(report: dict[str, Any]) -> list[str]:
     return table(["standard", "shared section_id", "rows", "new section_ids"], rows)
 
 
+def definition_lines(sections: list[Section], report: dict[str, Any]) -> list[str]:
+    """The shared definitions of 'link', 'expert link' and 'case', with their counts.
+
+    The same definitions are used in docs/WEEK-1-RESULTS.md and the README, so the numbers
+    in all three documents mean the same thing.
+    """
+    links = [x for s in sections for x in s.links]
+    n_expert = sum(1 for x in links if x.link_type == EXPERT_LINK)
+    n_cases = sum(1 for s in sections if s.section_text.strip() and s.expert_cre_ids())
+    both = report["link_cross_check"]["in_both"]
+    return [
+        "## Definitions (used in every doc)",
+        "",
+        f"- **Section–topic link**: one (section, topic, link type) triple. There are "
+        f"**{len(links)}**: **{n_expert} expert** (`Linked To`) + "
+        f"**{len(links) - n_expert} automatic** (`Automatically linked to`).",
+        f"- **Both API directions agree**: the same {both} triples are seen on the standard "
+        "pages (section → topic) and in `/all_cres` (topic → section). This is a "
+        "cross-check of one set of links, not two sets: nothing is counted twice.",
+        f"- **Case** (eval question): a section with non-empty text and at least one expert "
+        f"link: **{n_cases}** in total. Its gold topics are its expert links only; "
+        "automatic links are never gold.",
+    ]
+
+
 def render(report: dict[str, Any], topics_path: Path, sections_path: Path) -> str:
     """Build the whole Markdown document from the JSONL files and the ingest report."""
     topics = read_topics(topics_path)
@@ -182,6 +207,8 @@ def render(report: dict[str, Any], topics_path: Path, sections_path: Path) -> st
         "",
         f"Fetched from opencre.org between {fetch['first_fetch']} and {fetch['last_fetch']} "
         f"(UTC, {fetch['files']} cached files).",
+        "",
+        *definition_lines(sections, report),
         "",
         "## Topics",
         "",

@@ -7359,6 +7359,7 @@
   },
   "config": {
     "k_max": 10,
+    "method": "dense",
     "model": "BAAI/bge-m3",
     "query_text": "title+statement",
     "search": "db",

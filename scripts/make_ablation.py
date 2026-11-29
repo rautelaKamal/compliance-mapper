@@ -1,0 +1,196 @@
+"""Generate docs/ABLATION.md: one row per week-2 step, on DEV only (docs/EVAL-RULES.md).
+
+Run: uv run python -m scripts.make_ablation
+
+For every step it pools the per-standard DEV runs into:
+- combined DEV = NIST dev + ISO 27001 dev + CWE dev (the decision set), and
+- pool DEV = ISO 27001 dev + CWE dev (the secondary set), next to NIST dev.
+Then, on combined DEV recall@5, with the paired bootstrap:
+- vs the PREVIOUS kept step -> keep, unless the CI is entirely below zero;
+- vs the BASELINE           -> "improvement" only if the CI is entirely above zero.
+Settings that were only tried (not steps) are listed separately, and the total number
+of DEV runs in results/dev-trials.log is shown, because many comparisons mean some
+"wins" are luck.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from compliance_mapper import config
+from compliance_mapper.bootstrap import bootstrap_ci, paired_bootstrap, per_case_scores, verdict
+from compliance_mapper.diagnostics import is_policy_case
+from compliance_mapper.pooling import pool_results
+from compliance_mapper.splits import section_id_of
+
+NIST, ISO, CWE = "NIST 800-53 v5", "ISO 27001", "CWE"
+# (label, what changed, {standard: run name}) in the order the steps were taken.
+STEPS: list[tuple[str, str, dict[str, str]]] = [
+    (
+        "baseline",
+        "dense bge-m3, exact cosine (week 1); NIST query = title + OSCAL statement",
+        {
+            NIST: "w2_dev_baseline_nist_title-statement",
+            ISO: "w2_dev_baseline_iso-27001",
+            CWE: "w2_dev_baseline_cwe",
+        },
+    ),
+    (
+        "step 1",
+        "+ Postgres full-text, fused with dense by RRF (k=60, depth 50 per list)",
+        {
+            NIST: "w2_dev_s1_hybrid-rrf60_nist",
+            ISO: "w2_dev_s1_hybrid-rrf60_iso-27001",
+            CWE: "w2_dev_s1_hybrid-rrf60_cwe",
+        },
+    ),
+]
+# Settings tried that are not steps (shown for the multiple-comparisons record).
+TRIALS: list[tuple[str, dict[str, str]]] = [
+    (
+        "full-text only (no dense), ts_rank normalization 1",
+        {
+            NIST: "w2_dev_trial_fulltext_nist",
+            ISO: "w2_dev_trial_fulltext_iso-27001",
+            CWE: "w2_dev_trial_fulltext_cwe",
+        },
+    ),
+]
+
+
+def load(run_name: str) -> dict[str, Any]:
+    """Read results/<run_name>.json and check it is a DEV run (the table is DEV only)."""
+    result: dict[str, Any] = json.loads(
+        (config.RESULTS_DIR / f"{run_name}.json").read_text(encoding="utf-8")
+    )
+    if result["config"].get("split", {}).get("part") != "dev":
+        raise SystemExit(f"{run_name} is not a DEV run; the ablation table is DEV only")
+    return result
+
+
+def sets_for(runs: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """The three result sets of one step: combined DEV, NIST dev and pool DEV."""
+    nist, iso, cwe = load(runs[NIST]), load(runs[ISO]), load(runs[CWE])
+    return {
+        "combined": pool_results([nist, iso, cwe], "combined"),
+        "nist": nist,
+        "pool": pool_results([iso, cwe], "pool"),
+    }
+
+
+def r5(result: dict[str, Any]) -> str:
+    """recall@5 with its 95% CI, e.g. '0.2867 [0.213, 0.367]'."""
+    low, high = result["metrics_ci"]["recall@5"]
+    return f"{result['metrics']['recall@5']:.4f} [{low:.3f}, {high:.3f}]"
+
+
+def diff_cell(a: dict[str, Any], b: dict[str, Any]) -> tuple[str, dict[str, float]]:
+    """Paired recall@5 difference (b - a) with its CI, as text and as numbers."""
+    d = paired_bootstrap(a["cases"], b["cases"], a["config"]["k_max"])["recall@5"]
+    return f"{d['diff']:+.4f} [{d['low']:+.3f}, {d['high']:+.3f}]", d
+
+
+def policy_excluded_r5(nist: dict[str, Any]) -> str:
+    """Diagnostic: NIST dev recall@5 without the 'XX-1 Policy and Procedures' cases."""
+    kept = [c for c in nist["cases"] if not is_policy_case(section_id_of(c["case_id"]))]
+    values = per_case_scores(kept, nist["config"]["k_max"])["recall@5"]
+    low, high = bootstrap_ci(values)
+    return f"{sum(values) / len(values):.4f} [{low:.3f}, {high:.3f}] (n={len(values)})"
+
+
+def count_trials(path: Path) -> int:
+    """Number of DEV runs recorded in results/dev-trials.log (0 if it does not exist)."""
+    if not path.exists():
+        return 0
+    return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+
+def main() -> int:
+    """Compute every row and write docs/ABLATION.md."""
+    rows = []
+    baseline = sets_for(STEPS[0][2])
+    previous_kept = baseline
+    for label, change, runs in STEPS:
+        sets = sets_for(runs)
+        if label == "baseline":
+            vs_prev, vs_base, keep, claim = "—", "—", "baseline", "—"
+        else:
+            vs_prev, d_prev = diff_cell(previous_kept["combined"], sets["combined"])
+            vs_base, d_base = diff_cell(baseline["combined"], sets["combined"])
+            keep = "drop" if d_prev["high"] < 0 else "keep"
+            claim = verdict(d_base["low"], d_base["high"])
+        rows.append((label, change, sets, vs_prev, vs_base, keep, claim))
+        if keep in ("keep", "baseline"):
+            previous_kept = sets
+
+    lines = [
+        "# Week-2 ablation table (DEV only)",
+        "",
+        "_Generated by `uv run python -m scripts.make_ablation` from `results/w2_dev_*.json`. "
+        "Do not edit by hand. Rules: `docs/EVAL-RULES.md` §6 and §8._",
+        "",
+        "Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27001 "
+        "dev + CWE dev; it is the decision set. Differences are paired bootstraps on "
+        "combined DEV. **Keep** unless the CI vs the previous kept step is entirely below "
+        "zero; **improvement** only if the CI vs the baseline is entirely above zero.",
+        "",
+        "| step | change | combined DEV | NIST dev | pool DEV (ISO+CWE) | Δ vs previous "
+        "[paired CI] | Δ vs baseline [paired CI] | keep? | vs baseline |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for label, change, sets, vs_prev, vs_base, keep, claim in rows:
+        n = sets["combined"]["metrics"]["n_cases"]
+        lines.append(
+            f"| {label} | {change} | {r5(sets['combined'])} (n={n}) | {r5(sets['nist'])} "
+            f"| {r5(sets['pool'])} | {vs_prev} | {vs_base} | {keep} | {claim} |"
+        )
+    lines += [
+        "",
+        "## Per set, vs baseline (paired recall@5 difference)",
+        "",
+        "Shown for transparency; decisions use combined DEV only.",
+        "",
+        "| step | NIST dev Δ [paired CI] | pool DEV Δ [paired CI] |",
+        "|---|---|---|",
+    ]
+    for label, _change, sets, *_rest in rows[1:]:
+        nist_d, _ = diff_cell(baseline["nist"], sets["nist"])
+        pool_d, _ = diff_cell(baseline["pool"], sets["pool"])
+        lines.append(f"| {label} | {nist_d} | {pool_d} |")
+    lines += [
+        "",
+        "## Diagnostics (never the headline)",
+        "",
+        "| step | NIST dev recall@5 without 'XX-1 Policy and Procedures' cases |",
+        "|---|---|",
+        *[f"| {label} | {policy_excluded_r5(sets['nist'])} |" for label, _c, sets, *_r in rows],
+        "",
+        "## Other settings tried (not steps)",
+        "",
+        "| setting | combined DEV | NIST dev | pool DEV | Δ vs baseline [paired CI] |",
+        "|---|---|---|---|---|",
+    ]
+    for name, runs in TRIALS:
+        sets = sets_for(runs)
+        vs_base, _ = diff_cell(baseline["combined"], sets["combined"])
+        lines.append(
+            f"| {name} | {r5(sets['combined'])} | {r5(sets['nist'])} | {r5(sets['pool'])} "
+            f"| {vs_base} |"
+        )
+    n_trials = count_trials(config.RESULTS_DIR / "dev-trials.log")
+    lines += [
+        "",
+        f"DEV runs recorded so far in `results/dev-trials.log`: **{n_trials}** (each "
+        "standard's run counts once). With this many comparisons, some apparent wins will "
+        "be luck (EVAL-RULES §8); the final configuration is confirmed once on TEST at the "
+        "end of the project.",
+        "",
+    ]
+    out = config.DOCS_DIR / "ABLATION.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,68 @@
+{
+ "page": "1",
+ "standards": [
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://csrc.nist.gov/Projects/cprt/catalog#/cprt/framework/version/SP_800_53_5_1_0/home?element=CM-2",
+   "id": "NIST 800-53 v5:CM-2 BASELINE CONFIGURATION:https://csrc.nist.gov/Projects/cprt/catalog#/cprt/framework/version/SP_800_53_5_1_0/home?element=CM-2",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "486-813",
+      "name": "Configuration",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "NIST 800-53 v5",
+   "section": "CM-2 BASELINE CONFIGURATION",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:nist_800_53_v5",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://csrc.nist.gov/Projects/cprt/catalog#/cprt/framework/version/SP_800_53_5_1_0/home?element=CM-6",
+   "id": "NIST 800-53 v5:CM-6 Configuration Settings:https://csrc.nist.gov/Projects/cprt/catalog#/cprt/framework/version/SP_800_53_5_1_0/home?element=CM-6",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "486-813",
+      "name": "Configuration",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "NIST 800-53 v5",
+   "section": "CM-6 Configuration Settings",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:nist_800_53_v5",
+    "subtype:requirements_standard"
+   ]
+  }
+ ],
+ "total_pages": 1
+}

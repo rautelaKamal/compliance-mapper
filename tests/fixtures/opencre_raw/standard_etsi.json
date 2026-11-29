@@ -1,0 +1,166 @@
+{
+ "page": "1",
+ "standards": [
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Robustness evaluation:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "364-516",
+      "name": "AI security assurance & validation",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "ETSI",
+   "section": "Robustness evaluation",
+   "sectionID": "6.2.2",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:etsi",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Model hardening:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "384-015",
+      "name": "Evasion-preventing training",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "ETSI",
+   "section": "Model hardening",
+   "sectionID": "6.2.2",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:etsi",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Distillation network:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "467-215",
+      "name": "Adversarial robust distillation",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "ETSI",
+   "section": "Distillation network",
+   "sectionID": "6.2.2",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:etsi",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Adversarial training:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "408-838",
+      "name": "Adversarial training",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "ETSI",
+   "section": "Adversarial training",
+   "sectionID": "6.2.2",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:etsi",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.3.3:Limit the number of queries:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "187-083",
+      "name": "Rate limiting against AI input attacks",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "ETSI",
+   "section": "Limit the number of queries",
+   "sectionID": "6.3.3",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:etsi",
+    "subtype:requirements_standard"
+   ]
+  }
+ ],
+ "total_pages": 1
+}

@@ -1,0 +1,83 @@
+{
+ "page": "1",
+ "standards": [
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://cwe.mitre.org/data/definitions/200.html",
+   "id": "CWE:200:Exposure of Sensitive Information to an Unauthorized Actor:https://cwe.mitre.org/data/definitions/200.html",
+   "links": [
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "227-045",
+      "name": "Identify sensitive data and subject it to a policy",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "743-110",
+      "name": "Do not disclose technical information in HTTP header or response",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    },
+    {
+     "document": {
+      "doctype": "CRE",
+      "id": "713-683",
+      "name": "Protect logs against unauthorized access",
+      "tags": [
+       "family:standard",
+       "maturity:stable",
+       "audience:architect",
+       "source:opencre_master_sheet",
+       "subtype:requirements_standard"
+      ]
+     },
+     "ltype": "Linked To"
+    }
+   ],
+   "name": "CWE",
+   "section": "Exposure of Sensitive Information to an Unauthorized Actor",
+   "sectionID": "200",
+   "tags": [
+    "audience:developer",
+    "family:standard",
+    "maturity:stable",
+    "source:cwe",
+    "subtype:requirements_standard"
+   ]
+  },
+  {
+   "doctype": "Standard",
+   "hyperlink": "https://cwe.mitre.org/data/definitions/1007.html",
+   "id": "CWE:1007:Insufficient Visual Distinction of Homoglyphs Presented to User:https://cwe.mitre.org/data/definitions/1007.html",
+   "name": "CWE",
+   "section": "Insufficient Visual Distinction of Homoglyphs Presented to User",
+   "sectionID": "1007",
+   "tags": [
+    "family:taxonomy",
+    "audience:developer",
+    "maturity:stable",
+    "source:cwe",
+    "subtype:risk_list"
+   ]
+  }
+ ],
+ "total_pages": 1
+}

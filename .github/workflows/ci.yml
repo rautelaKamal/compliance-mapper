@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: mapper
+          POSTGRES_PASSWORD: mapper
+          POSTGRES_DB: compliance_mapper
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U mapper -d compliance_mapper"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://mapper:mapper@localhost:5433/compliance_mapper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      # No --extra embed: CI never installs torch or downloads a model.
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -q

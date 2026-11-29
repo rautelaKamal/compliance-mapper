@@ -1,0 +1,78 @@
+# compliance-mapper — rules for every session
+
+Takes one security rule in plain English (e.g. "All admin logins need an OTP"), maps it to
+the matching topic(s) (CREs) in OWASP OpenCRE (https://opencre.org), and shows the linked
+sections of other standards through those topics. Low-confidence results go to a human
+review queue instead of guessing.
+
+The core value is MEASUREMENT. OpenCRE's expert links between standard sections and topics
+are the answer key. Every change is scored with recall@k and MRR against that key.
+
+## Roadmap (4 weeks)
+
+- **W1** data in Postgres + leakage check + defensible test set + plain embedding-search
+  baseline + eval v1 (first recall@5). No LLM calls at all.
+- **W2** Postgres full-text + hand-written RRF hybrid, bge-reranker, LLM verifier (Gemini
+  free tier, Groq fallback, via LangChain, Pydantic structured output), confidence
+  threshold, ablation table.
+- **W3** LangGraph workflow (one query-rewrite retry, then human-review interrupt, state in
+  Postgres), FastAPI (`/map`, `/review`), LangSmith tracing, published MCP server.
+- **W4** Next.js UI, Docker, GitHub Actions eval gate, deploy, README, demo video.
+
+Do not pull later-week work forward. Ask the owner before doing anything outside the
+current week's scope.
+
+## Never add
+
+Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
+
+## Hard constraints
+
+- **Machine**: M1 MacBook Air, 8 GB RAM. Load one model at a time. Batch embeddings
+  (16–32). fp16 on MPS if available, else CPU. Report peak memory for model runs.
+- **Money**: everything free, no credit card, no paid APIs.
+- **Week-1 stack only**: Python 3.12 + uv, Postgres 17 + pgvector in Docker
+  (`pgvector/pgvector:pg17`), sentence-transformers with `BAAI/bge-m3` (1024-dim dense),
+  psycopg 3, pytest, ruff, mypy, GitHub Actions. HTTP via the standard library.
+- **No invented facts**: never invent API endpoints, field names or numbers. Verify
+  OpenCRE's API by calling it. What exists is recorded in `docs/opencre-data.md`. If
+  something does not exist, say so and stop that branch of work.
+- **Every number in any doc comes from a script in this repo** that anyone can re-run.
+  Never write a result you did not produce. Generated docs say which script made them.
+- **Explainable code**: the owner must be able to explain every line of the search and
+  eval code in an interview. Small pure functions, no clever abstractions, no ORM, a
+  plain-English docstring on each function saying what it does and why.
+- No model downloads in tests or CI (use the fake embedder).
+
+## Leakage rules (most important)
+
+- When testing on standard X, the search index must NEVER contain X's sections or X's
+  links. Topic text is built by `compliance_mapper/topic_text.py` with
+  `exclude_standard=X`; embeddings are stored per variant `exclude:<X>`.
+- Topic text = topic name + description (OpenCRE has none, see `docs/opencre-data.md`)
+  + optionally text of OTHER standards' sections linked to the topic. Never text from
+  the held-out standard.
+- The answer key is expert links only (`link_type == "Linked To"`). Machine-made
+  `"Automatically linked to"` links are never gold.
+- Search must fail loudly if the `exclude:<X>` variant is missing — never fall back to a
+  variant that contains X.
+- Check `docs/leakage-report.md` before choosing or changing the test standard.
+
+## Where things are
+
+- Shared formats and signatures: `docs/CONTRACTS.md` (change it only deliberately, and
+  update all code that depends on it).
+- Verified OpenCRE facts: `docs/opencre-data.md`.
+- Raw API cache: `data/raw/` ; normalized JSONL: `data/processed/` (both gitignored).
+- Eval outputs: `results/<run_name>.json`.
+
+## Commands
+
+```bash
+uv sync                      # dev deps (no torch)
+uv sync --extra embed        # adds sentence-transformers/torch for real embedding
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+uv run pytest
+docker compose up -d --wait  # Postgres 17 + pgvector on localhost:5433
+```

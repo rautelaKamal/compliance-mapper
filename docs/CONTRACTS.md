@@ -1,0 +1,155 @@
+# Contracts (week 1)
+
+These formats are shared by ingestion, database, eval and leakage code. Change them only
+deliberately and update every user. Field names below for OpenCRE come from real API
+responses recorded in `docs/opencre-data.md` — do not add fields that do not exist there.
+
+## 0. Shared code that already exists (Phase 0) — use it, don't copy it
+
+| Module | What it gives you |
+|---|---|
+| `compliance_mapper/config.py` | `database_url()`, path constants `RAW_DIR`, `PROCESSED_DIR`, `RESULTS_DIR`, `TOPICS_JSONL`, `SECTIONS_JSONL` |
+| `compliance_mapper/records.py` | `Topic`, `Section`, `Link` dataclasses; `read_topics()`, `read_sections()`, `write_jsonl()`; `EXPERT_LINK = "Linked To"` |
+| `compliance_mapper/topic_text.py` | `build_topic_text(topic, sections, exclude_standard)` and `variant_name(exclude_standard)` — the ONLY place topic text is built |
+| `compliance_mapper/embedding.py` | `Embedder` protocol, `FakeEmbedder` (tests), `BgeM3Embedder` (real, lazy import) |
+| `compliance_mapper/memory.py` | `peak_rss_mb()`, `mps_allocated_mb()` for peak-memory reports |
+| `tests/fixtures/tiny/` | `topics.jsonl`, `sections.jsonl` — a tiny dataset in the contract format |
+
+## 1. Ingestion JSONL (written to `data/processed/`)
+
+UTF-8, one JSON object per line, sorted by key fields so files are deterministic.
+
+### `topics.jsonl` — one line per CRE, sorted by `cre_id`
+
+```json
+{"cre_id": "616-305", "name": "Development processes for security", "description": null,
+ "parent_cre_ids": ["155-155"], "related_cre_ids": ["..."], "tags": ["family:standard"]}
+```
+
+| field | type | source in API |
+|---|---|---|
+| `cre_id` | str | CRE `id` (format `NNN-NNN`) |
+| `name` | str | CRE `name` |
+| `description` | str \| null | OpenCRE CREs have **no description field** (verified). Always `null` unless the API is shown to provide one. |
+| `parent_cre_ids` | list[str], sorted | CRE links with `ltype == "Is Part Of"` (this CRE's parents) ∪ CREs that list this one under `ltype == "Contains"` |
+| `related_cre_ids` | list[str], sorted | CRE links with `ltype == "Related"` |
+| `tags` | list[str] | CRE `tags` |
+
+### `sections.jsonl` — one line per standard section, sorted by (`standard_name`, `section_id`)
+
+```json
+{"standard_name": "ASVS", "section_id": "V1.1.1",
+ "section_text": "Verify the use of a secure software development lifecycle ...",
+ "hyperlink": "https://github.com/OWASP/ASVS/...", "opencre_doc_id": "ASVS:V1.1.1:...",
+ "links": [{"cre_id": "616-305", "link_type": "Linked To"}]}
+```
+
+| field | type | source in API |
+|---|---|---|
+| `standard_name` | str | standard doc `name` (e.g. `"ASVS"`, `"NIST 800-53 v5"`) |
+| `section_id` | str | `sectionID` if non-empty, else `section`. Must be unique within a standard; ingestion merges exact duplicates (same id, same text → union of links) and reports any remaining collision count in `docs/data-summary.md`. |
+| `section_text` | str | `section` (may be only a title, e.g. `"CM-2 BASELINE CONFIGURATION"`); `""` if absent |
+| `hyperlink` | str \| null | `hyperlink` |
+| `opencre_doc_id` | str | the doc's `id` field, kept for traceability |
+| `links` | list of `{cre_id, link_type}`, sorted | links whose `document.doctype == "CRE"`; `link_type` = `ltype` verbatim (seen: `"Linked To"`, `"Automatically linked to"`) |
+
+## 2. Postgres schema (`migrations/001_core.sql`)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE topics (
+    cre_id          text PRIMARY KEY,
+    name            text NOT NULL,
+    description     text,
+    parent_cre_ids  text[] NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE standard_sections (
+    standard_name   text NOT NULL,
+    section_id      text NOT NULL,
+    section_text    text NOT NULL,
+    hyperlink       text,
+    text_search     tsvector GENERATED ALWAYS AS (to_tsvector('english', section_text)) STORED,
+    PRIMARY KEY (standard_name, section_id)
+);
+
+CREATE TABLE section_topic_links (
+    standard_name   text NOT NULL,
+    section_id      text NOT NULL,
+    cre_id          text NOT NULL REFERENCES topics (cre_id),
+    link_type       text NOT NULL,
+    PRIMARY KEY (standard_name, section_id, cre_id, link_type),
+    FOREIGN KEY (standard_name, section_id) REFERENCES standard_sections (standard_name, section_id)
+);
+
+-- One row per (topic, text variant, model). variant = 'exclude:<standard_name>'.
+CREATE TABLE topic_embeddings (
+    cre_id          text NOT NULL REFERENCES topics (cre_id),
+    variant         text NOT NULL,
+    model           text NOT NULL,
+    topic_text      text NOT NULL,
+    text_search     tsvector GENERATED ALWAYS AS (to_tsvector('english', topic_text)) STORED,
+    embedding       vector(1024) NOT NULL,
+    PRIMARY KEY (cre_id, variant, model)
+);
+CREATE INDEX topic_embeddings_hnsw ON topic_embeddings USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX topic_embeddings_fts ON topic_embeddings USING gin (text_search);
+CREATE INDEX standard_sections_fts ON standard_sections USING gin (text_search);
+```
+
+Migrations are plain SQL files applied in filename order and recorded in a
+`schema_migrations(filename text primary key, applied_at timestamptz)` table.
+
+## 3. Eval case (`compliance_mapper/eval_cases.py`, JSON/JSONL)
+
+```json
+{"case_id": "ASVS:V1.1.1", "standard_name": "ASVS", "section_id": "V1.1.1",
+ "query_text": "Verify the use of a secure software development lifecycle ...",
+ "gold_cre_ids": ["616-305"]}
+```
+
+- One case per section of the held-out standard that has non-empty `section_text` and at
+  least one **expert** link (`link_type == "Linked To"`).
+- `case_id` = `f"{standard_name}:{section_id}"`; `query_text` = `section_text`;
+  `gold_cre_ids` = sorted unique CRE ids of its expert links.
+- Cases are sorted by `case_id`.
+
+## 4. Search
+
+```python
+SearchFn = Callable[[str, int, str], list[tuple[str, float]]]
+
+
+def search(query_text: str, k: int, exclude_standard: str) -> list[tuple[str, float]]:
+    """Return up to k (cre_id, score) pairs, best first."""
+```
+
+- `score` = cosine similarity (higher is better). Sorted by score desc, ties by `cre_id` asc.
+- Returns exactly `min(k, number_of_topics_in_variant)` results (no silent loss from
+  approximate-index filtering).
+- Reads only rows with `variant == variant_name(exclude_standard)` (= `"exclude:<X>"`).
+  If that variant has no rows, raise `ValueError` — never fall back.
+- The DB implementation is built by
+  `compliance_mapper.search.make_db_search(conn, embedder, model_name) -> SearchFn`.
+
+## 5. Topic text (leakage rule, implemented in `compliance_mapper/topic_text.py`)
+
+`build_topic_text(topic, sections, exclude_standard)` =
+topic `name`, then `description` if not null, then the `section_text` of sections linked
+to the topic by an **expert** link, from standards **other than** `exclude_standard`,
+de-duplicated, ordered by (`standard_name`, `section_id`), joined by newlines, cut at
+`max_chars` (default 2000). The held-out standard's sections never appear.
+
+## 6. Eval result file (`results/<run_name>.json`)
+
+```json
+{"run_name": "...", "config": {"search": "...", "model": "...", "standard": "...", "k_max": 10},
+ "metrics": {"n_cases": 0, "recall@1": 0.0, "recall@5": 0.0, "recall@10": 0.0, "mrr": 0.0},
+ "cases": [{"case_id": "...", "gold_cre_ids": ["..."], "retrieved": [["cre_id", 0.0]],
+            "first_hit_rank": null}]}
+```
+
+- recall@k (per case) = |gold ∩ top-k| / |gold|; reported value = mean over cases.
+- MRR = mean over cases of 1 / (rank of first gold topic), 0 if none in the top `k_max`.
+- JSON written with sorted keys and 2-space indent so re-runs diff cleanly.

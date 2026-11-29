@@ -1,0 +1,5 @@
+{"cre_id": "100-001", "description": null, "name": "Authentication", "parent_cre_ids": [], "related_cre_ids": [], "tags": ["family:standard"]}
+{"cre_id": "100-002", "description": null, "name": "Multi-factor authentication", "parent_cre_ids": ["100-001"], "related_cre_ids": [], "tags": ["family:standard"]}
+{"cre_id": "200-001", "description": null, "name": "Cryptography", "parent_cre_ids": [], "related_cre_ids": [], "tags": ["family:standard"]}
+{"cre_id": "200-002", "description": null, "name": "Encrypt data at rest", "parent_cre_ids": ["200-001"], "related_cre_ids": ["300-001"], "tags": ["family:standard"]}
+{"cre_id": "300-001", "description": null, "name": "Logging and monitoring", "parent_cre_ids": [], "related_cre_ids": ["200-002"], "tags": ["family:standard"]}

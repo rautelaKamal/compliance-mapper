@@ -30,6 +30,11 @@ MAIN_RUN = "w1_dense_nist-800-53-v5"
 EASY_RUN = "w1_dense_asvs"
 NUMPY_REF_RUN = "w1_dense_nist-800-53-v5_numpy-ref"
 STATEMENT_RUN = "w1_dense_nist-800-53-v5_title-statement"
+DEV_BASELINES = [
+    "w2_dev_baseline_nist_title",
+    "w2_dev_baseline_nist_title-statement",
+    "w2_dev_baseline_asvs",
+]
 QUERY_LABELS = {"section": "section text", "title+statement": "title + OSCAL statement"}
 N_WORST = 10
 WSTG = "OWASP Web Security Testing Guide (WSTG)"
@@ -72,13 +77,19 @@ def metrics_table(runs: list[dict[str, Any]]) -> list[str]:
         )
         lines.append(
             f"| {c['standard']} | {QUERY_LABELS[c.get('query_text', 'section')]} "
-            f"| {c['search']} | {c['model']} | {m['n_cases']} | {cells} |"
+            f"| {c['search']} | {c['model']} | {m['n_cases']} ({split_label(c)}) | {cells} |"
         )
     lines += [
         "",
         "Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).",
     ]
     return lines
+
+
+def split_label(run_config: dict[str, Any]) -> str:
+    """Which cases a run scored: 'dev', 'test', 'all', or week 1 (before the split existed)."""
+    split = run_config.get("split")
+    return split["part"] if split else "all, week 1"
 
 
 def with_ci(value: float, ci: list[float]) -> str:
@@ -304,6 +315,14 @@ def render(ctx: dict[str, Any]) -> str:
         "differences come from the numpy run re-embedding the topics in a separate fp16 run "
         "on the Apple GPU.",
         "",
+        "## Dev-half baselines for week 2 (step 0.4)",
+        "",
+        "Same baseline, scored on the fixed DEV halves only (`splits/*.json`). Every week-2 "
+        "change is compared against these rows with `scripts/compare_runs.py`. The TEST "
+        "halves have not been scored.",
+        "",
+        *metrics_table(ctx["dev_baselines"]),
+        "",
         "## Cost on the 8 GB M1 (bge-m3, fp16 on MPS)",
         "",
         *embed_table(ctx["embeds"]),
@@ -376,6 +395,7 @@ def main() -> int:
         "easy": load_json(res / f"{EASY_RUN}.json"),
         "ref": load_json(res / f"{NUMPY_REF_RUN}.json"),
         "statement": load_json(res / f"{STATEMENT_RUN}.json"),
+        "dev_baselines": [load_json(res / f"{name}.json") for name in DEV_BASELINES],
         "embeds": [load_json(p) for p in sorted(res.glob("embed_*.json"))],
         "topics": topics,
         "queries": queries,

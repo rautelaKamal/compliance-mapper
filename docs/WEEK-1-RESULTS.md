@@ -34,9 +34,9 @@ Caveat: its sections are control titles, not sentences (121 of 300 have fewer th
 
 | test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
-| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
-| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 (all, week 1) | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 (all, week 1) | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
+| ASVS | section text | db | BAAI/bge-m3 | 277 (all, week 1) | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
 
 Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).
 
@@ -56,6 +56,18 @@ Rule (docs/EVAL-RULES.md): a change counts as an improvement only if the paired 
 - **Headline: recall@5 = 0.2067 on NIST 800-53 v5** (300 cases). On ASVS (easy case) recall@5 = 0.8267 (277 cases). Every test case on both standards has exactly one gold topic, so recall@k here equals 'was the right topic in the top k'.
 - ASVS recall@5 is 4.0x the NIST number. That gap mixes two causes we cannot yet separate: ASVS wording echoes the CRE names (above), and ASVS queries are full sentences while NIST queries are short titles. Either way, an ASVS-only evaluation would make the system look far better than it is on wording it was not built around.
 - Check: the SQL search and an independent in-memory numpy search (`compliance_mapper/numpy_search.py`, run `w1_dense_nist-800-53-v5_numpy-ref`) agree on recall@1/5/10 (0.2067 recall@5) and give the same first-hit rank on 299 of 300 cases (identical top-10 order on 259); MRR 0.126144 vs 0.126065. The small differences come from the numpy run re-embedding the topics in a separate fp16 run on the Apple GPU.
+
+## Dev-half baselines for week 2 (step 0.4)
+
+Same baseline, scored on the fixed DEV halves only (`splits/*.json`). Every week-2 change is compared against these rows with `scripts/compare_runs.py`. The TEST halves have not been scored.
+
+| test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 150 (dev) | 0.0867 [0.040, 0.133] | 0.1933 [0.133, 0.260] | 0.2600 [0.187, 0.333] | 0.1321 [0.086, 0.182] |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 150 (dev) | 0.1733 [0.120, 0.233] | 0.2867 [0.213, 0.367] | 0.3600 [0.286, 0.440] | 0.2198 [0.163, 0.283] |
+| ASVS | section text | db | BAAI/bge-m3 | 138 (dev) | 0.5725 [0.486, 0.659] | 0.8116 [0.746, 0.870] | 0.8623 [0.797, 0.920] | 0.6753 [0.603, 0.745] |
+
+Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).
 
 ## Cost on the 8 GB M1 (bge-m3, fp16 on MPS)
 

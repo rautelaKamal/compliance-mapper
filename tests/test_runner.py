@@ -183,11 +183,13 @@ def run_cli(tmp_path: Path, run_name: str, *extra: str) -> Path:
             str(FIXTURE),
             "--results-dir",
             str(tmp_path),
+            *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
             *extra,
         ]
     )
     assert exit_code == 0
-    return tmp_path / f"{run_name}.json"
+    test_path = tmp_path / "test" / f"{run_name}.json"
+    return test_path if test_path.exists() else tmp_path / f"{run_name}.json"
 
 
 def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -199,7 +201,10 @@ def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture
         "standard": "ASVS",
         "k_max": 10,
         "query_text": "section",
+        "split": result["config"]["split"],
     }
+    assert result["config"]["split"]["part"] == "all"
+    assert len(result["config"]["split"]["sha256"]) == 64
     assert result["metrics"]["n_cases"] == 3
     assert [c["case_id"] for c in result["cases"]] == ["ASVS:V2.2.1", "ASVS:V6.1.1", "ASVS:V7.1.1"]
     # Only 5 topics exist, so every case retrieves all 5 and recall@10 must be 1.
@@ -226,6 +231,7 @@ def test_cli_fails_loudly_for_a_standard_without_cases(tmp_path: Path) -> None:
                 *("--standard", "No Such Standard", "--run-name", "x"),
                 *("--backend", "numpy", "--embedder", "fake"),
                 *("--data-dir", str(FIXTURE), "--results-dir", str(tmp_path)),
+                *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
             ]
         )
     assert not (tmp_path / "x.json").exists()
@@ -241,6 +247,7 @@ def test_cli_runs_as_a_module(tmp_path: Path) -> None:
             *("--standard", "ASVS", "--run-name", "module-run"),
             *("--backend", "numpy", "--embedder", "fake"),
             *("--data-dir", str(FIXTURE), "--results-dir", str(tmp_path)),
+            *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
         ],
         cwd=REPO_ROOT,
         capture_output=True,
@@ -249,3 +256,25 @@ def test_cli_runs_as_a_module(tmp_path: Path) -> None:
     )
     assert "n_cases" in completed.stdout
     assert (tmp_path / "module-run.json").exists()
+
+
+def test_cli_test_half_is_locked_without_the_flag(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="locked"):
+        run_cli(tmp_path, "peek", "--split", "test")
+
+
+def test_cli_final_test_run_goes_to_results_test_and_is_logged(tmp_path: Path) -> None:
+    path = run_cli(tmp_path, "weekly", "--split", "test", "--final-test-run")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    split = json.loads((FIXTURE / "splits" / "asvs.json").read_text(encoding="utf-8"))
+    assert path.parent == tmp_path / "test"
+    assert [c["case_id"] for c in result["cases"]] == split["test"]
+    log = (tmp_path / "test" / "test-runs.log").read_text(encoding="utf-8")
+    assert "\tweekly\t" in log
+
+
+def test_cli_dev_split_scores_only_dev_cases(tmp_path: Path) -> None:
+    path = run_cli(tmp_path, "dev-only", "--split", "dev")
+    split = json.loads((FIXTURE / "splits" / "asvs.json").read_text(encoding="utf-8"))
+    result = json.loads(path.read_text(encoding="utf-8"))
+    assert [c["case_id"] for c in result["cases"]] == split["dev"]

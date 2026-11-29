@@ -14,6 +14,7 @@ not make the result file differ between runs.
 """
 
 import argparse
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from compliance_mapper.numpy_search import make_numpy_search
 from compliance_mapper.records import read_sections, read_topics
 from compliance_mapper.runner import format_table, run_eval, write_result
 from compliance_mapper.search import make_db_search
+from compliance_mapper.splits import SPLIT_PARTS, file_sha256, find_split, select_case_ids
 
 K_MAX = 10
 QUERY_SECTION = "section"
@@ -43,6 +45,20 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--backend", required=True, choices=["numpy", "db"])
     parser.add_argument("--embedder", required=True, choices=["fake", "bge-m3"])
     parser.add_argument("--limit", type=int, default=None, help="only the first N cases")
+    parser.add_argument(
+        "--split",
+        required=True,
+        choices=list(SPLIT_PARTS),
+        help="dev = tuning half; test = locked half (needs --final-test-run); all = both",
+    )
+    parser.add_argument(
+        "--final-test-run",
+        action="store_true",
+        help="required with --split test: the once-a-week scoring of the locked test half",
+    )
+    parser.add_argument(
+        "--splits-dir", type=Path, default=config.REPO_ROOT / "splits", help="split files"
+    )
     parser.add_argument(
         "--query-text",
         choices=[QUERY_SECTION, QUERY_TITLE_STATEMENT],
@@ -91,6 +107,42 @@ def print_memory() -> None:
     print(line)
 
 
+def apply_split(
+    cases: list[EvalCase], args: argparse.Namespace
+) -> tuple[list[EvalCase], dict[str, Any]]:
+    """Keep only the cases of the chosen split part, and describe the split for the result.
+
+    The test half is locked: it is only scored with --final-test-run, and those results go
+    to results/test/ and are logged in results/test/test-runs.log.
+    """
+    if args.split == "test" and not args.final_test_run:
+        raise SystemExit("the TEST half is locked: add --final-test-run (once a week only)")
+    path, split = find_split(args.splits_dir, args.standard)
+    keep = select_case_ids(split, args.split)
+    known = {c.case_id for c in cases}
+    unsplit = sorted(known - select_case_ids(split, "all"))
+    if unsplit:
+        print(f"note: {len(unsplit)} case(s) are in no split half and are skipped")
+    info = {
+        "part": args.split,
+        "file": str(path.relative_to(config.REPO_ROOT))
+        if path.is_relative_to(config.REPO_ROOT)
+        else str(path),
+        "sha256": file_sha256(path),
+        "status": split.status,
+    }
+    return [c for c in cases if c.case_id in keep], info
+
+
+def log_test_run(results_dir: Path, run_name: str, metrics: dict[str, Any]) -> None:
+    """Append one line per TEST-half run, so every look at the test half is on record."""
+    log = results_dir / "test" / "test-runs.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).isoformat(timespec="seconds")
+    with log.open("a", encoding="utf-8") as f:
+        f.write(f"{stamp}\t{run_name}\trecall@5={metrics['recall@5']:.4f}\n")
+
+
 def apply_query_text(cases: list[EvalCase], mode: str, standard: str) -> list[EvalCase]:
     """Return the cases with the chosen query text.
 
@@ -117,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     if not cases:
         raise SystemExit(f"no eval cases for standard {args.standard!r} in {sections_path}")
     cases = apply_query_text(cases, args.query_text, args.standard)
+    cases, split_info = apply_split(cases, args)
 
     embedder = make_embedder(args.embedder)
     model_name = model_name_for(args.embedder)
@@ -124,8 +177,10 @@ def main(argv: list[str] | None = None) -> int:
         "search": args.backend,
         "model": model_name,
         "query_text": args.query_text,
+        "split": split_info,
     }
-    output_path = args.results_dir / f"{args.run_name}.json"
+    results_dir = args.results_dir / "test" if args.split == "test" else args.results_dir
+    output_path = results_dir / f"{args.run_name}.json"
 
     if args.backend == "numpy":
         search_fn = make_numpy_search(read_topics(topics_path), sections, embedder)
@@ -136,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
             result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
 
     write_result(result, output_path)
+    if args.split == "test":
+        log_test_run(args.results_dir, args.run_name, result["metrics"])
     print(format_table(result), end="")
     print(f"wrote {output_path}")
     print_memory()

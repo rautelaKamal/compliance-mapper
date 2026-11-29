@@ -21,9 +21,9 @@ standard's own sections and links are never in the index while it is being teste
 
 | test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
-| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
-| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 (all, week 1) | 0.0700 [0.043, 0.100] | 0.2067 [0.160, 0.253] | 0.2667 [0.213, 0.317] | 0.1261 [0.096, 0.159] |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 (all, week 1) | 0.1433 [0.103, 0.183] | 0.2600 [0.210, 0.310] | 0.3333 [0.283, 0.387] | 0.1953 [0.155, 0.236] |
+| ASVS | section text | db | BAAI/bge-m3 | 277 (all, week 1) | 0.5776 [0.516, 0.635] | 0.8267 [0.780, 0.870] | 0.8809 [0.841, 0.921] | 0.6862 [0.637, 0.732] |
 
 Brackets: 95% bootstrap confidence interval (1,000 resamples of the cases, fixed seed).
 
@@ -44,7 +44,7 @@ uv sync --extra embed && docker compose up -d --wait
 uv run python -m scripts.fetch_opencre && uv run python -m scripts.normalize_opencre && uv run python -m scripts.make_data_summary && uv run python -m scripts.fetch_nist_oscal
 uv run python -m scripts.migrate && uv run python -m scripts.load_data
 uv run python -m scripts.leakage_report --embedder bge-m3 && uv run python -m scripts.embed_topics --exclude "NIST 800-53 v5" --exclude ASVS && uv run python -m scripts.check_index_leakage
-uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5 --backend db --embedder bge-m3 && uv run python -m scripts.run_eval --standard ASVS --run-name w1_dense_asvs --backend db --embedder bge-m3 && uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5_numpy-ref --backend numpy --embedder bge-m3 && uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5_title-statement --backend db --embedder bge-m3 --query-text title+statement && uv run python -m scripts.make_week1_report
+uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5 --backend db --embedder bge-m3 --split all && uv run python -m scripts.run_eval --standard ASVS --run-name w1_dense_asvs --backend db --embedder bge-m3 --split all && uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5_numpy-ref --backend numpy --embedder bge-m3 --split all && uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name w1_dense_nist-800-53-v5_title-statement --backend db --embedder bge-m3 --split all --query-text title+statement && uv run python -m scripts.make_week1_report
 ```
 
 The crawl caches every API response in `data/raw/` and is polite (≥1 s between requests).

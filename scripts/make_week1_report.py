@@ -11,12 +11,13 @@ Run: uv run python -m scripts.make_week1_report
 """
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
+from compliance_mapper.diagnostics import is_policy_case
 from compliance_mapper.records import Topic, read_sections, read_topics
+from compliance_mapper.splits import section_id_of
 from compliance_mapper.week1_report import (
     closest_relation,
     count_tree_near_misses,
@@ -175,14 +176,13 @@ def worst_miss_table(
     return lines
 
 
-def policy_case_stats(run: dict[str, Any], queries: dict[str, str]) -> tuple[int, int]:
-    """Count NIST '<family>-1 Policy and Procedures' cases, and how many of them missed.
+def policy_case_stats(run: dict[str, Any]) -> tuple[int, int]:
+    """Count NIST 'XX-1 Policy and Procedures' cases, and how many of them missed.
 
-    Their text is identical apart from the family code, so a text-only search cannot
-    tell them apart.
+    Their titles differ only in the family code, so a title-only search cannot tell them
+    apart. The group is defined once, in compliance_mapper.diagnostics.is_policy_case.
     """
-    pattern = re.compile(r"^[A-Z]{2}-1 Policy and Procedures$")
-    policy = [c for c in run["cases"] if pattern.match(queries[c["case_id"]])]
+    policy = [c for c in run["cases"] if is_policy_case(section_id_of(c["case_id"]))]
     return len(policy), sum(1 for c in policy if c["first_hit_rank"] is None)
 
 
@@ -412,7 +412,7 @@ def main() -> int:
         "n_cases": sum(1 for s in sections if s.section_text.strip() and s.expert_cre_ids()),
         "n_miss": len(misses(main_run["cases"])),
         "n_near": count_tree_near_misses(main_run["cases"], parent_map(topics_list)),
-        "policy": policy_case_stats(main_run, queries),
+        "policy": policy_case_stats(main_run),
         "wstg_id_only": id_only_sections(
             sections_by_std, "OWASP Web Security Testing Guide (WSTG)"
         ),

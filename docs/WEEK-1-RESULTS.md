@@ -100,7 +100,7 @@ Both variants were embedded by one process (model loaded once), so model load an
 Patterns, counted over all misses:
 
 - **Many misses land next to the answer:** in 114 of 220 misses, the top 10 contains a parent, child or sibling of the gold topic in OpenCRE's tree.
-- **Family-code queries:** 18 cases are literally '<XX>-1 Policy and Procedures'; 17 of them miss. Their only distinguishing information is the two-letter family code.
+- **Family-code queries:** 19 cases are literally '<XX>-1 Policy and Procedures'; 18 of them miss. Their only distinguishing information is the two-letter family code.
 
 ## What is uncertain
 

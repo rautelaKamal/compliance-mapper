@@ -191,7 +191,13 @@ def run_cli(tmp_path: Path, run_name: str, *extra: str) -> Path:
 def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = run_cli(tmp_path, "tiny-asvs")
     result = json.loads(path.read_text(encoding="utf-8"))
-    assert result["config"] == {"search": "numpy", "model": "fake", "standard": "ASVS", "k_max": 10}
+    assert result["config"] == {
+        "search": "numpy",
+        "model": "fake",
+        "standard": "ASVS",
+        "k_max": 10,
+        "query_text": "section",
+    }
     assert result["metrics"]["n_cases"] == 3
     assert [c["case_id"] for c in result["cases"]] == ["ASVS:V2.2.1", "ASVS:V6.1.1", "ASVS:V7.1.1"]
     # Only 5 topics exist, so every case retrieves all 5 and recall@10 must be 1.

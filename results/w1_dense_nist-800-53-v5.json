@@ -14704,6 +14704,7 @@
   "config": {
     "k_max": 10,
     "model": "BAAI/bge-m3",
+    "query_text": "section",
     "search": "db",
     "standard": "NIST 800-53 v5"
   },

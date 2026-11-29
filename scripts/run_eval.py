@@ -20,14 +20,18 @@ from typing import Any
 from compliance_mapper import config
 from compliance_mapper.db import connect
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
-from compliance_mapper.eval_cases import build_eval_cases
+from compliance_mapper.eval_cases import EvalCase, build_eval_cases
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
+from compliance_mapper.nist_oscal import read_statements, title_plus_statement
 from compliance_mapper.numpy_search import make_numpy_search
 from compliance_mapper.records import read_sections, read_topics
 from compliance_mapper.runner import format_table, run_eval, write_result
 from compliance_mapper.search import make_db_search
 
 K_MAX = 10
+QUERY_SECTION = "section"
+QUERY_TITLE_STATEMENT = "title+statement"
+NIST = "NIST 800-53 v5"
 FAKE_MODEL_NAME = "fake"
 
 
@@ -39,6 +43,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--backend", required=True, choices=["numpy", "db"])
     parser.add_argument("--embedder", required=True, choices=["fake", "bge-m3"])
     parser.add_argument("--limit", type=int, default=None, help="only the first N cases")
+    parser.add_argument(
+        "--query-text",
+        choices=[QUERY_SECTION, QUERY_TITLE_STATEMENT],
+        default=QUERY_SECTION,
+        help="section = OpenCRE section text; title+statement = NIST title + OSCAL statement",
+    )
     parser.add_argument(
         "--data-dir",
         type=Path,
@@ -81,6 +91,21 @@ def print_memory() -> None:
     print(line)
 
 
+def apply_query_text(cases: list[EvalCase], mode: str, standard: str) -> list[EvalCase]:
+    """Return the cases with the chosen query text.
+
+    'section' keeps the OpenCRE section text. 'title+statement' (NIST only) appends the
+    official OSCAL statement to each title; it needs data/processed/nist_statements.jsonl
+    from scripts.fetch_nist_oscal.
+    """
+    if mode == QUERY_SECTION:
+        return cases
+    if standard != NIST:
+        raise SystemExit(f"--query-text {mode} is only defined for {NIST}")
+    statements = read_statements(config.PROCESSED_DIR / "nist_statements.jsonl")
+    return [title_plus_statement(c, statements) for c in cases]
+
+
 def main(argv: list[str] | None = None) -> int:
     """Build cases for the standard, run them through the chosen search, write and print."""
     args = parse_args(argv)
@@ -91,10 +116,15 @@ def main(argv: list[str] | None = None) -> int:
         cases = cases[: args.limit]
     if not cases:
         raise SystemExit(f"no eval cases for standard {args.standard!r} in {sections_path}")
+    cases = apply_query_text(cases, args.query_text, args.standard)
 
     embedder = make_embedder(args.embedder)
     model_name = model_name_for(args.embedder)
-    run_config: dict[str, Any] = {"search": args.backend, "model": model_name}
+    run_config: dict[str, Any] = {
+        "search": args.backend,
+        "model": model_name,
+        "query_text": args.query_text,
+    }
     output_path = args.results_dir / f"{args.run_name}.json"
 
     if args.backend == "numpy":

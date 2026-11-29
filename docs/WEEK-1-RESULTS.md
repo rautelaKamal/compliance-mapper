@@ -32,10 +32,13 @@ Caveat: its sections are control titles, not sentences (121 of 300 have fewer th
 
 ## Baseline: plain dense search (bge-m3, exact cosine in Postgres)
 
-| test standard | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
-|---|---|---|---:|---:|---:|---:|---:|
-| NIST 800-53 v5 | db | BAAI/bge-m3 | 300 | 0.0700 | 0.2067 | 0.2667 | 0.1261 |
-| ASVS | db | BAAI/bge-m3 | 277 | 0.5776 | 0.8267 | 0.8809 | 0.6862 |
+| test standard | query text | search | model | cases | recall@1 | recall@5 | recall@10 | MRR |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| NIST 800-53 v5 | section text | db | BAAI/bge-m3 | 300 | 0.0700 | 0.2067 | 0.2667 | 0.1261 |
+| NIST 800-53 v5 | title + OSCAL statement | db | BAAI/bge-m3 | 300 | 0.1433 | 0.2600 | 0.3333 | 0.1953 |
+| ASVS | section text | db | BAAI/bge-m3 | 277 | 0.5776 | 0.8267 | 0.8809 | 0.6862 |
+
+For NIST, 'section text' is the OpenCRE title only (e.g. 'AC-1 POLICY AND PROCEDURES'). 'title + OSCAL statement' appends the control's official statement from the NIST OSCAL catalog (step 0.1, source in `docs/opencre-data.md`); it is query text only and never enters the index (`scripts/check_index_leakage.py`).
 
 - **Headline: recall@5 = 0.2067 on NIST 800-53 v5** (300 cases). On ASVS (easy case) recall@5 = 0.8267 (277 cases). Every test case on both standards has exactly one gold topic, so recall@k here equals 'was the right topic in the top k'.
 - ASVS recall@5 is 4.0x the NIST number. That gap mixes two causes we cannot yet separate: ASVS wording echoes the CRE names (above), and ASVS queries are full sentences while NIST queries are short titles. Either way, an ASVS-only evaluation would make the system look far better than it is on wording it was not built around.

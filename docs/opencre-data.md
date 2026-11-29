@@ -116,3 +116,29 @@ exploring and are not repeated by the scripts.
   only in letter case). The contract's rule cannot make these unique, so normalization
   sets those rows' `section_id` to `<section_id> <section_text>` (workaround, not in the
   contract); nothing is dropped. Every renamed key is listed in `docs/data-summary.md`.
+
+## NIST SP 800-53 Rev 5 statements (OSCAL, step 0.1)
+
+OpenCRE gives NIST 800-53 v5 sections as titles only (`section` = e.g.
+`AC-1 POLICY AND PROCEDURES`, `sectionID` null; checked: all 300 NIST test cases have
+query text equal to the title). The official control statements come from NIST's OSCAL
+catalog and are used **only as query text** — never loaded into the database, never
+part of topic text.
+
+- Source: `usnistgov/oscal-content`, file
+  `nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json`
+- Pinned commit: `5006f18c8047643eaa70e35dd0d20a58bcc41856` (latest commit touching that
+  file when fetched; committed 2026-10-22T20:55:05Z)
+- URL: <https://raw.githubusercontent.com/usnistgov/oscal-content/5006f18c8047643eaa70e35dd0d20a58bcc41856/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json>
+- Fetched: 2026-11-29T15:13:27Z; SHA-256
+  `64ca6b4161de51ab6af098a7d101d326f14c95e1abf721396cd8a049e8115eeb`
+  (recorded in `data/raw/oscal/<commit>/fetch.json` by `scripts/fetch_nist_oscal.py`)
+- Catalog metadata title: "Electronic (OSCAL) Version of NIST SP 800-53 Rev 5.2.0
+  Controls and SP 800-53A Rev 5.2.0 Assessment Procedures", version 5.2.0.
+- License: the repository's LICENSE.md states the work is in the public domain in the US
+  and dedicated worldwide under CC0 1.0.
+- Join: our section id `AC-1 …` → OSCAL id `ac-1`; `SC-23(1)` → `sc-23.1`. Counts are
+  printed by `uv run python -m scripts.fetch_nist_oscal`.
+- Rendering: only the `statement` part (not guidance or assessment text); parameters are
+  written as in the printed standard, `[Assignment: organization-defined …]` /
+  `[Selection (one or more): …]`.

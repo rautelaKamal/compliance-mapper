@@ -1,0 +1,150 @@
+"""Build every topic's text for one held-out standard, embed it, store it as one variant.
+
+A variant 'exclude:<X>' is a full copy of the topic index built WITHOUT standard X
+(see compliance_mapper/topic_text.py). Search for X's sections reads only that variant,
+so the index can never contain the text we are testing with.
+"""
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from compliance_mapper.db import Connection, vector_literal
+from compliance_mapper.embedding import EMBED_DIM, Embedder
+from compliance_mapper.loader import fetch_sections, fetch_standard_names, fetch_topics
+from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
+from compliance_mapper.records import Section, Topic
+from compliance_mapper.topic_text import build_topic_text, sections_by_topic, variant_name
+
+DELETE_VARIANT = "DELETE FROM topic_embeddings WHERE variant = %s AND model = %s"
+
+INSERT_EMBEDDING = """
+INSERT INTO topic_embeddings (cre_id, variant, model, topic_text, embedding)
+VALUES (%s, %s, %s, %s, %s::vector)
+"""
+
+
+def variant_slug(variant: str) -> str:
+    """Turn a variant label into a safe file-name part, e.g. 'exclude:NIST 800-53 v5'
+    -> 'exclude-nist-800-53-v5' (used for results/embed_<slug>.json)."""
+    return re.sub(r"[^a-z0-9]+", "-", variant.lower()).strip("-")
+
+
+def require_known_standard(exclude_standard: str, known_standards: list[str]) -> None:
+    """Stop if the standard to exclude has no sections in the database.
+
+    A typo like 'ASV' would otherwise build an 'exclude:ASV' index that silently CONTAINS
+    ASVS, which is exactly the leakage the variants exist to prevent.
+    """
+    if exclude_standard not in known_standards:
+        raise ValueError(
+            f"standard {exclude_standard!r} has no sections in the database; "
+            f"known standards: {known_standards}"
+        )
+
+
+def topic_texts(
+    topics: list[Topic], sections: list[Section], exclude_standard: str
+) -> list[tuple[str, str]]:
+    """Return (cre_id, topic_text) for every topic, built without exclude_standard.
+
+    The text itself comes only from build_topic_text, the single place where the
+    leakage rule is implemented.
+    """
+    linked = sections_by_topic(sections)
+    return [
+        (t.cre_id, build_topic_text(t, linked.get(t.cre_id, []), exclude_standard)) for t in topics
+    ]
+
+
+def batches(items: list[str], size: int) -> list[list[str]]:
+    """Split a list into consecutive chunks of at most `size` items."""
+    if size < 1:
+        raise ValueError("batch size must be at least 1")
+    return [items[i : i + size] for i in range(0, len(items), size)]
+
+
+def embed_in_batches(embedder: Embedder, texts: list[str], batch_size: int) -> np.ndarray:
+    """Embed texts a small batch at a time and stack the results into one matrix.
+
+    Small batches keep peak memory low on an 8 GB laptop. The result must have
+    EMBED_DIM columns because the table column is vector(1024).
+    """
+    if not texts:
+        return np.zeros((0, EMBED_DIM), dtype=np.float32)
+    matrix = np.vstack([embedder.embed(chunk) for chunk in batches(texts, batch_size)])
+    if matrix.shape != (len(texts), EMBED_DIM):
+        raise ValueError(f"expected shape {(len(texts), EMBED_DIM)}, got {matrix.shape}")
+    return matrix
+
+
+def replace_variant(
+    conn: Connection,
+    variant: str,
+    model_name: str,
+    rows: list[tuple[str, str]],
+    vectors: np.ndarray,
+) -> None:
+    """Replace all stored rows of (variant, model) with these (cre_id, text, vector) rows.
+
+    Delete and insert run in one transaction: anyone searching sees either the complete
+    old variant or the complete new one, never a half-written mix.
+    """
+    params = [
+        (cre_id, variant, model_name, text, vector_literal(vector))
+        for (cre_id, text), vector in zip(rows, vectors, strict=True)
+    ]
+    with conn.transaction():
+        conn.execute(DELETE_VARIANT, (variant, model_name))
+        with conn.cursor() as cur:
+            cur.executemany(INSERT_EMBEDDING, params)
+
+
+def embed_variant(
+    conn: Connection,
+    embedder: Embedder,
+    model_name: str,
+    exclude_standard: str,
+    batch_size: int,
+) -> dict[str, Any]:
+    """Build, embed and store the 'exclude:<X>' variant from the database; return a report.
+
+    Topics, sections and links are read from the database (the source of truth after
+    loading). The report has the counts, timings and peak memory we must publish for
+    every model run.
+    """
+    start = time.perf_counter()
+    require_known_standard(exclude_standard, fetch_standard_names(conn))
+    variant = variant_name(exclude_standard)
+    rows = topic_texts(fetch_topics(conn), fetch_sections(conn), exclude_standard)
+    texts = [text for _, text in rows]
+
+    embed_start = time.perf_counter()
+    vectors = embed_in_batches(embedder, texts, batch_size)
+    embed_seconds = time.perf_counter() - embed_start
+
+    replace_variant(conn, variant, model_name, rows, vectors)
+    return {
+        "variant": variant,
+        "exclude_standard": exclude_standard,
+        "model": model_name,
+        "batch_size": batch_size,
+        "n_texts": len(texts),
+        "embed_seconds": round(embed_seconds, 3),
+        "texts_per_sec": round(len(texts) / embed_seconds, 2) if embed_seconds > 0 else None,
+        "total_seconds": round(time.perf_counter() - start, 3),
+        "peak_rss_mb": round(peak_rss_mb(), 1),
+        "mps_allocated_mb": mps_allocated_mb(),
+    }
+
+
+def write_report(report: dict[str, Any], results_dir: Path) -> Path:
+    """Write the report to results/embed_<variant-slug>.json (sorted keys, 2-space indent)."""
+    path = results_dir / f"embed_{variant_slug(report['variant'])}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return path

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -258,24 +259,49 @@ def items_for(tmp_path: Path, n: int) -> list[dict[str, Any]]:
     ]
 
 
+class FakeServerError(Exception):
+    """Like Gemini's server errors: an int `.code` and "503 UNAVAILABLE ..." text."""
+
+    def __init__(self, code: int, status: str) -> None:
+        super().__init__(f"{code} {status}. try later (key secret-123)")
+        self.code = code
+
+
+def client_error(code: int, status: str) -> Exception:
+    """Like LangChain's 4xx errors: no `.code` of its own; the original is the __cause__."""
+    error = RuntimeError(f"Error calling model 'm' ({status}): {code} {status} secret-123")
+    error.__cause__ = FakeServerError(code, status)
+    return error
+
+
 def run_make_calls(
-    monkeypatch: pytest.MonkeyPatch, items: list[dict[str, Any]], max_calls: int, fail_at: int
-) -> list[str]:
-    """Run make_calls with a fake key and a fake call that fails on call number fail_at."""
+    monkeypatch: pytest.MonkeyPatch,
+    items: list[dict[str, Any]],
+    max_calls: int,
+    errors: dict[int, Exception] | None = None,
+) -> tuple[list[str], list[float]]:
+    """Run make_calls with a fake key and a fake call; return the prompts sent and the waits.
+
+    errors maps a request number (1 = the first request) to the error that request raises;
+    every other request gets an answer. time.sleep is replaced, so no test waits.
+    """
     sent: list[str] = []
+    waits: list[float] = []
+    scripted = errors or {}
 
     def fake_call(prompt: str) -> dict[str, Any]:
         sent.append(prompt)
-        if len(sent) == fail_at:
-            raise RuntimeError("429 quota exceeded for key secret-123")
+        if len(sent) in scripted:
+            raise scripted[len(sent)]
         return {"parsed": {"judgements": []}, "parsing_error": None, "raw_text": "", "usage": None}
 
     clear_blocked_env(monkeypatch)
     monkeypatch.setattr(env_file, "read_key", lambda name: "secret-123")
     monkeypatch.setattr(llm_client, "make_llm_call", lambda p, m, k: fake_call)
+    monkeypatch.setattr(time, "sleep", waits.append)  # the script calls time.sleep
     args = argparse.Namespace(max_calls=max_calls, pause_seconds=0.0, stop_at=None)
     verify_candidates.make_calls(items, "gemini", "m", args)
-    return sent
+    return sent, waits
 
 
 def clear_blocked_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -293,7 +319,7 @@ def test_make_calls_never_exceeds_max_calls(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     items = items_for(tmp_path, 5)
-    sent = run_make_calls(monkeypatch, items, max_calls=2, fail_at=99)
+    sent, _ = run_make_calls(monkeypatch, items, max_calls=2)
     assert sent == ["p0", "p1"]
     assert [it["path"].exists() for it in items] == [True, True, False, False, False]
     record = read_cached(items[0]["path"])
@@ -309,12 +335,9 @@ def test_make_calls_stops_at_first_error_keeps_cache_and_hides_key(
 ) -> None:
     items = items_for(tmp_path, 5)
     with pytest.raises(SystemExit) as stop:
-        run_make_calls(monkeypatch, items, max_calls=5, fail_at=3)
+        run_make_calls(monkeypatch, items, max_calls=5, errors={3: client_error(429, "QUOTA")})
     message = str(stop.value)
-    assert message.startswith(
-        "STOP after 2 answered calls + 1 failed request "
-        "(a failed request still counts against the quota)"
-    )
+    assert message.startswith("STOP after 2 answered calls + 1 failed request(s) (3 requests")
     assert "secret-123" not in message and "[key]" in message
     assert [it["path"].exists() for it in items] == [True, True, False, False, False]
 
@@ -341,7 +364,7 @@ def test_make_calls_runs_when_no_blocked_variable_is_set(
 ) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "shell-key")  # not blocked: the key is never read
     items = items_for(tmp_path, 1)
-    assert run_make_calls(monkeypatch, items, max_calls=1, fail_at=99) == ["p0"]
+    assert run_make_calls(monkeypatch, items, max_calls=1)[0] == ["p0"]
 
 
 def test_max_calls_rejects_negative_values_and_allows_zero(
@@ -408,3 +431,78 @@ def test_main_dry_run_reads_no_key_and_builds_no_client(
     assert "provider gemini, model gemini-3.8-flash" in out
     assert "API calls a full run would make: 3" in out and "Dry run: no call made." in out
     assert list(tmp_path.iterdir()) == []  # nothing cached, nothing written
+
+
+# --- Operational retry on 503/504 (owner, 2026-11-30) ----------------------------------
+
+
+def test_503_503_then_success_gives_one_answer_and_logs_two_failures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    items = items_for(tmp_path, 1)
+    errors: dict[int, Exception] = {
+        1: FakeServerError(503, "UNAVAILABLE"),
+        2: FakeServerError(503, "UNAVAILABLE"),
+    }
+    sent, waits = run_make_calls(monkeypatch, items, max_calls=1, errors=errors)
+    assert sent == ["p0", "p0", "p0"]  # the same case, the same prompt, three requests
+    assert items[0]["path"].exists()  # one answer, cached
+    assert 27 <= waits[0] <= 33 and 54 <= waits[1] <= 66  # about 30 s, then about 60 s
+    out = capsys.readouterr().out
+    assert "answered calls: 1; requests: 3" in out
+    assert "failed requests: 2" in out and out.count("  503  X:0  -> retry") == 2
+
+
+def test_429_stops_at_once_without_retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    items = items_for(tmp_path, 3)
+    with pytest.raises(SystemExit) as stop:
+        run_make_calls(monkeypatch, items, max_calls=3, errors={1: client_error(429, "QUOTA")})
+    message = str(stop.value)
+    assert "0 answered calls + 1 failed request(s) (1 requests" in message
+    assert "  429  X:0  -> stop" in message and "secret-123" not in message
+    assert not any(it["path"].exists() for it in items)
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404, 500])
+def test_other_errors_stop_at_once_too(
+    code: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = items_for(tmp_path, 1)
+    with pytest.raises(SystemExit) as stop:
+        run_make_calls(monkeypatch, items, max_calls=1, errors={1: FakeServerError(code, "X")})
+    assert "(1 requests" in str(stop.value)
+
+
+def test_a_case_gets_at_most_three_retries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    items = items_for(tmp_path, 1)
+    errors: dict[int, Exception] = {n: FakeServerError(504, "DEADLINE") for n in range(1, 9)}
+    with pytest.raises(SystemExit) as stop:
+        run_make_calls(monkeypatch, items, max_calls=1, errors=errors)
+    message = str(stop.value)
+    assert "0 answered calls + 4 failed request(s) (4 requests" in message
+    assert message.count("-> retry") == 3 and message.count("-> stop") == 1
+
+
+def test_hard_cap_on_total_requests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(verify_candidates, "EXTRA_REQUESTS", 1)  # cap = max_calls + 1 = 2
+    items = items_for(tmp_path, 1)
+    errors: dict[int, Exception] = {n: FakeServerError(503, "UNAVAILABLE") for n in range(1, 9)}
+    with pytest.raises(SystemExit) as stop:
+        run_make_calls(monkeypatch, items, max_calls=1, errors=errors)
+    assert "hard cap of 2 requests" in str(stop.value) and "(2 requests" in str(stop.value)
+
+
+def test_default_hard_cap_is_max_calls_plus_ten() -> None:
+    assert verify_candidates.EXTRA_REQUESTS == 10
+    assert verify_candidates.RETRY_CODES == (503, 504)
+    assert verify_candidates.RETRY_WAITS == (30.0, 60.0, 120.0)
+
+
+def test_status_code_from_attribute_cause_or_message() -> None:
+    assert verify_candidates.status_code(FakeServerError(503, "UNAVAILABLE")) == 503
+    assert verify_candidates.status_code(client_error(429, "RESOURCE_EXHAUSTED")) == 429
+    assert verify_candidates.status_code(RuntimeError("x: 504 DEADLINE_EXCEEDED.")) == 504
+    assert verify_candidates.status_code(RuntimeError("connection reset")) is None
+    odd = RuntimeError("weird")
+    odd.code = 7  # type: ignore[attr-defined]  # not an HTTP status: ignored
+    assert verify_candidates.status_code(odd) is None

@@ -121,10 +121,19 @@ things:
 
   So any prompt change forces new calls; an old answer is never reused for a new prompt.
 - **Exact call count:** a full run from an empty cache needs exactly 254 answered calls
-  (the dry run's count). The run stops at the first failed request (e.g. a rate limit)
-  and reports "N answered calls + 1 failed request". A failed request counts against the
-  quota, and its case is retried by the next run; answered cases are reused from the
-  cache. So total requests = 254 answered calls + one per failed request.
+  (the dry run's count); `--max-calls` counts answers received.
+- **Failed requests (operational, fourth amendment):**
+  - a temporary server error (**503 or 504**) is retried for the same case, up to 3
+    times, after about 30, 60 and 120 s (±10% random jitter);
+  - a **429** rate limit, any other 4xx, or an error without a status code **stops the
+    run at once**;
+  - a run also stops if its total requests reach **max-calls + 10** (hard cap);
+  - every failed request is listed in the run summary (time, code, case).
+
+  A failed request may count against the quota; an unanswered case is retried by the
+  next run, and answered cases are reused from the cache. So total requests = 254
+  answered calls + every failed request, each one listed. Prompts, scoring and the 254
+  answered calls are unchanged by this.
 - **Commands:**
   - `--dry-run`: prints the call count, prompt sizes and the ceiling; makes no call.
   - `--max-calls N` (required for a real run): at most N calls. `--max-calls 1` is the
@@ -170,8 +179,8 @@ things:
 - **No retry on an invalid answer.** At temperature 0 the same prompt would very likely give
   the same answer, and it would make the call count inexact. Invalid answers count as
   malformed answers.
-- **No automatic back-off on a rate limit.** The run stops and resumes from the cache, which
-  keeps the number of calls exact.
+- **No automatic back-off on a rate limit.** A 429 stops the run, which resumes from the
+  cache; only 503/504 are retried (fourth amendment).
 - **Groq temperature:** `langchain-groq` 1.2.1 replaces temperature 0 with 1e-8 (seen in a
   test). This doesn't matter for scored runs, which don't use Groq.
 
@@ -191,13 +200,19 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
 - **(E) Results written once.** Only after all three standards and the threshold report
   are computed; no re-scoring if step-4 results exist (no duplicate dev-trials.log
   lines).
-- **(F) Failed requests are counted.** A stopped run reports "N answered calls + 1
-  failed request"; total requests = 254 answered calls + one per failed request.
+- **(F) Failed requests are counted.** A stopped run reports its answered calls and failed
+  requests; total requests = 254 answered calls + every failed request (with the fourth
+  amendment, 503/504 are retried and each failed request is listed).
 - **(G) Gemini only.** `--provider` is removed; labels are an enum A–J in the output
   schema; cache records also keep the response metadata and the prompt's sha256.
 - **Third amendment (owner):** prompt `v3` strips standards' section and control ids from
   the query and candidate texts (prompt only; see "What is sent"), and auto-accept needs
   verdict `match` AND confidence ≥ threshold.
+- **Fourth amendment (owner, operational):** the smoke request got "503 UNAVAILABLE: high
+  demand" twice (no answer received). 503/504 are now retried up to 3 times per case
+  (about 30/60/120 s), 429 and other errors still stop at once, total requests are capped
+  at max-calls + 10, and failed requests are listed. No prompt, score or answered-call
+  count changes.
 
 ## Order of work
 
@@ -209,11 +224,15 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
    amended to match (no calls).
 4. Done: the third amendment (prompt `v3`, verdict `match` for auto-accept); the dry run
    again (no calls), still 254 calls.
-5. The owner confirms the keys are in `.env` (after the ledger eval).
-6. Smoke test: `--max-calls 1`, then STOP: the owner reviews that case's exact prompt and
-   raw response (ids stripped, labels A–J, answer parsed) before the rest.
-7. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
-   one request per failed request). Then the ablation row and the threshold table,
+5. Done: the owner confirmed the keys are in `.env`; the smoke request failed twice with
+   503 (high demand), so no answer yet.
+6. Done: the fourth amendment (operational retry on 503/504, request cap, failure list).
+7. Smoke test again at about 18:45: `--max-calls 1`, then STOP: the owner reviews that
+   case's exact prompt and raw response (`scripts/show_cached_answer.py`: ids stripped,
+   labels A–J, answer parsed) before the rest. If it is still 503 after the retries,
+   stop and report; the model is not switched without the owner.
+8. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
+   every failed request, each listed). Then the ablation row and the threshold table,
    logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review

@@ -26,6 +26,8 @@ import argparse
 import hashlib
 import json
 import os
+import random
+import re
 import statistics
 import time
 from collections import Counter
@@ -75,6 +77,12 @@ DEFAULT_PAUSE_SECONDS = 6.0  # between calls: at most 10 per minute
 # Scored runs use Gemini only, no fallback (owner, 2026-11-30). The Groq client stays in
 # llm_client.py for the live API later; it never makes a scored number.
 SCORED_PROVIDER = "gemini"
+# Operational retry (owner, 2026-11-30): only a temporary server error is retried, for the
+# same case, with growing waits; it never changes a prompt, a score or the answered count.
+RETRY_CODES = (503, 504)
+RETRY_WAITS = (30.0, 60.0, 120.0)  # seconds before retry 1, 2, 3
+RETRY_JITTER = 0.10  # each wait is randomly 10% shorter or longer
+EXTRA_REQUESTS = 10  # hard cap on requests in one run = max-calls + this
 
 
 def model_slug(model: str) -> str:
@@ -220,14 +228,54 @@ def print_id_stripping(items: list[dict[str, Any]]) -> None:
         raise SystemExit("STOP: id stripping removed something that is not an id")
 
 
+def status_code(error: BaseException) -> int | None:
+    """The HTTP status code of an API error, or None if it has none.
+
+    Gemini server errors (5xx) carry an int `.code`; LangChain re-raises client errors
+    (4xx) with the original error (which has `.code`) as `__cause__`, and the code is also
+    in the message ("... 429 RESOURCE_EXHAUSTED ..."). Checked in that order. Only values
+    100-599 count. No code (e.g. a network error) -> None: never retried.
+    """
+    seen: BaseException | None = error
+    while seen is not None:
+        code = getattr(seen, "code", None)
+        if isinstance(code, int) and 100 <= code <= 599:
+            return code
+        seen = seen.__cause__
+    found = re.search(r"\b([1-5]\d\d) [A-Z_]{4,}", str(error))
+    return int(found.group(1)) if found else None
+
+
+def retry_wait(retry: int, rng: random.Random) -> float:
+    """Seconds to wait before retry number `retry` (0, 1, 2): about 30, 60, 120, +-10%."""
+    return RETRY_WAITS[retry] * rng.uniform(1 - RETRY_JITTER, 1 + RETRY_JITTER)
+
+
+def failure_summary(failures: list[dict[str, Any]]) -> str:
+    """One line per failed request: time, HTTP code, case, and what was done."""
+    if not failures:
+        return "failed requests: none"
+    lines = [f"failed requests: {len(failures)}"]
+    lines += [
+        f"  {f['time']}  {f['code'] if f['code'] is not None else 'no code'}  "
+        f"{f['case_id']}  -> {f['action']}"
+        for f in failures
+    ]
+    return "\n".join(lines)
+
+
 def make_calls(
     todo: list[dict[str, Any]], provider: str, model: str, args: argparse.Namespace
 ) -> int:
-    """Call the API for uncached items, at most args.max_calls; cache each answer at once.
+    """Get answers for uncached items, at most args.max_calls ANSWERS; cache each at once.
 
     Refuses first, before reading the key or building the client, while a shell variable
-    could redirect or copy the prompts (refuse_blocked_env). Stops at the first API error,
-    keeping every answer cached so far.
+    could redirect or copy the prompts (refuse_blocked_env). A request that fails with a
+    temporary server error (503/504) is retried for the same case, up to 3 times, after
+    about 30, 60 and 120 s (operational only: same prompt, same scoring). Any other error
+    (429 rate limit, any other 4xx, no status code) stops the run at once. The run also
+    stops if the total number of requests reaches max_calls + EXTRA_REQUESTS. Every
+    answer received so far stays cached; every failed request is listed in the summary.
     """
     from compliance_mapper.env_file import read_key
     from compliance_mapper.llm_client import KEY_NAMES, make_llm_call
@@ -235,19 +283,51 @@ def make_calls(
     refuse_blocked_env(os.environ)
     api_key = read_key(KEY_NAMES[provider])
     call = make_llm_call(provider, model, api_key)
+    rng = random.Random()
+    request_cap = args.max_calls + EXTRA_REQUESTS
     made = 0
+    requests = 0
+    failures: list[dict[str, Any]] = []
+
+    def stop(reason: str) -> SystemExit:
+        """The exception that ends the run, with the answered/failed counts and the list."""
+        return SystemExit(
+            f"STOP after {made} answered calls + {len(failures)} failed request(s) "
+            f"({requests} requests in total; a failed request may still count against the "
+            f"quota): {reason}\n{failure_summary(failures)}"
+        )
+
     for item in todo[: args.max_calls]:
         check_deadline(args.stop_at)
         if made:
             time.sleep(args.pause_seconds)
-        try:
-            response = call(item["prompt"])
-        except Exception as error:  # rate limit, network, server: stop, keep the cache
-            message = str(error).replace(api_key, "[key]")
-            raise SystemExit(
-                f"STOP after {made} answered calls + 1 failed request (a failed request "
-                f"still counts against the quota): {type(error).__name__}: {message}"
-            ) from None
+        case_id = item["row"]["case_id"]
+        for retry in range(len(RETRY_WAITS) + 1):
+            if requests >= request_cap:
+                raise stop(f"hard cap of {request_cap} requests (max-calls + {EXTRA_REQUESTS})")
+            requests += 1
+            try:
+                response = call(item["prompt"])
+                break
+            except Exception as error:
+                code = status_code(error)
+                message = str(error).replace(api_key, "[key]")
+                will_retry = code in RETRY_CODES and retry < len(RETRY_WAITS)
+                failures.append(
+                    {
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "code": code,
+                        "case_id": case_id,
+                        "action": f"retry {retry + 1} of {len(RETRY_WAITS)}"
+                        if will_retry
+                        else "stop",
+                    }
+                )
+                if not will_retry:
+                    raise stop(f"{type(error).__name__}: {message}") from None
+                wait = retry_wait(retry, rng)
+                print(f"{code} on {case_id}: waiting {wait:.0f} s, then retry {retry + 1}")
+                time.sleep(wait)
         made += 1
         record = {
             **response,
@@ -258,11 +338,13 @@ def make_calls(
             "prompt_sha256": sha256_text(item["prompt"]),  # which exact prompt was answered
             "settings": SETTINGS,
             "labels": item["labels"],  # letter -> cre_id; for audit, never sent to the LLM
-            "case_id": item["row"]["case_id"],
+            "case_id": case_id,
             "answered_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
         write_cached(item["path"], record)
-        print(f"{made}/{min(len(todo), args.max_calls)} {item['row']['case_id']}")
+        print(f"{made}/{min(len(todo), args.max_calls)} {case_id}")
+    print(f"answered calls: {made}; requests: {requests}")
+    print(failure_summary(failures))
     return made
 
 
@@ -507,7 +589,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(
             f"API calls a full run would make: {len(todo)} (one per uncached case; client "
-            "retries off; the run stops at the first error). Dry run: no call made."
+            "retries off; a 503/504 is retried for the same case up to 3 times, any other "
+            "error stops the run; failed requests are listed). Dry run: no call made."
         )
         return 0
     refuse_if_scored(model)  # before any call: answers for a scored run could not be scored

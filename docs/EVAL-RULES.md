@@ -4,7 +4,8 @@ Written in week-2 step 0.6, **before any week-2 change**. These rules decide wha
 as a result and what counts as an improvement. After week 2 starts they can only change
 with a dated entry in the change log at the bottom saying what changed and why.
 
-Status: **approved by the owner on 2026-11-29**, with the edits listed in the change log.
+Status: **approved by the owner on 2026-11-29**, amended by the owner on 2026-11-30; every
+edit is listed in the change log.
 
 Counts quoted here come from scripts: `docs/case-counts.md` (`scripts/count_cases.py`),
 `splits/*.json` (`scripts/make_splits.py`) and `docs/WEEK-1-RESULTS.md`
@@ -114,12 +115,27 @@ at least 100 expert cases** (at least 200 in total).
 - **Keep or drop a step:** a step is kept only if its paired 95% CI of the recall@5
   difference **vs the PREVIOUS kept step** on combined DEV is **not entirely below zero**
   (that is, it does not clearly make things worse).
+- **Adopting a kept step (added 2026-11-30, after seeing step 3b):** a step that is kept
+  but shows **no clear difference vs the previous step** (its paired CI includes zero) is
+  **not adopted if it adds cost** (model size, latency, API calls); ties go to the
+  simpler configuration. It is recorded as "kept, no difference; not adopted: equal on
+  combined DEV, costlier", and the next step is compared with the last ADOPTED step.
+  This rule is about cost, not accuracy: it was written after step 3b was measured,
+  because 3b tied with step 1b while adding a second model and its latency.
 - **Claiming an improvement:** a change counts as an improvement only if the paired 95%
   CI of the recall@5 difference **vs the DEV baseline** (week-1 dense search, official
   query text) is **entirely above zero**. If it includes zero, the verdict is "no clear
   difference".
 - The ablation table (`docs/ABLATION.md`, generated) shows both differences for every
   step: vs previous and vs baseline, each with its paired CI.
+
+- **Confidence threshold (LLM verifier):** the threshold is the **lowest** value in the
+  pre-declared grid whose auto-accept precision on combined DEV has a **95% CI lower
+  bound ≥ 0.70**. Coverage (the share auto-accepted vs sent to review) is always reported
+  next to precision. If no threshold reaches 0.70, that is reported as the result; the
+  target is not lowered.
+- **One model per reported number:** scored runs use one LLM; the Groq fallback is OFF in
+  scored runs. A fallback is allowed only in the live API later.
 
 ## 7. Diagnostics (never the headline)
 
@@ -164,7 +180,7 @@ and vs the baseline (§6):
 1. Postgres full-text search + hand-written RRF hybrid.
 2. Near-miss diagnostic column.
 3. bge-reranker.
-4. LLM verifier (Gemini free tier, Groq fallback), last.
+4. LLM verifier (Gemini free tier; the Groq fallback is off in scored runs, §6), last.
 
 At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
 
@@ -188,3 +204,14 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
      the final configuration is picked on DEV and confirmed once on TEST. (§8)
   5. Plan for weeks 3–4: about 30 owner-written plain-English rules, labelled before
      anything is run, reported separately with their limits. (§9)
+- 2026-11-30 — owner decisions after step 3b (§6):
+  1. A kept step with no clear difference vs the previous step is not adopted if it adds
+     cost (model size, latency, API calls); ties go to the simpler configuration. Added
+     **after** seeing step 3b (vs step 1b: −0.005, CI including zero, while adding the
+     reranker model and about 2 s per query); the reason is cost, not accuracy. Step 3b is
+     recorded as "kept, no difference; not adopted"; the LLM verifier builds on step 1b.
+  2. Confidence threshold: the lowest threshold on combined DEV whose auto-accept
+     precision has a 95% CI lower bound ≥ 0.70, with coverage always reported; if none
+     reaches 0.70, say so and do not lower the target.
+  3. Groq fallback OFF in scored runs: one model per reported number; a fallback only in
+     the live API later.

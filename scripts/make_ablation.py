@@ -6,8 +6,10 @@ For every step it pools the per-standard DEV runs into:
 - combined DEV = NIST dev + ISO 27001 dev + CWE dev (the decision set), and
 - pool DEV = ISO 27001 dev + CWE dev (the secondary set), next to NIST dev.
 Then, on combined DEV recall@5, with the paired bootstrap:
-- vs the PREVIOUS kept step -> keep, unless the CI is entirely below zero;
-- vs the BASELINE           -> "improvement" only if the CI is entirely above zero.
+- vs the PREVIOUS ADOPTED step -> keep, unless the CI is entirely below zero; a kept
+  step whose CI includes zero is NOT adopted if it adds cost (ties go to the simpler
+  configuration; EVAL-RULES section 6, added 2026-11-30);
+- vs the BASELINE -> "improvement" only if the CI is entirely above zero.
 Settings that were only tried (not steps) are listed separately, and the total number
 of DEV runs in results/dev-trials.log is shown, because many comparisons mean some
 "wins" are luck.
@@ -142,6 +144,32 @@ TRIALS: list[tuple[str, dict[str, str]]] = [
 ]
 
 
+# Steps that add cost (a model, latency or API calls) over the step they are compared
+# with. EVAL-RULES section 6 (added 2026-11-30, after step 3b was measured): such a step
+# is adopted only if it is a clear improvement over the previous adopted step; a tie goes
+# to the simpler configuration. The reason is cost, not accuracy.
+ADDS_COST: dict[str, str] = {
+    "step 3": "adds a second model (bge-reranker-base) and its latency",
+    "step 3b": "adds a second model (bge-reranker-base) and its latency",
+}
+NOT_ADOPTED = "kept, no difference; not adopted: equal on combined DEV, costlier"
+
+
+def decide(low: float, high: float, adds_cost: bool) -> str:
+    """Keep/drop/adopt a step from its paired CI vs the previous ADOPTED step.
+
+    - CI entirely below zero -> "drop" (it clearly makes things worse);
+    - CI includes zero and the step adds cost -> not adopted (a tie goes to the simpler
+      configuration);
+    - otherwise -> "keep" (adopted; the next step is compared with it).
+    """
+    if high < 0:
+        return "drop"
+    if low <= 0 and adds_cost:
+        return NOT_ADOPTED
+    return "keep"
+
+
 def has_results(runs: dict[str, str]) -> bool:
     """True once every run of a step has a result file (a declared step may not be run yet)."""
     return all((config.RESULTS_DIR / f"{name}.json").exists() for name in runs.values())
@@ -195,6 +223,19 @@ def near_miss_cell(result: dict[str, Any], parents: Parents) -> str:
     return f"{n_near / n:.4f} ({n_near}/{n})"
 
 
+def reranker_cost_note() -> str:
+    """The reranker's measured cost, read from results/rerank_report_top50.json (step 3)."""
+    path = config.RESULTS_DIR / "rerank_report_top50.json"
+    if not path.exists():
+        return ""
+    r = json.loads(path.read_text(encoding="utf-8"))
+    return (
+        f" Measured in the step-3 run (`{path.name}`): {r['seconds_per_query_mean']} s per "
+        f"query on average, model load {r['model_load_seconds']} s, peak RSS "
+        f"{r['peak_rss_mb']:.0f} MB, MPS memory {r['mps_allocated_mb']:.0f} MB."
+    )
+
+
 def count_trials(path: Path) -> int:
     """Number of DEV runs recorded in results/dev-trials.log (0 if it does not exist)."""
     if not path.exists():
@@ -207,23 +248,23 @@ def main() -> int:
     parents = parent_map(read_topics(config.TOPICS_JSONL))
     rows = []
     baseline = sets_for(STEPS[0][2])
-    previous_kept = baseline
+    previous_adopted = baseline
     run_steps = STEPS + [(label, short, runs) for label, _date, short, _text, runs in DECLARED]
     for label, change, runs in run_steps:
         if not has_results(runs):
             continue
         sets = sets_for(runs)
-        compared_with = previous_kept  # the step this one is judged against
+        compared_with = previous_adopted  # the step this one is judged against
         if label == "baseline":
             vs_prev, vs_base, keep, claim = "—", "—", "baseline", "—"
         else:
-            vs_prev, d_prev = diff_cell(previous_kept["combined"], sets["combined"])
+            vs_prev, d_prev = diff_cell(previous_adopted["combined"], sets["combined"])
             vs_base, d_base = diff_cell(baseline["combined"], sets["combined"])
-            keep = "drop" if d_prev["high"] < 0 else "keep"
+            keep = decide(d_prev["low"], d_prev["high"], label in ADDS_COST)
             claim = verdict(d_base["low"], d_base["high"])
         rows.append((label, change, sets, vs_prev, vs_base, keep, claim, compared_with))
         if keep in ("keep", "baseline"):
-            previous_kept = sets
+            previous_adopted = sets
 
     lines = [
         "# Week-2 ablation table (DEV only)",
@@ -233,11 +274,16 @@ def main() -> int:
         "",
         "Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27001 "
         "dev + CWE dev; it is the decision set. Differences are paired bootstraps on "
-        "combined DEV. **Keep** unless the CI vs the previous kept step is entirely below "
-        "zero; **improvement** only if the CI vs the baseline is entirely above zero.",
+        "combined DEV. **Keep** unless the CI vs the previous adopted step is entirely "
+        "below zero; a kept step whose CI includes zero is **not adopted** if it adds cost "
+        "(model size, latency, API calls), so a tie goes to the simpler configuration and "
+        "the next step is compared with the last adopted one. That adoption rule was added "
+        "on 2026-11-30, after step 3b was measured, because of cost, not accuracy "
+        "(EVAL-RULES §6 change log). **Improvement** only if the CI vs the baseline is "
+        "entirely above zero.",
         "",
         "| step | change | combined DEV | NIST dev | pool DEV (ISO+CWE) | Δ vs previous "
-        "[paired CI] | Δ vs baseline [paired CI] | keep? | vs baseline |",
+        "adopted [paired CI] | Δ vs baseline [paired CI] | decision | vs baseline |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for label, change, sets, vs_prev, vs_base, keep, claim, _prev in rows:
@@ -246,6 +292,13 @@ def main() -> int:
             f"| {label} | {change} | {r5(sets['combined'])} (n={n}) | {r5(sets['nist'])} "
             f"| {r5(sets['pool'])} | {vs_prev} | {vs_base} | {keep} | {claim} |"
         )
+    lines += [
+        "",
+        "Cost added by a step (used only by the adoption rule): "
+        + "; ".join(f"{label}: {cost}" for label, cost in ADDS_COST.items())
+        + "."
+        + reranker_cost_note(),
+    ]
     lines += [
         "",
         "## Pre-declared steps",
@@ -277,7 +330,7 @@ def main() -> int:
         lines.append(f"| {label} | {nist_d} | {pool_d} |")
     lines += [
         "",
-        "## Per set, vs the previous kept step (paired recall@5 difference)",
+        "## Per set, vs the previous adopted step (paired recall@5 difference)",
         "",
         "Shown for transparency; decisions use combined DEV only.",
         "",

@@ -1,0 +1,31 @@
+{
+  "device": "mps",
+  "memory_before_load_mb": {
+    "free": 66.890625,
+    "inactive": 1446.4375,
+    "swap_used": 4276.0
+  },
+  "model_load_seconds": 11.9,
+  "mps_allocated_mb": 1072.625,
+  "pairs_scored": 12700,
+  "peak_rss_mb": 916.0,
+  "queries": 254,
+  "reranker": "BAAI/bge-reranker-base@2cfc18c9415c",
+  "runs": [
+    "w2_dev_s3_rerank-base-top50_nist-800-53-v5",
+    "w2_dev_s3_rerank-base-top50_iso-27001",
+    "w2_dev_s3_rerank-base-top50_cwe"
+  ],
+  "seconds_per_query_max": 6.841,
+  "seconds_per_query_mean": 2.15,
+  "seconds_per_query_median": 1.932,
+  "top_n": 50,
+  "truncation": {
+    "distinct_topic_texts_cut": 0,
+    "distinct_topic_texts_scored": 1369,
+    "max_length": 512,
+    "pairs_with_topic_cut": 0,
+    "queries_cut": 4,
+    "query_max_tokens": 256
+  }
+}

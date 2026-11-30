@@ -92,6 +92,26 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
             CWE: "w2_dev_s3_rerank-base-top50_cwe",
         },
     ),
+    (
+        "step 3b",
+        "2026-11-30",
+        "RRF (k=60) of the step-1b rank and the reranker rank, top 50 (pre-declared)",
+        "Owner's single pre-declared reranking variant: final order = RRF (k=60) of each "
+        "candidate's step-1b rank and its bge-reranker-base rank (instead of the reranker "
+        "alone), over the same top-50 candidates; top 10 scored. Reranker, revision, "
+        "truncation and candidates exactly as in step 3. Scores: the step-3 run saved only "
+        "each query's top 10, so the reranker is re-run once with identical settings "
+        "(`scripts.rerank_candidates --scores-only`) to save all 50 scores; that re-run must "
+        "reproduce the saved step-3 top 10 for every case, otherwise the variant is not "
+        "computed. Fusion then needs no model (`scripts.fuse_rerank`). Judged on combined "
+        "DEV vs the previous kept step (step 1b) and vs the baseline, same rules; logged "
+        "whatever the result; then the LLM verifier.",
+        {
+            NIST: "w2_dev_s3b_rrf-1b-rerank_nist-800-53-v5",
+            ISO: "w2_dev_s3b_rrf-1b-rerank_iso-27001",
+            CWE: "w2_dev_s3b_rrf-1b-rerank_cwe",
+        },
+    ),
 ]
 
 # Settings tried that are not steps (shown for the multiple-comparisons record).

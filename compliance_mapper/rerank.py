@@ -111,6 +111,15 @@ def rerank_order(
     return head + list(candidates[top_n:])
 
 
+def reranker_ranking(scored: Sequence[tuple[str, float]]) -> list[str]:
+    """Topic ids ordered by reranker score, best first; ties broken by cre_id.
+
+    `scored` is every candidate with its reranker score (any order). Used by the step-3b
+    variant, which fuses this ranking with the retriever's ranking by RRF.
+    """
+    return [cre_id for cre_id, _ in sorted(scored, key=lambda item: (-item[1], item[0]))]
+
+
 class BgeReranker:
     """BAAI/bge-reranker-base as a cross-encoder: fp16 on MPS, fp32 on CPU, lazy import.
 

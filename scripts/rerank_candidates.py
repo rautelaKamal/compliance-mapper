@@ -18,13 +18,14 @@ import json
 import statistics
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
 from compliance_mapper.contracts import SearchFn
 from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb, system_memory_mb
-from compliance_mapper.records import read_jsonl, read_sections, read_topics
+from compliance_mapper.records import read_jsonl, read_sections, read_topics, write_jsonl
 from compliance_mapper.rerank import (
     MAX_LENGTH,
     QUERY_MAX_TOKENS,
@@ -91,6 +92,43 @@ def lookup_search(by_query: dict[str, list[tuple[str, float]]]) -> SearchFn:
     return search
 
 
+def scores_dir(top_n: int) -> Path:
+    """Where the full reranker scores (every candidate, not only the top 10) are saved."""
+    return config.PROCESSED_DIR / "rerank_scores" / f"step3-top{top_n}"
+
+
+def save_scores(all_scores: dict[str, list[dict[str, Any]]], top_n: int, verified: bool) -> None:
+    """Save each query's reranker score for every scored candidate, per standard.
+
+    verified=True records that this run reproduced the saved step-3 top 10 exactly, so the
+    scores are the ones step 3 used (the step-3b fusion refuses unverified scores).
+    """
+    out = scores_dir(top_n)
+    for standard, rows in all_scores.items():
+        write_jsonl(out / f"{slug_of(standard)}.jsonl", rows)
+    meta = {
+        "reranker": f"{RERANKER_MODEL}@{RERANKER_REVISION}",
+        "top_n": top_n,
+        "verified_against_step3": verified,
+    }
+    (out / "meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
+    print(f"saved all reranker scores to {out} (verified: {verified})")
+
+
+def top10_mismatches(name: str, result: dict[str, Any]) -> int:
+    """Cases whose top 10 differs from an existing saved result file of the same name.
+
+    Returns 0 when there is no saved file yet (nothing to compare with).
+    """
+    path = config.RESULTS_DIR / f"{name}.json"
+    if not path.exists():
+        return 0
+    saved = {
+        c["case_id"]: [r[0] for r in c["retrieved"]] for c in json.loads(path.read_text())["cases"]
+    }
+    return sum(1 for c in result["cases"] if [r[0] for r in c["retrieved"]] != saved[c["case_id"]])
+
+
 def split_info(standard: str) -> dict[str, Any]:
     """Describe the DEV split used, in the same form as run_eval records it."""
     path, split = find_split(config.REPO_ROOT / "splits", standard)
@@ -111,6 +149,12 @@ def main() -> int:
         default=None,
         help="local time HH:MM; stop cleanly (writing nothing) if reached, e.g. 13:25",
     )
+    parser.add_argument(
+        "--scores-only",
+        action="store_true",
+        help="re-run only to save all top-N scores; must reproduce the saved step-3 top 10; "
+        "writes no result files and no dev-trials.log lines",
+    )
     args = parser.parse_args()
 
     gate = memory_gate()
@@ -127,6 +171,7 @@ def main() -> int:
     cut_queries: set[str] = set()
     run_names = []
     finished: list[tuple[str, dict[str, Any]]] = []
+    all_scores: dict[str, list[dict[str, Any]]] = {}
     for standard in STANDARDS:
         rows = read_jsonl(CANDIDATE_DIR / f"{slug_of(standard)}.jsonl")
         texts = topic_texts_for(standard)
@@ -146,6 +191,12 @@ def main() -> int:
                     cut_queries.add(row["case_id"])
             cuts.extend(pair_cuts)
             reranked[row["case_id"]] = rerank_order(candidates, scores, args.top_n)
+            all_scores.setdefault(standard, []).append(
+                {
+                    "case_id": row["case_id"],
+                    "scores": [[c, round(x, 6)] for (c, _), x in zip(head, scores, strict=True)],
+                }
+            )
 
         cases = [
             EvalCase(
@@ -180,6 +231,14 @@ def main() -> int:
 
     # Written only now, after every standard is done: a run stopped by --stop-at leaves no
     # partial result files and no dev-trials.log lines.
+    mismatches = {name: top10_mismatches(name, result) for name, result in finished}
+    print(f"top 10 vs the saved step-3 result files, cases that differ: {mismatches}")
+    if args.scores_only:
+        if any(mismatches.values()):
+            raise SystemExit("STOP: the re-run does not reproduce step 3; scores NOT saved")
+        save_scores(all_scores, args.top_n, verified=True)
+        return 0
+    save_scores(all_scores, args.top_n, verified=False)
     for name, result in finished:
         write_result(result, config.RESULTS_DIR / f"{name}.json")
         log_dev_trial(config.RESULTS_DIR, result)

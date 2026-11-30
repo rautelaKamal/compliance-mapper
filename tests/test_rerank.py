@@ -3,7 +3,8 @@
 import pytest
 
 from compliance_mapper.memory import parse_swapusage, parse_vm_stat
-from compliance_mapper.rerank import cut_pair, rerank_order, topic_budget
+from compliance_mapper.rerank import cut_pair, rerank_order, reranker_ranking, topic_budget
+from compliance_mapper.rrf import rrf_fuse
 
 
 def test_short_pair_is_not_cut() -> None:
@@ -50,3 +51,15 @@ def test_memory_parsers_on_real_output_shapes() -> None:
     vm = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 3072.\n"
     vm += "Pages active: 10.\nPages inactive: 64.\n"
     assert parse_vm_stat(vm) == {"free": 48.0, "inactive": 1.0}
+
+
+def test_reranker_ranking_orders_by_score_then_id() -> None:
+    assert reranker_ranking([("b", 0.2), ("a", 0.9), ("c", 0.2)]) == ["a", "b", "c"]
+
+
+def test_rrf_of_retriever_and_reranker_ranks_hand_worked() -> None:
+    # retriever [a, b, c]; reranker scores make it [c, a, b]. k = 60:
+    # a = 1/61 + 1/62 = 0.032522; b = 1/62 + 1/63 = 0.032002; c = 1/63 + 1/61 = 0.032266
+    # -> fused order a, c, b: the reranker lifts c above b but not above a.
+    fused = rrf_fuse([["a", "b", "c"], reranker_ranking([("a", 1.0), ("b", 0.5), ("c", 2.0)])], 3)
+    assert [cre_id for cre_id, _ in fused] == ["a", "c", "b"]

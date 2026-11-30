@@ -10,6 +10,7 @@ Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27
 | step 1 | + Postgres full-text, fused with dense by RRF (k=60, depth 50 per list) | 0.3072 [0.253, 0.363] (n=254) | 0.2467 [0.180, 0.313] | 0.3946 [0.308, 0.477] | +0.0202 [-0.026, +0.064] | +0.0202 [-0.026, +0.064] | keep | no clear difference |
 | step 1b | step 1, but the full-text side uses the title only (pre-declared) | 0.3663 [0.308, 0.423] (n=254) | 0.3467 [0.267, 0.427] | 0.3946 [0.308, 0.477] | +0.0591 [+0.020, +0.098] | +0.0792 [+0.036, +0.118] | keep | improvement |
 | step 3 | step 1b + re-rank its top 50 with BAAI/bge-reranker-base (pre-declared) | 0.2769 [0.224, 0.330] (n=254) | 0.3333 [0.260, 0.407] | 0.1955 [0.127, 0.274] | -0.0894 [-0.145, -0.034] | -0.0102 [-0.070, +0.048] | drop | no clear difference |
+| step 3b | RRF (k=60) of the step-1b rank and the reranker rank, top 50 (pre-declared) | 0.3611 [0.304, 0.416] (n=254) | 0.3800 [0.306, 0.460] | 0.3339 [0.252, 0.420] | -0.0052 [-0.043, +0.034] | +0.0741 [+0.027, +0.121] | keep | improvement |
 
 ## Pre-declared steps
 
@@ -17,7 +18,13 @@ Written here before they were run; the commit history shows the order.
 
 - **step 1b** (declared 2026-11-29; run, see table above): Pre-declared hybrid variant: the FULL-TEXT side uses the title only (the first line of the query; for NIST that is the OpenCRE title, for ISO 27001 and CWE the query has one line, so it is unchanged); the DENSE side is unchanged (NIST: title + OSCAL statement); RRF k=60 and depth 50 unchanged. Judged on combined DEV with the paired bootstrap, same keep/improvement rules, vs the previous kept step (step 1) and vs the baseline. Logged whatever the result; no further hybrid variants after it.
 - **step 3** (declared 2026-11-29; run, see table above): Re-rank with a cross-encoder. Retriever = the configuration currently kept in this table: **step 1b** (RRF k=60, depth 50, of dense bge-m3 on the full query and Postgres full-text on the title only; NIST query = title + OSCAL statement). Each DEV query's top-50 candidates are cached to disk first (scripts.cache_candidates, bge-m3 only), then bge-m3 is gone (separate process) before the reranker is loaded. Reranker: **BAAI/bge-reranker-base**, Hugging Face revision 2cfc18c, 12-layer XLM-RoBERTa, 1,112 MB fp32 weights (~556 MB in fp16 on MPS), MIT, English + Chinese. Chosen over BAAI/bge-reranker-v2-m3 (2,271 MB, 24 layers): it is the smallest bge reranker, half the memory and about half the compute, and our texts are English, so v2-m3's multilingual training adds nothing; the laptop has 8 GB. Top-N = 50: all cached candidates are re-ranked, the final top 10 is scored. Input: at most 512 tokens per pair (the model's limit); the query keeps at most 256 tokens and the topic text gets the rest (512 - 4 special tokens - query tokens), both cut from the end; the same rule for every run, with the cut counts reported. Judged on combined DEV vs step 1b and vs the baseline, same rules.
-- **step 3b** (declared 2026-11-30; not run yet): Owner's single pre-declared reranking variant: final order = RRF (k=60) of each candidate's step-1b rank and its bge-reranker-base rank (instead of the reranker alone), over the same top-50 candidates; top 10 scored. Reranker, revision, truncation and candidates exactly as in step 3. Scores: the step-3 run saved only each query's top 10, so the reranker is re-run once with identical settings (`scripts.rerank_candidates --scores-only`) to save all 50 scores; that re-run must reproduce the saved step-3 top 10 for every case, otherwise the variant is not computed. Fusion then needs no model (`scripts.fuse_rerank`). Judged on combined DEV vs the previous kept step (step 1b) and vs the baseline, same rules; logged whatever the result; then the LLM verifier.
+- **step 3b** (declared 2026-11-30; run, see table above): Owner's single pre-declared reranking variant: final order = RRF (k=60) of each candidate's step-1b rank and its bge-reranker-base rank (instead of the reranker alone), over the same top-50 candidates; top 10 scored. Reranker, revision, truncation and candidates exactly as in step 3. Scores: the step-3 run saved only each query's top 10, so the reranker is re-run once with identical settings (`scripts.rerank_candidates --scores-only`) to save all 50 scores; that re-run must reproduce the saved step-3 top 10 for every case, otherwise the variant is not computed. Fusion then needs no model (`scripts.fuse_rerank`). Judged on combined DEV vs the previous kept step (step 1b) and vs the baseline, same rules; logged whatever the result; then the LLM verifier.
+
+## Possible later steps (NOT declared, NOT run)
+
+Ideas only. Each needs its own dated declaration above before anything is run.
+
+- **topic text v2** (noted 2026-11-30): Strip bare identifiers from topic index texts: linked sections whose text is only an ID, such as `C6`, `7.1` or `WSTG-SESS-01`, carry no meaning for the reranker or the embedder (seen in docs/rerank-diagnosis.md). This changes the index text of every topic, so it is not a variant of one step: it would be a new declared step with an exact stripping rule, a re-embed of every `exclude:<X>` variant, a re-run of the leakage report, and a full re-run of every kept step on DEV.
 
 ## Per set, vs baseline (paired recall@5 difference)
 
@@ -28,6 +35,18 @@ Shown for transparency; decisions use combined DEV only.
 | step 1 | -0.0400 [-0.107, +0.027] | +0.1069 [+0.045, +0.174] |
 | step 1b | +0.0600 [+0.007, +0.120] | +0.1069 [+0.045, +0.174] |
 | step 3 | +0.0467 [-0.033, +0.127] | -0.0921 [-0.171, -0.021] |
+| step 3b | +0.0933 [+0.033, +0.160] | +0.0462 [-0.026, +0.120] |
+
+## Per set, vs the previous kept step (paired recall@5 difference)
+
+Shown for transparency; decisions use combined DEV only.
+
+| step | NIST dev Δ [paired CI] | pool DEV Δ [paired CI] |
+|---|---|---|
+| step 1 | -0.0400 [-0.107, +0.027] | +0.1069 [+0.045, +0.174] |
+| step 1b | +0.1000 [+0.033, +0.173] | +0.0000 [+0.000, +0.000] |
+| step 3 | -0.0133 [-0.087, +0.060] | -0.1991 [-0.278, -0.120] |
+| step 3b | +0.0333 [+0.000, +0.067] | -0.0607 [-0.133, +0.015] |
 
 ## Diagnostics (never the headline)
 
@@ -42,6 +61,7 @@ Diagnostics explain errors; they are never used to keep, drop or claim a step.
 | step 1 | 0.3150 (80/254) | 0.3867 (58/150) | 0.2115 (22/104) | 0.2517 [0.182, 0.329] (n=143) |
 | step 1b | 0.2874 (73/254) | 0.3400 (51/150) | 0.2115 (22/104) | 0.3566 [0.287, 0.434] (n=143) |
 | step 3 | 0.3268 (83/254) | 0.3400 (51/150) | 0.3077 (32/104) | 0.3357 [0.259, 0.406] (n=143) |
+| step 3b | 0.3150 (80/254) | 0.3400 (51/150) | 0.2788 (29/104) | 0.3916 [0.308, 0.469] (n=143) |
 
 ## Other settings tried (not steps)
 
@@ -49,4 +69,4 @@ Diagnostics explain errors; they are never used to keep, drop or claim a step.
 |---|---|---|---|---|
 | full-text only (no dense), ts_rank normalization 1 | 0.2304 [0.180, 0.278] | 0.2000 [0.133, 0.260] | 0.2742 [0.198, 0.355] | -0.0567 [-0.111, -0.003] |
 
-DEV runs recorded so far in `results/dev-trials.log`: **15** (each standard's run counts once). With this many comparisons, some apparent wins will be luck (EVAL-RULES §8); the final configuration is confirmed once on TEST at the end of the project.
+DEV runs recorded so far in `results/dev-trials.log`: **18** (each standard's run counts once). With this many comparisons, some apparent wins will be luck (EVAL-RULES §8); the final configuration is confirmed once on TEST at the end of the project.

@@ -233,6 +233,12 @@ def main() -> int:
     # partial result files and no dev-trials.log lines.
     mismatches = {name: top10_mismatches(name, result) for name, result in finished}
     print(f"top 10 vs the saved step-3 result files, cases that differ: {mismatches}")
+    print(
+        f"cost: model load {load_seconds:.1f} s, {len(per_query_seconds)} queries, "
+        f"mean {statistics.mean(per_query_seconds):.2f} s/query "
+        f"(max {max(per_query_seconds):.2f}), peak RSS {peak_rss_mb():.0f} MB, "
+        f"MPS {mps_allocated_mb()} MB"
+    )
     if args.scores_only:
         if any(mismatches.values()):
             raise SystemExit("STOP: the re-run does not reproduce step 3; scores NOT saved")

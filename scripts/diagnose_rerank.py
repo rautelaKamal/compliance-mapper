@@ -7,15 +7,18 @@ listed if its gold topic was in the top 5 at step 1b but not in the top 5 after
 re-ranking. Ten are shown: best step-1b rank first, then case id. For each: the query,
 the gold topic's text exactly as the reranker saw it (the index text with the case's
 standard held out), the gold's rank at step 1b and after re-ranking, and the topic the
-reranker put first. The step-3 files keep only the top 10, so a gold re-ranked below 10
-is reported as "> 10 (not saved)", never guessed.
+reranker put first. The step-3 files keep only the top 10; the gold's exact re-ranked
+position (1-50) comes from the full reranker scores saved by
+`scripts.rerank_candidates --scores-only`, used only if that re-run was verified to
+reproduce the step-3 top 10. Without them it is reported as "> 10 (not saved)".
 """
 
 import json
 from typing import Any
 
 from compliance_mapper import config
-from compliance_mapper.records import read_sections, read_topics
+from compliance_mapper.records import read_jsonl, read_sections, read_topics
+from compliance_mapper.rerank import reranker_ranking
 from compliance_mapper.topic_text import build_topic_text, sections_by_topic
 
 POOL = {
@@ -33,6 +36,13 @@ ALL_RUNS = {
         "w2_dev_s3_rerank-base-top50_nist-800-53-v5",
     ),
     **POOL,
+}
+# Step 3b (RRF of the step-1b rank and the reranker rank): its #1 picks get the same
+# short-text check. Shown as "not run" until scripts.fuse_rerank has written these files.
+S3B_RUNS = {
+    "NIST 800-53 v5": "w2_dev_s3b_rrf-1b-rerank_nist-800-53-v5",
+    "ISO 27001": "w2_dev_s3b_rrf-1b-rerank_iso-27001",
+    "CWE": "w2_dev_s3b_rrf-1b-rerank_cwe",
 }
 TEXT_CHARS = 500
 
@@ -54,6 +64,25 @@ def first_gold(case: dict[str, Any]) -> str:
     ids = [r[0] for r in case["retrieved"]]
     gold: str = next(c for c in ids if c in case["gold_cre_ids"])
     return gold
+
+
+def full_rerank_ranks(standard: str) -> dict[str, list[str]] | None:
+    """Each case's 50 candidates in reranker order, from the verified saved scores.
+
+    reranker_ranking sorts by score with ties by cre_id, exactly as step 3 ordered them.
+    Returns None if the scores were not saved or not verified against step 3.
+    """
+    from scripts.cache_candidates import slug_of
+    from scripts.rerank_candidates import scores_dir
+
+    folder = scores_dir(50)
+    meta = folder / "meta.json"
+    if not meta.exists() or not json.loads(meta.read_text())["verified_against_step3"]:
+        return None
+    return {
+        r["case_id"]: reranker_ranking([(c, float(x)) for c, x in r["scores"]])
+        for r in read_jsonl(folder / f"{slug_of(standard)}.jsonl")
+    }
 
 
 def pushed_out(before: dict[str, Any], after: dict[str, Any]) -> bool:
@@ -78,11 +107,11 @@ def short_share(ids: list[str], texts: dict[str, str]) -> str:
 def length_rows(topics: list[Any], grouped: dict[str, Any]) -> list[str]:
     """Measured over ALL DEV cases: how often the #1 topic's index text is short.
 
-    Compares the step-1b #1, the re-ranked #1, and all 50 cached candidates (the base
-    rate). If the reranker's #1 is short much more often than candidates are, it prefers
-    short topic texts regardless of the query.
+    Compares the step-1b #1, the re-ranked #1 (step 3), the step-3b #1 (RRF of the two
+    rankings) and all 50 cached candidates (the base rate). If a step's #1 is short much
+    more often than candidates are, that step prefers short topic texts regardless of the
+    query.
     """
-    from compliance_mapper.records import read_jsonl
     from scripts.cache_candidates import CANDIDATE_DIR, slug_of
 
     rows = []
@@ -97,9 +126,13 @@ def length_rows(topics: list[Any], grouped: dict[str, Any]) -> list[str]:
 
         top_1b = [c["retrieved"][0][0] for c in before.values()]
         top_3 = [c["retrieved"][0][0] for c in after.values()]
+        cell_3b = "not run"
+        if (config.RESULTS_DIR / f"{S3B_RUNS[standard]}.json").exists():
+            top_3b = [c["retrieved"][0][0] for c in load_cases(S3B_RUNS[standard]).values()]
+            cell_3b = short_share(top_3b, texts)
         rows.append(
             f"| {standard} | {short_share(cand, texts)} | {short_share(top_1b, texts)} "
-            f"| {short_share(top_3, texts)} |"
+            f"| {short_share(top_3, texts)} | {cell_3b} |"
         )
     return rows
 
@@ -114,6 +147,7 @@ def main() -> int:
     for standard, (run_1b, run_3) in POOL.items():
         before, after = load_cases(run_1b), load_cases(run_3)
         texts = {t.cre_id: build_topic_text(t, grouped.get(t.cre_id, []), standard) for t in topics}
+        full = full_rerank_ranks(standard)
         hits_1b = [
             cid for cid, c in before.items() if c["first_hit_rank"] and c["first_hit_rank"] <= 5
         ]
@@ -127,7 +161,9 @@ def main() -> int:
                     "case_id": cid,
                     "gold": gold,
                     "rank_1b": before[cid]["first_hit_rank"],
-                    "rank_rerank": rank_of(after[cid], gold),
+                    "rank_rerank": (
+                        full[cid].index(gold) + 1 if full else rank_of(after[cid], gold)
+                    ),
                     "gold_text": texts[gold],
                     "top1": top1,
                     "top1_text": texts[top1],
@@ -155,14 +191,15 @@ def main() -> int:
         f"## Measured over all DEV cases: share of #1 topics whose index text is <= "
         f"{SHORT_CHARS} characters",
         "",
-        "| standard | all 50 candidates (base rate) | #1 at step 1b | #1 after re-ranking |",
-        "|---|---:|---:|---:|",
+        "| standard | all 50 candidates (base rate) | #1 at step 1b | #1 after re-ranking "
+        "(step 3) | #1 at step 3b (RRF of 1b and reranker ranks) |",
+        "|---|---:|---:|---:|---:|",
         *length_rows(topics, grouped),
         "",
         f"Shown: {len(shown)} of {len(found)} pushed-out cases, best step-1b rank first, then "
         "case id. 'Gold text' is the topic's index text with the case's standard held out "
-        f"(what the reranker read), first {TEXT_CHARS} characters. Re-ranked positions "
-        "below 10 were not saved.",
+        f"(what the reranker read), first {TEXT_CHARS} characters. 'After re-ranking' is "
+        "the gold's position among the 50 candidates (from the verified saved scores).",
         "",
     ]
     for i, f in enumerate(shown, start=1):

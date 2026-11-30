@@ -114,6 +114,21 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
     ),
 ]
 
+# Ideas written down for later. NOT declared and NOT run: each would need its own dated
+# declaration in DECLARED (with an exact rule) before anything is run.
+POSSIBLE_LATER: list[tuple[str, str, str]] = [
+    (
+        "topic text v2",
+        "2026-11-30",
+        "Strip bare identifiers from topic index texts: linked sections whose text is only "
+        "an ID, such as `C6`, `7.1` or `WSTG-SESS-01`, carry no meaning for the reranker or "
+        "the embedder (seen in docs/rerank-diagnosis.md). This changes the index text of "
+        "every topic, so it is not a variant of one step: it would be a new declared step "
+        "with an exact stripping rule, a re-embed of every `exclude:<X>` variant, a re-run "
+        "of the leakage report, and a full re-run of every kept step on DEV.",
+    ),
+]
+
 # Settings tried that are not steps (shown for the multiple-comparisons record).
 TRIALS: list[tuple[str, dict[str, str]]] = [
     (
@@ -198,6 +213,7 @@ def main() -> int:
         if not has_results(runs):
             continue
         sets = sets_for(runs)
+        compared_with = previous_kept  # the step this one is judged against
         if label == "baseline":
             vs_prev, vs_base, keep, claim = "—", "—", "baseline", "—"
         else:
@@ -205,7 +221,7 @@ def main() -> int:
             vs_base, d_base = diff_cell(baseline["combined"], sets["combined"])
             keep = "drop" if d_prev["high"] < 0 else "keep"
             claim = verdict(d_base["low"], d_base["high"])
-        rows.append((label, change, sets, vs_prev, vs_base, keep, claim))
+        rows.append((label, change, sets, vs_prev, vs_base, keep, claim, compared_with))
         if keep in ("keep", "baseline"):
             previous_kept = sets
 
@@ -224,7 +240,7 @@ def main() -> int:
         "[paired CI] | Δ vs baseline [paired CI] | keep? | vs baseline |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for label, change, sets, vs_prev, vs_base, keep, claim in rows:
+    for label, change, sets, vs_prev, vs_base, keep, claim, _prev in rows:
         n = sets["combined"]["metrics"]["n_cases"]
         lines.append(
             f"| {label} | {change} | {r5(sets['combined'])} (n={n}) | {r5(sets['nist'])} "
@@ -242,6 +258,12 @@ def main() -> int:
             for label, date, _short, text, runs in DECLARED
         ],
         "",
+        "## Possible later steps (NOT declared, NOT run)",
+        "",
+        "Ideas only. Each needs its own dated declaration above before anything is run.",
+        "",
+        *[f"- **{label}** (noted {date}): {text}" for label, date, text in POSSIBLE_LATER],
+        "",
         "## Per set, vs baseline (paired recall@5 difference)",
         "",
         "Shown for transparency; decisions use combined DEV only.",
@@ -252,6 +274,19 @@ def main() -> int:
     for label, _change, sets, *_rest in rows[1:]:
         nist_d, _ = diff_cell(baseline["nist"], sets["nist"])
         pool_d, _ = diff_cell(baseline["pool"], sets["pool"])
+        lines.append(f"| {label} | {nist_d} | {pool_d} |")
+    lines += [
+        "",
+        "## Per set, vs the previous kept step (paired recall@5 difference)",
+        "",
+        "Shown for transparency; decisions use combined DEV only.",
+        "",
+        "| step | NIST dev Δ [paired CI] | pool DEV Δ [paired CI] |",
+        "|---|---|---|",
+    ]
+    for label, _change, sets, *_rest, prev in rows[1:]:
+        nist_d, _ = diff_cell(prev["nist"], sets["nist"])
+        pool_d, _ = diff_cell(prev["pool"], sets["pool"])
         lines.append(f"| {label} | {nist_d} | {pool_d} |")
     lines += [
         "",

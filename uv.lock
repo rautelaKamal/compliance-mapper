@@ -192,6 +192,7 @@ embed = [
     { name = "transformers" },
 ]
 llm = [
+    { name = "google-genai" },
     { name = "langchain-core" },
     { name = "langchain-google-genai" },
     { name = "langchain-groq" },
@@ -210,6 +211,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "google-genai", marker = "extra == 'llm'", specifier = "==3.6.1" },
     { name = "langchain-core", marker = "extra == 'llm'", specifier = "==1.8.5" },
     { name = "langchain-google-genai", marker = "extra == 'llm'", specifier = "==4.5.3" },
     { name = "langchain-groq", marker = "extra == 'llm'", specifier = "==1.2.1" },

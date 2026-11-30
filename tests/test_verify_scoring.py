@@ -7,9 +7,21 @@ from typing import Any
 import pytest
 
 from compliance_mapper import config
+from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.llm_cache import write_cached
-from scripts import make_ablation
-from scripts.verify_candidates import judge_case, threshold_report, threshold_rows
+from compliance_mapper.runner import run_eval
+from scripts import make_ablation, verify_candidates
+from scripts.cache_candidates import STANDARDS
+from scripts.rerank_candidates import lookup_search
+from scripts.run_eval import K_MAX
+from scripts.verify_candidates import (
+    judge_case,
+    position_scores,
+    threshold_report,
+    threshold_rows,
+)
+
+TOKENS = {"input_tokens": 10, "output_tokens": 5}
 
 
 def judged(verdict: str | None, confidence: float, is_gold: bool) -> tuple[dict[str, Any], bool]:
@@ -35,6 +47,25 @@ def test_threshold_rows_count_coverage_and_precision() -> None:
     assert rows[0.5]["precision_ci"] is not None
 
 
+def test_precision_ci_is_the_wilson_interval_of_the_accepted_cases() -> None:
+    cases = [judged("match", 0.95, True), judged("match", 0.95, True), judged("match", 0.4, True)]
+    row = threshold_rows(cases)[0]  # 0.5: 2 accepted, both correct
+    assert row["precision"] == 1.0
+    # Wilson 2/2: denominator 1 + 3.8416/2 = 2.9208; centre (1 + 0.9604) / 2.9208 = 0.671186;
+    # half = 1.96 / 2.9208 * sqrt(3.8416 / 16) = 0.671049 * 0.49 = 0.328814 -> [0.342372, 1]
+    assert row["precision_ci"] == [0.342372, 1.0]
+
+
+def test_three_correct_of_three_accepted_cannot_choose_a_threshold() -> None:
+    # 3 of 254 accepted, all correct: a percentile bootstrap would say [1.0, 1.0]
+    cases = [judged("match", 0.95, True)] * 3 + [judged("match", 0.3, False)] * 251
+    report = threshold_report(cases, [], "gemini", "m", TOKENS)
+    for row in report["grid"]:
+        assert row["accepted"] == 3 and row["precision"] == 1.0
+        assert row["precision_ci"] == [0.438494, 1.0]
+    assert report["chosen_threshold"] is None
+
+
 def test_nothing_accepted_has_no_precision() -> None:
     rows = threshold_rows([judged("match", 0.4, True), judged(None, 0.0, False)])
     assert all(r["accepted"] == 0 and r["precision"] is None for r in rows)
@@ -44,29 +75,40 @@ def test_nothing_accepted_has_no_precision() -> None:
 def test_report_keeps_its_keys_and_counts_malformed_answers() -> None:
     cases = [judged("match", 0.95, True)] * 3 + [judged(None, 0.0, True)]
     failures = [{"case_id": "X:3", "reason": "no parsed answer"}]
-    tokens = {"input_tokens": 10, "output_tokens": 5}
-    report = threshold_report(cases, failures, "gemini", "m", tokens)
+    report = threshold_report(cases, failures, "gemini", "m", TOKENS)
     stable = {"n_cases", "rule", "precision_target", "grid", "chosen_threshold"}
     assert stable | {"verifier_failures", "tokens"} <= set(report)
     assert report["n_cases"] == 4 and report["malformed_answers"] == 1
     assert report["grid"][0]["coverage"] == 0.75  # 3 of ALL 4 cases
     assert "whatever its verdict" in report["rule"]
     assert "malformed answer is never accepted" in report["rule"]
+    assert report["precision_ci_method"] == "wilson"
+    assert "Wilson score interval" in report["rule"] and "bootstrap over" not in report["rule"]
 
 
-def item_for(tmp_path: Path, answer: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """One work item with 3 retriever candidates (c1 c2 c3), the first 2 shown as A and B."""
+def item_for(
+    tmp_path: Path,
+    answer: list[dict[str, Any]] | None,
+    ids: tuple[str, ...] = ("c1", "c2", "c3"),
+    n_shown: int = 2,
+) -> dict[str, Any]:
+    """One work item: retriever candidates `ids` in order, the first n_shown shown as A, B..."""
     path = tmp_path / "answer.json"
     write_cached(
         path, {"parsed": None if answer is None else {"judgements": answer}, "parsing_error": None}
     )
+    shown = list(ids[:n_shown])
     return {
         "path": path,
-        "row": {"case_id": "X:1", "candidates": [["c1", 0.3], ["c2", 0.2], ["c3", 0.1]]},
-        "all_ids": ["c1", "c2", "c3"],
-        "shown_ids": ["c1", "c2"],
-        "labels": {"A": "c1", "B": "c2"},
+        "row": {"case_id": "X:1", "candidates": [[c, 0.1] for c in ids]},
+        "all_ids": list(ids),
+        "shown_ids": shown,
+        "labels": dict(zip("ABCDEFGHIJ", shown, strict=False)),
     }
+
+
+def test_position_scores_strictly_decrease_along_the_order() -> None:
+    assert position_scores(["b", "a", "c"]) == [("b", 1.0), ("a", 0.5), ("c", 1 / 3)]
 
 
 def test_judge_case_turns_letters_back_into_topics(tmp_path: Path) -> None:
@@ -75,8 +117,10 @@ def test_judge_case_turns_letters_back_into_topics(tmp_path: Path) -> None:
         {"label": "B", "verdict": "related", "confidence": 0.6},
     ]
     result = judge_case(item_for(tmp_path, answer))
-    assert result["ranked"] == [("c2", 0.6), ("c1", 0.2), ("c3", 0.0)]
+    # scores are position codes for the final order, not the confidences
+    assert result["ranked"] == [("c2", 1.0), ("c1", 0.5), ("c3", 1 / 3)]
     assert result["top"]["cre_id"] == "c2" and result["failure"] is None
+    assert result["top"]["confidence"] == 0.6
 
 
 @pytest.mark.parametrize(
@@ -94,8 +138,129 @@ def test_malformed_answer_keeps_retriever_order_and_is_never_accepted(
     tmp_path: Path, answer: list[dict[str, Any]] | None
 ) -> None:
     result = judge_case(item_for(tmp_path, answer))
-    assert result["ranked"] == [("c1", 0.3), ("c2", 0.2), ("c3", 0.1)]
+    assert result["ranked"] == [("c1", 1.0), ("c2", 0.5), ("c3", 1 / 3)]
     assert result["top"] is None and result["failure"]
+
+
+def j(label: str, verdict: str, confidence: float) -> dict[str, Any]:
+    """One judgement as the cache stores it."""
+    return {"label": label, "verdict": verdict, "confidence": confidence}
+
+
+@pytest.mark.parametrize(
+    ("ids", "answer", "expected"),
+    [
+        # (a) a "related" topic with a higher confidence than the "match": match goes first
+        (
+            ("c1", "c2", "c3"),
+            [j("A", "related", 0.9), j("B", "match", 0.4), j("C", "no_match", 0.1)],
+            ["c2", "c1", "c3"],
+        ),
+        # (b) a tie on verdict and confidence: the retriever's order wins, not the cre_id
+        (
+            ("z9", "a1", "m5"),
+            [j("A", "match", 0.8), j("B", "match", 0.8), j("C", "no_match", 0.2)],
+            ["z9", "a1", "m5"],
+        ),
+        # a malformed answer: the retriever's order, even where cre_id would sort otherwise
+        (("z9", "a1", "m5"), None, ["z9", "a1", "m5"]),
+    ],
+)
+def test_result_file_order_equals_judge_case_order(
+    tmp_path: Path,
+    ids: tuple[str, ...],
+    answer: list[dict[str, Any]] | None,
+    expected: list[str],
+) -> None:
+    judgedcase = judge_case(item_for(tmp_path, answer, ids, n_shown=3))
+    case = EvalCase("X:1", "X", "1", "the query", ["gold"])
+    search = lookup_search({"the query": judgedcase["ranked"]})
+    result = run_eval([case], search, "X", K_MAX, "order-test", {})
+    written = [cre_id for cre_id, _ in result["cases"][0]["retrieved"]]
+    assert [cre_id for cre_id, _ in judgedcase["ranked"]] == expected
+    assert written == expected  # the runner's re-sort keeps judge_case's order
+
+
+def scoring_items(tmp_path: Path) -> list[dict[str, Any]]:
+    """One fake DEV case per standard, each with a well-formed cached answer (no real data)."""
+    items = []
+    for i, standard in enumerate(STANDARDS):
+        path = tmp_path / "cache" / f"{i}.json"
+        answer = {"judgements": [j("A", "no_match", 0.1), j("B", "match", 0.9)]}
+        usage = {"input_tokens": 10, "output_tokens": 2}
+        write_cached(path, {"parsed": answer, "parsing_error": None, "usage": usage})
+        items.append(
+            {
+                "standard": standard,
+                "row": {
+                    "case_id": f"{standard}:S-{i}",
+                    "query_text": f"query {i}",
+                    "gold_cre_ids": ["c2"],
+                    "candidates": [["c1", 0.3], ["c2", 0.2]],
+                },
+                "all_ids": ["c1", "c2"],
+                "shown_ids": ["c1", "c2"],
+                "labels": {"A": "c1", "B": "c2"},
+                "prompt": f"prompt {i}",
+                "path": path,
+            }
+        )
+    return items
+
+
+@pytest.fixture
+def results_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temporary results/ folder; the split description is faked (no splits/ read)."""
+    out = tmp_path / "results"
+    monkeypatch.setattr(config, "RESULTS_DIR", out)
+    monkeypatch.setattr(verify_candidates, "split_info", lambda standard: {"part": "dev"})
+    return out
+
+
+def test_score_and_write_writes_everything_once_and_never_again(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    items = scoring_items(tmp_path)
+    verify_candidates.score_and_write(items, "gemini", "m")
+    written = sorted(p.name for p in results_dir.iterdir())
+    expected = sorted([*(p.name for p in verify_candidates.output_files("m")), "dev-trials.log"])
+    assert written == expected
+    log = (results_dir / "dev-trials.log").read_text().splitlines()
+    assert len(log) == 3
+    result = json.loads(
+        (results_dir / f"{verify_candidates.run_name('m', 'CWE')}.json").read_text()
+    )
+    assert result["cases"][0]["retrieved"] == [["c2", 1.0], ["c1", 0.5]]
+    report = json.loads(verify_candidates.threshold_file("m").read_text())
+    assert report["precision_ci_method"] == "wilson" and report["n_cases"] == 3
+    assert report["tokens"] == {"input_tokens": 30, "output_tokens": 6}
+
+    before = {p.name: p.read_bytes() for p in results_dir.iterdir()}
+    with pytest.raises(SystemExit, match="already scored.*delete these files deliberately"):
+        verify_candidates.score_and_write(items, "gemini", "m")
+    assert {p.name: p.read_bytes() for p in results_dir.iterdir()} == before  # no new line
+
+
+def test_score_and_write_refuses_if_only_the_threshold_file_exists(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    results_dir.mkdir()
+    verify_candidates.threshold_file("m").write_text("{}")
+    with pytest.raises(SystemExit, match="_threshold.json"):
+        verify_candidates.score_and_write(scoring_items(tmp_path), "gemini", "m")
+    assert sorted(p.name for p in results_dir.iterdir()) == [
+        verify_candidates.threshold_file("m").name
+    ]
+
+
+def test_score_and_write_writes_nothing_if_a_late_case_cannot_be_scored(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    items = scoring_items(tmp_path)
+    items[-1]["path"].unlink()  # the last standard's case has no answer
+    with pytest.raises(SystemExit, match="has no cached answer"):
+        verify_candidates.score_and_write(items, "gemini", "m")
+    assert not results_dir.exists()  # not even the first standard's result or log line
 
 
 def test_ablation_says_when_no_threshold_reaches_the_target(

@@ -16,9 +16,10 @@ Rules (docs/EVAL-RULES.md section 6, docs/VERIFIER-PLAN.md):
 
 import hashlib
 import json
+import math
 import string
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field
 
@@ -28,6 +29,13 @@ PROMPT_VERSION = "v2"  # v2: neutral labels instead of ids. Bump on any prompt/s
 VERDICT_ORDER = {"match": 0, "related": 1, "no_match": 2}
 THRESHOLD_GRID = (0.5, 0.6, 0.7, 0.8, 0.9)
 PRECISION_TARGET = 0.70  # lower bound of the 95% CI must reach this (owner, 2026-11-30)
+WILSON_Z = 1.96  # the normal quantile for a two-sided 95% interval
+
+# The letters the answer schema allows, spelled out so the schema sent to the model lists
+# them as an enum (the model cannot answer with an id or a made-up letter).
+Label = Literal["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]
+if "".join(get_args(Label)) != LABELS:  # checked once, when the module is imported
+    raise RuntimeError(f"Label must list exactly the letters {LABELS!r}, in order")
 
 # The fixed wording of the prompt. prompt_template_sha() hashes all of it, so any edit here
 # changes every cache key and forces new calls. {n}, {first}, {last}, {label} are filled in
@@ -59,10 +67,13 @@ ANSWER_RULES = (
 )
 
 
+# WARNING: these two classes ARE part of the prompt. Their docstrings and Field
+# descriptions are sent to the model inside the structured-output schema, so editing them
+# changes prompt_template_sha() and every cache key, and forces 254 new calls.
 class Judgement(BaseModel):
     """The LLM's judgement of one candidate topic, named by its letter (never its id)."""
 
-    label: str = Field(description='the candidate\'s letter, copied exactly (e.g. "A")')
+    label: Label = Field(description='the candidate\'s letter, copied exactly (e.g. "A")')
     verdict: Literal["match", "related", "no_match"]
     confidence: float = Field(
         ge=0.0,
@@ -150,7 +161,9 @@ def build_prompt(query: str, texts: Sequence[str]) -> str:
 def check_judgements(parsed: dict[str, Any] | None, labels: Sequence[str]) -> str | None:
     """Why an answer is malformed, or None if it judges every shown label exactly once.
 
-    Pydantic already checked the types, verdict values and the 0-1 confidence range.
+    Pydantic already checked the types, the verdict values, that each label is one of
+    "A".."J" and the 0-1 confidence range. This adds what the schema cannot say: when
+    fewer than 10 candidates are shown, only their letters count, each exactly once.
     """
     if parsed is None:
         return "no parsed answer"
@@ -206,11 +219,38 @@ def is_accepted(top: dict[str, Any] | None, threshold: float) -> bool:
     return top is not None and top["confidence"] >= threshold
 
 
+def wilson_interval(successes: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:
+    """The Wilson score interval (95% with z = 1.96) for a proportion successes / n.
+
+    With p = successes / n:
+        centre = (p + z^2 / (2n)) / (1 + z^2 / n)
+        half   = z / (1 + z^2 / n) * sqrt(p (1 - p) / n + z^2 / (4 n^2))
+        interval = [centre - half, centre + half]
+
+    Why not the bootstrap used for recall: when a few accepted cases are all correct,
+    every resample is all correct, so the percentile bootstrap says [1.0, 1.0] (3 of 3
+    accepted would "prove" precision >= 0.70). Wilson's interval stays honest for small n
+    and for p = 0 or 1: 3/3 gives a lower bound of 0.44, 10/10 gives 0.72. The clamp to
+    [0, 1] only removes float rounding (0 successes gives -3e-17 instead of 0).
+    """
+    if n < 1:
+        raise ValueError(f"a proportion needs at least one case, got n={n}")
+    if not 0 <= successes <= n:
+        raise ValueError(f"successes must be between 0 and n={n}, got {successes}")
+    p = successes / n
+    z2 = z * z
+    denominator = 1 + z2 / n
+    centre = (p + z2 / (2 * n)) / denominator
+    half = z / denominator * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
 def choose_threshold(rows: Sequence[dict[str, Any]], target: float) -> float | None:
     """The LOWEST threshold whose precision CI lower bound reaches the target, else None.
 
-    rows come from the grid in increasing threshold order; a row with nothing accepted
-    has no precision and can never be chosen. The target is never lowered.
+    rows come from the grid in increasing threshold order, each with its precision's
+    95% Wilson interval (wilson_interval); a row with nothing accepted has no precision
+    and can never be chosen. The target is never lowered.
     """
     for row in rows:
         if row["precision_ci"] is not None and row["precision_ci"][0] >= target:

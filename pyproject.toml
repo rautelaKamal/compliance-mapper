@@ -29,6 +29,9 @@ llm = [
     "langchain-google-genai==4.5.3",
     "langchain-groq==1.2.1",
     "pydantic==2.14.4",
+    # The Gemini SDK under langchain-google-genai: its retry handling decides how many
+    # requests one call makes, so it is pinned too (cold review, 2026-11-30).
+    "google-genai==3.6.1",
 ]
 
 [dependency-groups]

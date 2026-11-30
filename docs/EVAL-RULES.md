@@ -107,33 +107,41 @@ at least 100 expert cases** (at least 200 in total).
 
 - Every results row carries 95% CIs from a **percentile bootstrap over cases**: 1,000
   resamples, seed `20261129` (`compliance_mapper/bootstrap.py`; stored as `metrics_ci`
-  in each result file).
+  in each result file). The one exception is the LLM verifier's auto-accept precision,
+  which uses the Wilson score interval (the threshold bullet below).
 - Two runs on the **same cases** are compared with a **paired bootstrap** of the per-case
   differences (B − A), with cases matched by `case_id` (`scripts/compare_runs.py`).
 - Decisions use the **combined DEV set**: NIST dev (150) + pool dev (104) = **254 cases**.
   NIST dev and pool dev are also shown separately in every row.
 - **Keep or drop a step:** a step is kept only if its paired 95% CI of the recall@5
-  difference **vs the PREVIOUS kept step** on combined DEV is **not entirely below zero**
-  (that is, it does not clearly make things worse).
+  difference **vs the previous ADOPTED step** on combined DEV is **not entirely below
+  zero** (that is, it does not clearly make things worse).
 - **Adopting a kept step (added 2026-11-30, after seeing step 3b):** a step that is kept
-  but shows **no clear difference vs the previous step** (its paired CI includes zero) is
-  **not adopted if it adds cost** (model size, latency, API calls); ties go to the
-  simpler configuration. It is recorded as "kept, no difference; not adopted: equal on
-  combined DEV, costlier", and the next step is compared with the last ADOPTED step.
-  This rule is about cost, not accuracy: it was written after step 3b was measured,
-  because 3b tied with step 1b while adding a second model and its latency.
+  but shows **no clear difference vs the previous adopted step** (its paired CI includes
+  zero) is **not adopted if it adds cost** over that step (model size, latency, API
+  calls); ties go to the simpler configuration. It is recorded as "kept, no difference;
+  not adopted: equal on combined DEV, costlier", and the next step is compared with the
+  last ADOPTED step. The rule is applied to every step, step 1 included (change log,
+  2026-11-30, cold review). This rule is about cost, not accuracy: it was written after
+  step 3b was measured, because 3b tied with step 1b while adding a second model and its
+  latency.
 - **Claiming an improvement:** a change counts as an improvement only if the paired 95%
   CI of the recall@5 difference **vs the DEV baseline** (week-1 dense search, official
   query text) is **entirely above zero**. If it includes zero, the verdict is "no clear
   difference".
 - The ablation table (`docs/ABLATION.md`, generated) shows both differences for every
-  step: vs previous and vs baseline, each with its paired CI.
+  step: vs the previous adopted step and vs the baseline, each with its paired CI.
 
 - **Confidence threshold (LLM verifier):** the threshold is the **lowest** value in the
   pre-declared grid whose auto-accept precision on combined DEV has a **95% CI lower
-  bound ≥ 0.70**. Coverage (the share auto-accepted vs sent to review) is always reported
-  next to precision. If no threshold reaches 0.70, that is reported as the result; the
-  target is not lowered.
+  bound ≥ 0.70**. That CI is the **95% Wilson score interval** for a proportion (correct
+  auto-accepted / auto-accepted), not the percentile bootstrap. Why: when the few
+  accepted cases are all correct (e.g. 3 of 3), every bootstrap resample has precision
+  1.0, so the bootstrap CI collapses to [1.0, 1.0] and a threshold that accepts almost
+  nothing would pass. The Wilson interval stays wide when few cases are accepted.
+  Coverage (the share auto-accepted vs sent to review) is always reported next to
+  precision. If no threshold reaches 0.70, that is reported as the result; the target is
+  not lowered.
 - **One model per reported number:** scored runs use one LLM; the Groq fallback is OFF in
   scored runs. A fallback is allowed only in the live API later.
 
@@ -174,8 +182,8 @@ keep that visible:
 
 ## 10. Week-2 procedure
 
-One change at a time, each measured on combined DEV with paired CIs vs the previous step
-and vs the baseline (§6):
+One change at a time, each measured on combined DEV with paired CIs vs the previous
+adopted step and vs the baseline (§6):
 
 1. Postgres full-text search + hand-written RRF hybrid.
 2. Near-miss diagnostic column.
@@ -215,3 +223,21 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
      reaches 0.70, say so and do not lower the target.
   3. Groq fallback OFF in scored runs: one model per reported number; a fallback only in
      the live API later.
+- 2026-11-30 — cold review before any API call (step 4 not run; no run's results
+  change) (§6, §10):
+  1. Wording: the keep/drop rule compares a step with the previous **ADOPTED** step. It
+     said "the PREVIOUS kept step", while the adoption bullet and
+     `scripts/make_ablation.py` already used the last adopted step. The adoption bullet,
+     the ablation-table bullet and §10 now say "previous adopted step" too.
+  2. The precision CI of the confidence threshold is the **95% Wilson score interval**,
+     not the percentile bootstrap. With a few accepted cases that are all correct (e.g. 3
+     of 3) the bootstrap CI collapses to [1.0, 1.0] and would let a threshold with tiny
+     coverage pass. Made before any API call; found in the cold review.
+  3. The adoption rule is applied to every step, including step 1. Step 1 adds a Postgres
+     full-text query and the RRF fusion (latency) and showed no clear difference vs the
+     baseline (`docs/ABLATION.md`), so it is recorded as "kept, no difference; not
+     adopted", and step 1b is compared with the baseline instead of step 1. Step 1b costs
+     the same as step 1, so it is also listed as adding cost over the baseline; it is a
+     clear improvement there, so it stays adopted. No decision other than step 1's record
+     changes: step 1b is kept, step 3 dropped, step 3b not adopted, and step 4 still
+     builds on step 1b.

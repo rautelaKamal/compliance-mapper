@@ -16,6 +16,7 @@ of DEV runs in results/dev-trials.log is shown, because many comparisons mean so
 """
 
 import json
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -127,41 +128,73 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
         "LLM verifier on the last ADOPTED step, **step 1b** (step 3b was kept but not "
         "adopted). Amended on 2026-11-30, before any API call: prompt `v1` -> `v2` (letter "
         "labels, no ids), auto-accept without a verdict condition, and a cache key that "
-        "covers the whole prompt. For each DEV case, ONE call to **Gemini "
-        "`gemini-3.8-flash`** (listed as Stable and free of charge on the free tier on "
-        "Google's models and pricing pages, checked 2026-11-30) via LangChain "
-        "(`langchain-google-genai` 4.5.3) with Pydantic structured output (`Verification`: "
-        "one judgement per shown candidate, with its letter label, a verdict "
-        "match|related|no_match and a confidence 0-1). Temperature 0; client retries off; "
-        "**no fallback** (one model per reported number); the key is read only from this "
-        "repo's `.env`. Input: the query (NIST title + OSCAL statement; ISO 27001 and CWE "
-        "titles) and step 1b's top **K = 10** candidates in retriever order, labelled "
-        "**A-J**; the prompt does not name OpenCRE. Each candidate is shown as topic text "
-        "only: the topic name + the linked "
-        "texts of other standards, with the case's standard held out (already capped at "
-        "2,000 characters by `topic_text`; no further cut). No CRE id, and nothing that is "
-        "only an identifier of the candidate, is sent; the code maps the labels back to "
-        "topics and never sends that mapping. Prompt `v2` "
+        "covers the whole prompt. Amended a second time on 2026-11-30, still before any "
+        "API call, after a cold review: result files in the final verified order, a "
+        "locked backend, exactly one request per call, a Wilson CI for precision, results "
+        "written once, failed requests counted, and Gemini only (all below). For each DEV "
+        "case, ONE call to **Gemini `gemini-3.8-flash`** (listed as Stable and free of "
+        "charge on the free tier on Google's models and pricing pages, checked "
+        "2026-11-30) via LangChain (`langchain-google-genai` 4.5.3; `google-genai` pinned "
+        "at 3.6.1) with Pydantic structured output (`Verification`: one judgement per "
+        "shown candidate, with its letter label (an enum A-J in the output schema), a "
+        "verdict match|related|no_match and a confidence 0-1). Temperature 0. **Exactly "
+        "one request per call:** the client is built with `max_retries=1`, which in "
+        "`langchain-google-genai` means one request in total (0 would mean the Google "
+        "client's default of 5 retries). **Gemini only, no fallback** (one model per "
+        "reported number): `scripts.verify_candidates` has no `--provider` option. The "
+        "key is read only from this repo's `.env`. **Locked backend:** a real run refuses "
+        "to start, before reading the key, if any of GOOGLE_GENAI_USE_VERTEXAI, "
+        "GOOGLE_GENAI_USE_ENTERPRISE, GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, "
+        "GOOGLE_GEMINI_BASE_URL, GOOGLE_GENAI_API_VERSION, LANGSMITH_GATEWAY, "
+        "LANGSMITH_TRACING, LANGSMITH_TRACING_V2, LANGCHAIN_TRACING or LANGCHAIN_TRACING_V2 "
+        "is set in the shell, so the shell cannot switch the backend or the endpoint, or "
+        "send the prompts to LangSmith (`vertexai=False` is also set, but on its own it "
+        "does not stop the switch). Input: the query (NIST title + OSCAL statement; ISO 27001 "
+        "and CWE titles) and step 1b's top **K = 10** candidates in retriever order, "
+        "labelled **A-J**; the prompt does not name OpenCRE. Each candidate is shown as "
+        "topic text only: the topic name + the linked texts of other standards, with the "
+        "case's standard held out (already capped at 2,000 characters by `topic_text`; no "
+        "further cut). No CRE id, and nothing that is only an identifier of the "
+        "candidate, is sent; the code maps the labels back to topics and never sends that "
+        "mapping. **Not removed from the prompt:** the NIST query starts with its own "
+        "control id (e.g. `AC-17`; it is the official query text, EVAL-RULES §2), and "
+        "candidate texts can contain other standards' section ids (e.g. `WSTG-SESS-01`) "
+        "and, for ISO 27001 and CWE cases, NIST control ids. These are not CRE ids, but "
+        "they are hooks into public mappings; stripping them is the owner's decision (the "
+        "'topic text v2' idea for the index, below). Prompt `v2` "
         "(`compliance_mapper/verifier.py`, `build_prompt`). Order: verdict (match, "
         "related, no_match), then confidence, then retriever rank; candidates 11-50 keep "
         "their order after them; a malformed answer (defined below) keeps the retriever "
-        "order. Every answer is cached (`data/processed/llm_cache/`). The cache key is "
+        "order. The result files list each case's candidates in this final order, and "
+        "recall is scored on that order (the first implementation re-sorted them by raw "
+        "confidence). Every answer is cached (`data/processed/llm_cache/`) with the "
+        "response metadata and the sha256 of the prompt. The cache key is "
         "made of the model, a hash of the prompt template (fixed wording + prompt version "
         "+ output schema), a hash of the full rendered prompt, the candidate list in shown "
         "order, and the settings (temperature, K), so any prompt change forces new calls. "
-        "A full run from an empty cache makes exactly **254 calls** "
-        "(`scripts.verify_candidates --dry-run`), 6 s apart; the run stops at the first "
-        "API error and resumes from the cache. Free-tier per-minute and per-day limits for "
-        "this model are not stated on Google's docs pages (they point to the AI Studio "
-        "project page). **Confidence threshold** (EVAL-RULES §6): per case, the top-1 "
-        "after verification is auto-accepted if its confidence >= threshold; it counts as "
-        "correct if it is in that case's gold set. Precision = correct auto-accepted cases "
-        "/ auto-accepted cases, with a 95% bootstrap CI. Coverage = auto-accepted cases / "
-        "all 254 DEV cases. Malformed answers (that do not judge every shown candidate "
-        "exactly once) count as not accepted, and their number is reported. The threshold "
-        "is the lowest value in {0.5, 0.6, 0.7, 0.8, 0.9} whose precision on combined DEV "
-        "has a 95% CI lower bound >= 0.70, with coverage reported next to it; if none "
-        "reaches 0.70, the threshold is reported as none, and the target is not lowered. "
+        "A full run from an empty cache needs exactly **254 answered calls** "
+        "(`scripts.verify_candidates --dry-run`), 6 s apart. The run stops at the first "
+        "failed request (e.g. a rate limit) and reports 'N answered calls + 1 failed "
+        "request'; a failed request counts against the quota, and its case is retried by "
+        "the next run (answered cases are reused from the cache). So total requests = 254 "
+        "answered calls + one per failed request. Free-tier per-minute and per-day "
+        "limits for this model are not stated on Google's docs pages (they point to the "
+        "AI Studio project page). **Results are written once:** only after all three "
+        "standards and the threshold report are computed, and the script refuses to "
+        "re-score if step-4 results already exist (so no duplicate lines in "
+        "`results/dev-trials.log`). **Confidence threshold** (EVAL-RULES §6): per case, "
+        "the top-1 after verification is auto-accepted if its confidence >= threshold; it "
+        "counts as correct if it is in that case's gold set. Precision = correct "
+        "auto-accepted cases / auto-accepted cases, with its **95% Wilson score "
+        "interval** (not the percentile bootstrap: when a few accepted cases are all "
+        "correct, e.g. 3 of 3, every resample is 1.0, the bootstrap CI collapses to "
+        "[1.0, 1.0], and a threshold with tiny coverage would pass). Coverage = "
+        "auto-accepted cases / all 254 DEV cases. Malformed answers (that do not judge "
+        "every shown candidate exactly once) count as not accepted, and their number is "
+        "reported. The threshold is the lowest value in {0.5, 0.6, 0.7, 0.8, 0.9} whose "
+        "precision on combined DEV has a 95% Wilson CI lower bound >= 0.70, with coverage "
+        "reported next to it; if none reaches 0.70, the threshold is reported as none, "
+        "and the target is not lowered. "
         + DEV_OPTIMISM_NOTE
         + " Judged on combined DEV vs step 1b and vs the baseline; it adds one API call "
         "per query, so a tie is not adopted. Logged whatever the result. Leakage caveat: "
@@ -207,8 +240,14 @@ TRIALS: list[tuple[str, dict[str, str]]] = [
 # Steps that add cost (a model, latency or API calls) over the step they are compared
 # with. EVAL-RULES section 6 (added 2026-11-30, after step 3b was measured): such a step
 # is adopted only if it is a clear improvement over the previous adopted step; a tie goes
-# to the simpler configuration. The reason is cost, not accuracy.
+# to the simpler configuration. The reason is cost, not accuracy. The rule is applied to
+# every step, step 1 included (EVAL-RULES change log, 2026-11-30, cold review). Step 1b
+# costs the same as step 1, so it adds cost over the baseline, which is its reference
+# once step 1 is not adopted.
 ADDS_COST: dict[str, str] = {
+    "step 1": "adds a Postgres full-text query and the RRF fusion (latency)",
+    "step 1b": "same cost as step 1: over the baseline it adds a Postgres full-text query "
+    "and the RRF fusion (latency)",
     "step 3": "adds a second model (bge-reranker-base) and its latency",
     "step 3b": "adds a second model (bge-reranker-base) and its latency",
     "step 4": "adds one LLM API call per query",
@@ -229,6 +268,31 @@ def decide(low: float, high: float, adds_cost: bool) -> str:
     if low <= 0 and adds_cost:
         return NOT_ADOPTED
     return "keep"
+
+
+def adoption_chain(
+    labels: Sequence[str],
+    ci_vs: Callable[[str, str], tuple[float, float]],
+    costly: Collection[str],
+) -> list[tuple[str, str, str | None]]:
+    """Decide every step, in order, against the last ADOPTED step (EVAL-RULES section 6).
+
+    labels[0] is the baseline: adopted by definition and the first reference. For each
+    later step, ci_vs(step, reference) gives the (low, high) paired 95% CI of its recall@5
+    difference vs the reference, and decide() turns that into a decision ("adds cost" =
+    the step is in costly). Only a "keep" becomes the next reference: a dropped or
+    not-adopted step never does. Returns (step, decision, the step it was compared with),
+    with None as the baseline's reference.
+    """
+    reference = labels[0]
+    chain: list[tuple[str, str, str | None]] = [(reference, "baseline", None)]
+    for label in labels[1:]:
+        low, high = ci_vs(label, reference)
+        decision = decide(low, high, label in costly)
+        chain.append((label, decision, reference))
+        if decision == "keep":
+            reference = label
+    return chain
 
 
 def has_results(runs: dict[str, str]) -> bool:
@@ -294,17 +358,48 @@ def malformed_count(report: dict[str, Any]) -> int:
     return len(value) if isinstance(value, list) else int(value)
 
 
+def precision_cell(row: dict[str, Any]) -> str:
+    """One grid row's precision with its 95% Wilson CI, e.g. '0.8000 [0.710, 0.870]'."""
+    if row["precision"] is None:
+        return "— (nothing accepted)"
+    low, high = row["precision_ci"]
+    return f"{row['precision']:.4f} [{low:.3f}, {high:.3f}]"
+
+
+def chosen_line(report: dict[str, Any]) -> str:
+    """The threshold verdict, with the chosen threshold's coverage and precision next to it.
+
+    Coverage is always shown with the chosen threshold (EVAL-RULES section 6): a high
+    precision on a handful of auto-accepted cases is not a usable threshold.
+    """
+    chosen = report["chosen_threshold"]
+    if chosen is None:
+        return (
+            f"**No threshold reaches a precision CI lower bound of "
+            f"{report['precision_target']}** (the target is not lowered)."
+        )
+    row = next(row for row in report["grid"] if row["threshold"] == chosen)
+    return (
+        f"**Chosen threshold: {chosen}** (coverage {row['coverage']:.4f}: {row['accepted']} "
+        f"of {report['n_cases']} cases auto-accepted; precision {precision_cell(row)}, "
+        "95% Wilson CI)."
+    )
+
+
 def threshold_section() -> list[str]:
     """Step 4's confidence-threshold table (combined DEV), once its result file exists.
 
-    Precision and coverage follow the step-4 declaration; the optimism note is repeated
-    because the threshold is chosen and measured on the same DEV cases.
+    Precision and coverage follow the step-4 declaration. The precision CI is the 95%
+    Wilson score interval; the file's optional "precision_ci_method" is shown when present,
+    so a file made with another method is visible. The optimism note is repeated because
+    the threshold is chosen and measured on the same DEV cases.
     """
     path = config.RESULTS_DIR / THRESHOLD_FILE
     if not path.exists():
         return []
     r = json.loads(path.read_text(encoding="utf-8"))
     n = r["n_cases"]
+    method = r.get("precision_ci_method")
     lines = [
         "## Step 4: confidence threshold (combined DEV)",
         "",
@@ -313,29 +408,23 @@ def threshold_section() -> list[str]:
         "Per case, the top-1 after verification is **auto-accepted** if its confidence >= "
         "threshold; everything else goes to human review. It is **correct** if it is in "
         "that case's gold set. **Precision** = correct auto-accepted cases / auto-accepted "
-        f"cases, with a 95% bootstrap CI. **Coverage** = auto-accepted cases / all {n} DEV "
-        "cases. **Malformed answers** (that do not judge every shown candidate exactly "
-        "once) count as not accepted.",
+        "cases, with its 95% Wilson CI (the score interval for a proportion; a bootstrap "
+        "over a few accepted cases that are all correct would collapse to a single point). "
+        f"**Coverage** = auto-accepted cases / all {n} DEV cases. **Malformed answers** "
+        "(that do not judge every shown candidate exactly once) count as not accepted."
+        + (f" CI method recorded in the file: `{method}`." if method else ""),
         "",
-        "| threshold | auto-accepted | sent to review | coverage | precision [95% CI] |",
+        "| threshold | auto-accepted | sent to review | coverage | precision [95% Wilson CI] |",
         "|---:|---:|---:|---:|---|",
     ]
     for row in r["grid"]:
-        precision = "— (nothing accepted)"
-        if row["precision"] is not None:
-            low, high = row["precision_ci"]
-            precision = f"{row['precision']:.4f} [{low:.3f}, {high:.3f}]"
         lines.append(
             f"| {row['threshold']} | {row['accepted']} | {row['sent_to_review']} "
-            f"| {row['coverage']:.4f} | {precision} |"
+            f"| {row['coverage']:.4f} | {precision_cell(row)} |"
         )
-    chosen = r["chosen_threshold"]
     lines += [
         "",
-        f"**Chosen threshold: {chosen}.**"
-        if chosen is not None
-        else f"**No threshold reaches a precision CI lower bound of {r['precision_target']}"
-        "** (the target is not lowered).",
+        chosen_line(r),
         f" Malformed answers: {malformed_count(r)} of {n}. Tokens reported by the "
         f"provider: {r['tokens']['input_tokens']} in, {r['tokens']['output_tokens']} out.",
         "",
@@ -368,25 +457,29 @@ def count_trials(path: Path) -> int:
 def main() -> int:
     """Compute every row and write docs/ABLATION.md."""
     parents = parent_map(read_topics(config.TOPICS_JSONL))
+    all_steps = STEPS + [(label, short, runs) for label, _date, short, _text, runs in DECLARED]
+    run_steps = [(label, change, runs) for label, change, runs in all_steps if has_results(runs)]
+    changes = {label: change for label, change, _runs in run_steps}
+    step_sets = {label: sets_for(runs) for label, _change, runs in run_steps}
+    baseline = step_sets["baseline"]
+
+    def combined_ci(label: str, reference: str) -> tuple[float, float]:
+        """Paired 95% CI of the combined-DEV recall@5 difference, step minus reference."""
+        _cell, d = diff_cell(step_sets[reference]["combined"], step_sets[label]["combined"])
+        return d["low"], d["high"]
+
     rows = []
-    baseline = sets_for(STEPS[0][2])
-    previous_adopted = baseline
-    run_steps = STEPS + [(label, short, runs) for label, _date, short, _text, runs in DECLARED]
-    for label, change, runs in run_steps:
-        if not has_results(runs):
-            continue
-        sets = sets_for(runs)
-        compared_with = previous_adopted  # the step this one is judged against
-        if label == "baseline":
-            vs_prev, vs_base, keep, claim = "—", "—", "baseline", "—"
+    for label, keep, reference in adoption_chain(list(changes), combined_ci, ADDS_COST):
+        sets = step_sets[label]
+        if reference is None:
+            vs_prev, vs_base, claim = "—", "—", "—"
+            reference = label
         else:
-            vs_prev, d_prev = diff_cell(previous_adopted["combined"], sets["combined"])
+            vs_prev, _ = diff_cell(step_sets[reference]["combined"], sets["combined"])
+            vs_prev += f" (vs {reference})"
             vs_base, d_base = diff_cell(baseline["combined"], sets["combined"])
-            keep = decide(d_prev["low"], d_prev["high"], label in ADDS_COST)
             claim = verdict(d_base["low"], d_base["high"])
-        rows.append((label, change, sets, vs_prev, vs_base, keep, claim, compared_with))
-        if keep in ("keep", "baseline"):
-            previous_adopted = sets
+        rows.append((label, changes[label], sets, vs_prev, vs_base, keep, claim, reference))
 
     lines = [
         "# Week-2 ablation table (DEV only)",
@@ -401,8 +494,9 @@ def main() -> int:
         "(model size, latency, API calls), so a tie goes to the simpler configuration and "
         "the next step is compared with the last adopted one. That adoption rule was added "
         "on 2026-11-30, after step 3b was measured, because of cost, not accuracy "
-        "(EVAL-RULES §6 change log). **Improvement** only if the CI vs the baseline is "
-        "entirely above zero.",
+        "(EVAL-RULES §6 change log), and it is applied to every step, step 1 included. "
+        "The Δ cell names the step each one is compared with. **Improvement** only if the "
+        "CI vs the baseline is entirely above zero.",
         "",
         "| step | change | combined DEV | NIST dev | pool DEV (ISO+CWE) | Δ vs previous "
         "adopted [paired CI] | Δ vs baseline [paired CI] | decision | vs baseline |",
@@ -425,7 +519,9 @@ def main() -> int:
         "",
         "## Pre-declared steps",
         "",
-        "Written here before they were run; the commit history shows the order.",
+        "Written here before they were run; the commit history shows the order. Each is "
+        "kept as written on its date. Where a declaration names a different reference step "
+        "than the table above, the table follows the adoption rule (EVAL-RULES §6).",
         "",
         *[
             f"- **{label}** (declared {date}; "
@@ -456,13 +552,13 @@ def main() -> int:
         "",
         "Shown for transparency; decisions use combined DEV only.",
         "",
-        "| step | NIST dev Δ [paired CI] | pool DEV Δ [paired CI] |",
-        "|---|---|---|",
+        "| step | compared with | NIST dev Δ [paired CI] | pool DEV Δ [paired CI] |",
+        "|---|---|---|---|",
     ]
-    for label, _change, sets, *_rest, prev in rows[1:]:
-        nist_d, _ = diff_cell(prev["nist"], sets["nist"])
-        pool_d, _ = diff_cell(prev["pool"], sets["pool"])
-        lines.append(f"| {label} | {nist_d} | {pool_d} |")
+    for label, _change, sets, *_rest, reference in rows[1:]:
+        nist_d, _ = diff_cell(step_sets[reference]["nist"], sets["nist"])
+        pool_d, _ = diff_cell(step_sets[reference]["pool"], sets["pool"])
+        lines.append(f"| {label} | {reference} | {nist_d} | {pool_d} |")
     lines += [
         "",
         *threshold_section(),

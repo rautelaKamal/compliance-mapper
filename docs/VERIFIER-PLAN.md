@@ -4,8 +4,9 @@ Status (2026-11-30): **no API call has been made**; the code is tested with fake
 The owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
 settings are pre-declared as **step 4** in `docs/ABLATION.md` (from
 `scripts/make_ablation.py`) before any real run. Before any call, the declaration was
-amended to prompt `v2` (see "Changes from the first plan"). The first real run waits for
-the owner to confirm the keys are in `.env`.
+amended twice on 2026-11-30: to prompt `v2`, and then after a cold review (see "Changes
+from the first plan"). The first real run waits for the owner to confirm the keys are in
+`.env`.
 
 ## What it does
 
@@ -31,6 +32,12 @@ things:
 - **No ids (prompt `v2`):** no CRE id, and nothing that is only an identifier of the
   candidate, is sent. The model sees letters only. The code keeps the letter-to-topic
   mapping, maps the answer's letters back to topics, and never sends the mapping.
+- **Not removed from the prompt:** the NIST query starts with its own control id (e.g.
+  `AC-17`), because that is the official query text (EVAL-RULES §2). Candidate texts can
+  contain other standards' section ids (e.g. `WSTG-SESS-01`) and, for ISO 27001 and CWE
+  cases, NIST control ids. These are not CRE ids, but they are hooks into public
+  mappings. Stripping them is the owner's decision (the "topic text v2" idea for the
+  index, listed in `docs/ABLATION.md` as not declared and not run).
 - **Never sent:** gold labels, any other text of the held-out standard, anything personal.
   Free-tier inputs are "used to improve our products" (Google's pricing page); only public
   OpenCRE and standard text is sent.
@@ -42,24 +49,29 @@ things:
 ## Answer and checks (`compliance_mapper/verifier.py`, pure functions)
 
 - **Structured output:** a Pydantic `Verification` holding one judgement per shown
-  candidate: its letter label (A–J), a verdict (match | related | no_match) and a
-  confidence 0–1.
+  candidate: its letter label (an enum A–J in the output schema), a verdict (match |
+  related | no_match) and a confidence 0–1.
 - **`check_judgements`:** an answer that does not judge every shown candidate exactly once
   is a **malformed answer**. The case keeps the retriever order, is never auto-accepted,
   and the number of malformed answers is reported.
 - **`order_by_verdict`:** sorts by verdict (match, related, no_match), then confidence,
   then retriever rank; candidates 11–50 follow in retriever order. Re-ordering only the
   top 10 can reach at most step 1b's recall@10, which the dry run prints as the ceiling.
+- **Result files keep that final order.** Each case's candidates are written in the
+  verified order above, and recall is scored on that order. (The first implementation
+  re-sorted them by raw confidence when scoring.)
 - **Auto-accept, precision, coverage:** per case, the top-1 after verification is
   auto-accepted if its confidence ≥ threshold (there is no verdict condition); it counts
   as correct if it is in that case's gold set.
-  - **Precision** = correct auto-accepted cases / auto-accepted cases, with a 95% bootstrap
-    CI (percentile bootstrap over the accepted cases).
+  - **Precision** = correct auto-accepted cases / auto-accepted cases, with its **95%
+    Wilson score interval**. Not the percentile bootstrap: when a few accepted cases are
+    all correct (e.g. 3 of 3), every resample is 1.0, the bootstrap CI collapses to
+    [1.0, 1.0], and a threshold with tiny coverage would pass.
   - **Coverage** = auto-accepted cases / all 254 DEV cases.
   - Malformed answers count as not accepted, and their number is reported.
 - **Threshold:** grid t ∈ {0.5, 0.6, 0.7, 0.8, 0.9}. **t = the lowest value whose
-  precision on combined DEV has a 95% CI lower bound ≥ 0.70**, with coverage shown next
-  to it. If no t reaches 0.70, the threshold is reported as none, and the target is not
+  precision on combined DEV has a 95% Wilson CI lower bound ≥ 0.70**, with coverage
+  shown next to it. If no t reaches 0.70, the threshold is reported as none, and the target is not
   lowered.
 - **Optimism:** the threshold is chosen and measured on the same DEV cases, so DEV
   precision at the chosen threshold is optimistic. The locked TEST half, scored once at
@@ -68,11 +80,27 @@ things:
 ## Calls (`compliance_mapper/llm_client.py`, the only file that uses LangChain)
 
 - **Model:** `gemini-3.8-flash` (listed as Stable, and free of charge on the free tier,
-  checked 2026-11-30), with temperature 0 and **no fallback** in scored runs. Groq
-  (`openai/gpt-oss-120b`) is built for the live API later and not used in scored runs.
-- **Client retries are off** (`max_retries=0`), so every request is one call.
+  checked 2026-11-30), with temperature 0 and **no fallback** in scored runs.
+  `google-genai` is pinned at 3.6.1.
+- **Gemini only in scored runs:** `scripts.verify_candidates` has no `--provider` option.
+  Groq (`openai/gpt-oss-120b`) is built for the live API later and cannot be chosen for
+  a scored run.
+- **Exactly one request per call:** the Gemini client is built with `max_retries=1`. In
+  `langchain-google-genai` that means one request in total; `max_retries=0` would mean
+  the Google client's default of 5 retries.
+- **Locked backend:** a real run refuses to start, before reading the key or building
+  the client, if any of these is set in the shell: `GOOGLE_GENAI_USE_VERTEXAI`,
+  `GOOGLE_GENAI_USE_ENTERPRISE`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`,
+  `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION`, `LANGSMITH_GATEWAY`,
+  `LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING`,
+  `LANGCHAIN_TRACING_V2` (`llm_client.BLOCKED_ENV_VARS`). So the shell cannot switch the
+  backend or the endpoint, or send the prompts to LangSmith. This refusal is the guard:
+  the client is also built with `vertexai=False`, but that alone does NOT stop the
+  switch, because the inner google-genai client reads `GOOGLE_GENAI_USE_VERTEXAI` itself
+  (checked offline on 4.5.3 / 3.6.1; a test pins it).
 - **Cache:** every answer is cached under `data/processed/llm_cache/<provider>/<model>/`
-  (gitignored). The key is made of:
+  (gitignored), with the response metadata and the sha256 of the prompt. The key is made
+  of:
   - the provider and model;
   - a hash of the prompt template (fixed wording + prompt version + output schema);
   - a hash of the full rendered prompt;
@@ -80,17 +108,22 @@ things:
   - the settings (temperature, K).
 
   So any prompt change forces new calls; an old answer is never reused for a new prompt.
-- **Exact call count:** the run stops at the first API error and resumes from the cache,
-  so a run makes at most one call per uncached case. That makes the dry run's count
-  exact.
+- **Exact call count:** a full run from an empty cache needs exactly 254 answered calls
+  (the dry run's count). The run stops at the first failed request (e.g. a rate limit)
+  and reports "N answered calls + 1 failed request". A failed request counts against the
+  quota, and its case is retried by the next run; answered cases are reused from the
+  cache. So total requests = 254 answered calls + one per failed request.
 - **Commands:**
   - `--dry-run`: prints the call count, prompt sizes and the ceiling; makes no call.
   - `--max-calls N` (required for a real run): at most N calls. `--max-calls 1` is the
     smoke test; its answer is cached and reused by the full run.
   - `--pause-seconds` (default 6) and `--stop-at HH:MM`.
-- **Results** are written only when all 254 cases have answers: one result file per
-  standard, dev-trials.log lines, and the threshold table
+- **Results are written once,** only when all 254 cases have answers, and only after all
+  three standards and the threshold report are computed: one result file per standard,
+  dev-trials.log lines, and the threshold table
   (`results/w2_dev_s4_verify-gemini-3.8-flash_threshold.json`, shown in ABLATION.md).
+  The script refuses to re-score if step-4 results already exist, so dev-trials.log gets
+  no duplicate lines.
 
 ## API keys
 
@@ -129,16 +162,43 @@ things:
 - **Groq temperature:** `langchain-groq` 1.2.1 replaces temperature 0 with 1e-8 (seen in a
   test). This doesn't matter for scored runs, which don't use Groq.
 
+Second amendment, 2026-11-30, after a cold review and before any API call:
+
+- **(A) Final order in the result files.** Results are written in the verified order
+  (verdict, then confidence, then retriever rank). The scorer used to re-sort by raw
+  confidence.
+- **(B) Locked backend.** A real run refuses to start if a shell variable could switch
+  the backend or the endpoint, or turn on LangSmith (the list is under "Calls"). That
+  refusal is the guard; `vertexai=False` is also set but is not enough on its own.
+- **(C) One request per call.** `max_retries=1` (in `langchain-google-genai`, 0 would
+  mean 5 retries); `google-genai` pinned at 3.6.1.
+- **(D) Wilson CI for precision.** A percentile bootstrap over a few accepted cases that
+  are all correct collapses to [1.0, 1.0] and would let a threshold with tiny coverage
+  pass.
+- **(E) Results written once.** Only after all three standards and the threshold report
+  are computed; no re-scoring if step-4 results exist (no duplicate dev-trials.log
+  lines).
+- **(F) Failed requests are counted.** A stopped run reports "N answered calls + 1
+  failed request"; total requests = 254 answered calls + one per failed request.
+- **(G) Gemini only.** `--provider` is removed; labels are an enum A–J in the output
+  schema; cache records also keep the response metadata and the prompt's sha256.
+- **Stated, not changed:** the NIST query keeps its own control id, and candidate texts
+  keep other standards' section ids (see "What is sent"). Stripping them is the owner's
+  decision.
+
 ## Order of work
 
 1. Done: decisions, implementation and tests (no network), the step-4 declaration, and a
    dry run with prompt `v1` (254 calls).
 2. Done: prompt `v2`, the new auto-accept rule and the fuller cache key, with the
    declaration amended to match; the dry run again (no calls), still 254 calls.
-3. The owner confirms the keys are in `.env` (after the ledger eval).
-4. Smoke test: `--max-calls 1`.
-5. The full run: `--max-calls 253` (254 calls in total with the smoke test). Then the
-   ablation row and the threshold table, logged whatever the result.
+3. Done: the second amendment after the cold review, (A)–(G) above, with the declaration
+   amended to match (no calls).
+4. The owner confirms the keys are in `.env` (after the ledger eval).
+5. Smoke test: `--max-calls 1`.
+6. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
+   one request per failed request). Then the ablation row and the threshold table,
+   logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review
 queue, FastAPI, LangSmith.

@@ -1,6 +1,8 @@
 """Keys, cache and the call loop of the LLM verifier. No network: the call is a fake."""
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,7 @@ from compliance_mapper import env_file, llm_client, verifier
 from compliance_mapper.env_file import parse_env_text, read_key
 from compliance_mapper.llm_cache import cache_key, cache_path, read_cached, write_cached
 from scripts import verify_candidates
+from scripts.cache_candidates import slug_of
 
 
 def test_parse_env_text_skips_comments_and_strips_quotes() -> None:
@@ -120,16 +123,17 @@ def test_cache_round_trip(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("provider", "module", "field"),
+    ("provider", "module", "field", "max_retries"),
     [
-        ("gemini", "langchain_google_genai", "google_api_key"),
-        ("groq", "langchain_groq", "groq_api_key"),
+        ("gemini", "langchain_google_genai", "google_api_key", 1),
+        ("groq", "langchain_groq", "groq_api_key", 0),
     ],
 )
 def test_client_uses_the_explicit_key_even_if_the_shell_has_others(
-    provider: str, module: str, field: str, monkeypatch: pytest.MonkeyPatch
+    provider: str, module: str, field: str, max_retries: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip(module)
+    clear_blocked_env(monkeypatch)
     for name in ("GOOGLE_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY"):
         monkeypatch.setenv(name, f"shell-{name}")
     model = llm_client.make_chat_model(provider, llm_client.MODELS[provider], "repo-key")
@@ -137,7 +141,108 @@ def test_client_uses_the_explicit_key_even_if_the_shell_has_others(
     assert llm_client.SETTINGS["temperature"] == llm_client.TEMPERATURE == 0.0
     # langchain-groq 1.2.1 replaces temperature 0 by 1e-8 when it builds the client.
     assert model.temperature <= 1e-8
-    assert model.max_retries == 0  # one request per call: the dry-run count is exact
+    # "no retries", spelled the way each client means it (see llm_client.GEMINI_MAX_RETRIES)
+    assert model.max_retries == max_retries
+
+
+def test_gemini_sends_exactly_one_request_per_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from langchain_core.messages import HumanMessage
+
+    clear_blocked_env(monkeypatch)
+    model = llm_client.make_chat_model("gemini", llm_client.MODELS["gemini"], "repo-key")
+    # _prepare_request is private API: it builds the request config without sending it.
+    # It is safe to rely on because langchain-google-genai (4.5.3) and google-genai (3.6.1)
+    # are pinned in pyproject.toml; an upgrade that changes it fails this test.
+    request = model._prepare_request([HumanMessage("x")])
+    assert request["config"].http_options.retry_options.attempts == 1  # no retry
+
+
+def test_groq_sends_exactly_one_request_per_call() -> None:
+    pytest.importorskip("langchain_groq")
+    model = llm_client.make_chat_model("groq", llm_client.MODELS["groq"], "repo-key")
+    # private API: the groq SDK client inside ChatGroq (versions locked in uv.lock). Its
+    # max_retries counts retries AFTER the first request, so 0 means one request.
+    assert model.client._client.max_retries == 0
+
+
+def test_gemini_backend_stays_the_developer_api_and_key_stays_explicit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    clear_blocked_env(monkeypatch)
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+    model = llm_client.make_chat_model("gemini", llm_client.MODELS["gemini"], "repo-key")
+    assert model._use_vertexai is False  # LangChain's choice: vertexai=False wins
+    assert model.google_api_key.get_secret_value() == "repo-key"
+    # ...but the google-genai Client inside still reads the variable and points at Vertex
+    # AI (langchain-google-genai 4.5.3, google-genai 3.6.1). This is why a real run
+    # refuses while it is set (test_make_calls_refuses_while_a_blocked_variable_is_set).
+    assert model.client._api_client.vertexai is True
+
+
+def test_blocked_env_vars_set_lists_only_non_empty_names() -> None:
+    assert llm_client.blocked_env_vars_set({}) == []
+    assert llm_client.blocked_env_vars_set({"GOOGLE_CLOUD_PROJECT": ""}) == []  # empty
+    assert llm_client.blocked_env_vars_set({"HOME": "/x", "GEMINI_API_KEY": "k"}) == []
+    environ = {"LANGCHAIN_TRACING_V2": "true", "GOOGLE_GENAI_USE_VERTEXAI": "1"}
+    assert llm_client.blocked_env_vars_set(environ) == [  # in BLOCKED_ENV_VARS order
+        "GOOGLE_GENAI_USE_VERTEXAI",
+        "LANGCHAIN_TRACING_V2",
+    ]
+
+
+def test_brief_variables_are_all_blocked() -> None:
+    required = {
+        "GOOGLE_GENAI_USE_VERTEXAI",
+        "GOOGLE_GENAI_USE_ENTERPRISE",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_CLOUD_LOCATION",
+        "GOOGLE_GEMINI_BASE_URL",
+        "GOOGLE_GENAI_API_VERSION",
+        "LANGSMITH_GATEWAY",
+        "LANGSMITH_TRACING",
+        "LANGCHAIN_TRACING_V2",
+    }
+    assert required <= set(llm_client.BLOCKED_ENV_VARS)
+
+
+class FakeRaw:
+    """The parts of a LangChain AIMessage that make_llm_call reads."""
+
+    text = '{"judgements": []}'
+    usage_metadata = {"input_tokens": 7, "output_tokens": 3}
+    # an SDK object json cannot encode, as the real metadata holds (e.g. safety ratings)
+    response_metadata = {"finish_reason": "STOP", "prompt_feedback": object()}
+
+
+class FakeStructured:
+    """Stands in for chat_model.with_structured_output(...): no network."""
+
+    def invoke(self, prompt: str) -> dict[str, Any]:
+        """Answer every prompt with an empty, well-typed Verification."""
+        return {
+            "raw": FakeRaw(),
+            "parsed": verifier.Verification(judgements=[]),
+            "parsing_error": None,
+        }
+
+
+class FakeChatModel:
+    """Stands in for the LangChain chat model."""
+
+    def with_structured_output(self, schema: Any, include_raw: bool) -> FakeStructured:
+        """Return the fake structured runnable."""
+        return FakeStructured()
+
+
+def test_call_record_keeps_json_safe_response_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(llm_client, "make_chat_model", lambda p, m, k: FakeChatModel())
+    record = llm_client.make_llm_call("gemini", "m", "k")("prompt")
+    assert record["response_metadata"]["finish_reason"] == "STOP"
+    assert isinstance(record["response_metadata"]["prompt_feedback"], str)
+    assert record["usage"] == {"input_tokens": 7, "output_tokens": 3}
+    assert json.loads(json.dumps(record)) == record  # the cache can store it as it is
 
 
 def items_for(tmp_path: Path, n: int) -> list[dict[str, Any]]:
@@ -165,11 +270,23 @@ def run_make_calls(
             raise RuntimeError("429 quota exceeded for key secret-123")
         return {"parsed": {"judgements": []}, "parsing_error": None, "raw_text": "", "usage": None}
 
+    clear_blocked_env(monkeypatch)
     monkeypatch.setattr(env_file, "read_key", lambda name: "secret-123")
     monkeypatch.setattr(llm_client, "make_llm_call", lambda p, m, k: fake_call)
     args = argparse.Namespace(max_calls=max_calls, pause_seconds=0.0, stop_at=None)
     verify_candidates.make_calls(items, "gemini", "m", args)
     return sent
+
+
+def clear_blocked_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unset every blocked variable, so the developer's own shell cannot change a test."""
+    for name in llm_client.BLOCKED_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+
+
+def must_not_be_called(*args: Any) -> Any:
+    """Stands in for read_key / make_llm_call where a test proves they are never reached."""
+    raise AssertionError("a key was read or a client was built")
 
 
 def test_make_calls_never_exceeds_max_calls(
@@ -184,6 +301,7 @@ def test_make_calls_never_exceeds_max_calls(
     assert record["labels"] == {"A": "id-0"}  # the letter -> id map, kept for audit
     assert record["settings"] == llm_client.SETTINGS
     assert record["prompt_template_sha256"] == verifier.prompt_template_sha()
+    assert record["prompt_sha256"] == hashlib.sha256(b"p0").hexdigest()  # what was sent
 
 
 def test_make_calls_stops_at_first_error_keeps_cache_and_hides_key(
@@ -192,6 +310,96 @@ def test_make_calls_stops_at_first_error_keeps_cache_and_hides_key(
     items = items_for(tmp_path, 5)
     with pytest.raises(SystemExit) as stop:
         run_make_calls(monkeypatch, items, max_calls=5, fail_at=3)
-    assert "STOP after 2 calls" in str(stop.value)
-    assert "secret-123" not in str(stop.value) and "[key]" in str(stop.value)
+    message = str(stop.value)
+    assert message.startswith(
+        "STOP after 2 answered calls + 1 failed request "
+        "(a failed request still counts against the quota)"
+    )
+    assert "secret-123" not in message and "[key]" in message
     assert [it["path"].exists() for it in items] == [True, True, False, False, False]
+
+
+def test_make_calls_refuses_while_a_blocked_variable_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clear_blocked_env(monkeypatch)
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "private-project-name")
+    monkeypatch.setattr(env_file, "read_key", must_not_be_called)
+    monkeypatch.setattr(llm_client, "make_llm_call", must_not_be_called)
+    items = items_for(tmp_path, 2)
+    args = argparse.Namespace(max_calls=2, pause_seconds=0.0, stop_at=None)
+    with pytest.raises(SystemExit) as stop:
+        verify_candidates.make_calls(items, "gemini", "m", args)
+    message = str(stop.value)
+    assert "GOOGLE_CLOUD_PROJECT" in message and "Unset them for this command" in message
+    assert "private-project-name" not in message  # names only, never values
+    assert not any(it["path"].exists() for it in items)
+
+
+def test_make_calls_runs_when_no_blocked_variable_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "shell-key")  # not blocked: the key is never read
+    items = items_for(tmp_path, 1)
+    assert run_make_calls(monkeypatch, items, max_calls=1, fail_at=99) == ["p0"]
+
+
+def test_max_calls_rejects_negative_values_and_allows_zero(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert verify_candidates.parse_args(["--max-calls", "0"]).max_calls == 0
+    assert verify_candidates.parse_args(["--max-calls", "3"]).max_calls == 3
+    for bad in ("-1", "x"):
+        with pytest.raises(SystemExit):
+            verify_candidates.parse_args(["--max-calls", bad])
+    assert "must be 0 or more, got -1" in capsys.readouterr().err
+
+
+def test_provider_option_is_gone() -> None:
+    assert verify_candidates.SCORED_PROVIDER == "gemini"
+    with pytest.raises(SystemExit):
+        verify_candidates.parse_args(["--dry-run", "--provider", "groq"])
+
+
+def fake_build_items(tmp_path: Path) -> Any:
+    """A build_items stand-in: one small fake DEV case per standard, cache files in tmp_path.
+
+    No data/processed file is read (CI has none).
+    """
+
+    def build(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
+        """One fake item for this standard."""
+        return [
+            {
+                "standard": standard,
+                "row": {"case_id": f"{standard}:1", "gold_cre_ids": ["c1"]},
+                "shown_ids": ["c1", "c2"],
+                "prompt": f"prompt for {standard}",
+                "path": tmp_path / f"{slug_of(standard)}.json",
+            }
+        ]
+
+    return build
+
+
+def test_main_without_max_calls_refuses_before_building_a_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(verify_candidates, "build_items", fake_build_items(tmp_path))
+    monkeypatch.setattr(env_file, "read_key", must_not_be_called)
+    monkeypatch.setattr(llm_client, "make_llm_call", must_not_be_called)
+    with pytest.raises(SystemExit, match="a real run needs --max-calls N"):
+        verify_candidates.main([])
+
+
+def test_main_dry_run_reads_no_key_and_builds_no_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(verify_candidates, "build_items", fake_build_items(tmp_path))
+    monkeypatch.setattr(env_file, "read_key", must_not_be_called)
+    monkeypatch.setattr(llm_client, "make_llm_call", must_not_be_called)
+    assert verify_candidates.main(["--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "provider gemini, model gemini-3.8-flash" in out
+    assert "API calls a full run would make: 3" in out and "Dry run: no call made." in out
+    assert list(tmp_path.iterdir()) == []  # nothing cached, nothing written

@@ -2,7 +2,8 @@
 
 Run:
   uv run python -m scripts.verify_candidates --dry-run       # NO calls: exact call count
-  uv run python -m scripts.verify_candidates --max-calls N   # at most N API calls
+  uv run python -m scripts.verify_candidates --max-calls N   # at most N API calls (N >= 0;
+                                                             # 0 = score a full cache)
 
 How it works:
 1. For each DEV case, take the cached step-1b candidates (data/processed/candidates/
@@ -13,27 +14,35 @@ How it works:
 2. Each prompt's answer is cached on disk (data/processed/llm_cache/), keyed by model,
    prompt wording/schema hash, rendered prompt, shown ids and settings. Only uncached
    cases are sent. Client retries are off and the run stops at the first API error, so a
-   run makes at most one call per uncached case: the dry run's count is exact.
-3. Only when EVERY case has an answer are results written: one result file per standard
-   (re-ordered lists, scored like every other run), dev-trials.log lines, and the
-   confidence-threshold table for combined DEV (EVAL-RULES section 6).
-One provider, one model per run; no fallback (owner, 2026-11-30).
+   run makes at most one request per uncached case: the dry run's count is exact.
+3. Only when EVERY case has an answer are results scored, and only when all of them are
+   scored are they written: one result file per standard (re-ordered lists, scored like
+   every other run), dev-trials.log lines, and the confidence-threshold table for
+   combined DEV (EVAL-RULES section 6). Existing step-4 outputs are never overwritten.
+Gemini only, one model per run; no fallback (owner, 2026-11-30).
 """
 
 import argparse
 import hashlib
 import json
+import os
 import statistics
 import time
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
-from compliance_mapper.bootstrap import bootstrap_ci
 from compliance_mapper.eval_cases import EvalCase
-from compliance_mapper.llm_cache import cache_key, cache_path, read_cached, write_cached
-from compliance_mapper.llm_client import SETTINGS, TEMPERATURE
+from compliance_mapper.llm_cache import (
+    cache_key,
+    cache_path,
+    read_cached,
+    sha256_text,
+    write_cached,
+)
+from compliance_mapper.llm_client import MODELS, SETTINGS, TEMPERATURE, blocked_env_vars_set
 from compliance_mapper.metrics import recall_at_k
 from compliance_mapper.records import read_jsonl
 from compliance_mapper.runner import run_eval, write_result
@@ -41,6 +50,7 @@ from compliance_mapper.verifier import (
     PRECISION_TARGET,
     PROMPT_VERSION,
     THRESHOLD_GRID,
+    WILSON_Z,
     K,
     build_prompt,
     check_judgements,
@@ -50,6 +60,7 @@ from compliance_mapper.verifier import (
     order_by_verdict,
     prompt_template_sha,
     top_judgement,
+    wilson_interval,
     with_cre_ids,
 )
 from scripts.cache_candidates import CANDIDATE_DIR, STANDARDS, slug_of
@@ -58,6 +69,9 @@ from scripts.run_eval import K_MAX, log_dev_trial
 
 CACHE_DIR = config.PROCESSED_DIR / "llm_cache"
 DEFAULT_PAUSE_SECONDS = 6.0  # between calls: at most 10 per minute
+# Scored runs use Gemini only, no fallback (owner, 2026-11-30). The Groq client stays in
+# llm_client.py for the live API later; it never makes a scored number.
+SCORED_PROVIDER = "gemini"
 
 
 def model_slug(model: str) -> str:
@@ -73,6 +87,46 @@ def run_name(model: str, standard: str) -> str:
 def threshold_file(model: str) -> Path:
     """Where the combined-DEV confidence-threshold table is written."""
     return config.RESULTS_DIR / f"w2_dev_s4_verify-{model_slug(model)}_threshold.json"
+
+
+def output_files(model: str) -> list[Path]:
+    """Every file one scoring writes (besides dev-trials.log): 3 results + the threshold."""
+    results = [config.RESULTS_DIR / f"{run_name(model, s)}.json" for s in STANDARDS]
+    return [*results, threshold_file(model)]
+
+
+def refuse_if_scored(model: str) -> None:
+    """Stop if any step-4 output already exists, so a scoring is never written twice.
+
+    Scoring again would overwrite the result files and append a second set of
+    dev-trials.log lines for the same run. Re-scoring is a deliberate act: the owner
+    deletes the files first.
+    """
+    existing = [path.name for path in output_files(model) if path.exists()]
+    if existing:
+        raise SystemExit(
+            f"STOP: step 4 was already scored ({', '.join(existing)} in "
+            f"{config.RESULTS_DIR}). Nothing was called or written. To re-score, delete "
+            "these files deliberately first (dev-trials.log keeps the earlier lines)."
+        )
+
+
+def refuse_blocked_env(environ: Mapping[str, str]) -> None:
+    """Stop before any call while a shell variable could redirect or copy the prompts.
+
+    Those variables (llm_client.BLOCKED_ENV_VARS) can switch the Gemini backend or
+    endpoint, or send every prompt to LangSmith. Only their names are printed, never
+    their values. The owner unsets them for this one command.
+    """
+    blocked = blocked_env_vars_set(environ)
+    if blocked:
+        unset = " ".join(f"-u {name}" for name in blocked)
+        raise SystemExit(
+            f"STOP before any call: set in the shell: {', '.join(blocked)}. They could send "
+            "the prompts to another Gemini backend or endpoint, or a copy to LangSmith. "
+            f"Unset them for this command: env {unset} uv run python -m "
+            "scripts.verify_candidates --max-calls N"
+        )
 
 
 def make_item(
@@ -132,11 +186,14 @@ def make_calls(
 ) -> int:
     """Call the API for uncached items, at most args.max_calls; cache each answer at once.
 
-    Stops at the first API error (exit status 3), keeping every answer cached so far.
+    Refuses first, before reading the key or building the client, while a shell variable
+    could redirect or copy the prompts (refuse_blocked_env). Stops at the first API error,
+    keeping every answer cached so far.
     """
     from compliance_mapper.env_file import read_key
     from compliance_mapper.llm_client import KEY_NAMES, make_llm_call
 
+    refuse_blocked_env(os.environ)
     api_key = read_key(KEY_NAMES[provider])
     call = make_llm_call(provider, model, api_key)
     made = 0
@@ -149,7 +206,8 @@ def make_calls(
         except Exception as error:  # rate limit, network, server: stop, keep the cache
             message = str(error).replace(api_key, "[key]")
             raise SystemExit(
-                f"STOP after {made} calls: {type(error).__name__}: {message}"
+                f"STOP after {made} answered calls + 1 failed request (a failed request "
+                f"still counts against the quota): {type(error).__name__}: {message}"
             ) from None
         made += 1
         record = {
@@ -158,6 +216,7 @@ def make_calls(
             "model": model,
             "prompt_version": PROMPT_VERSION,
             "prompt_template_sha256": prompt_template_sha(),
+            "prompt_sha256": sha256_text(item["prompt"]),  # which exact prompt was answered
             "settings": SETTINGS,
             "labels": item["labels"],  # letter -> cre_id; for audit, never sent to the LLM
             "case_id": item["row"]["case_id"],
@@ -168,8 +227,21 @@ def make_calls(
     return made
 
 
+def position_scores(order: list[str]) -> list[tuple[str, float]]:
+    """Pair each id with 1 / (position + 1): 1.0, 0.5, 0.333..., strictly decreasing.
+
+    Why: the runner re-sorts every search result by score, then cre_id, before scoring it
+    (metrics.rank_results). A score that strictly decreases along the final order makes
+    that sort keep the order exactly, so the result file ranks topics as judge_case does.
+    The LLM confidence cannot be the score: a "related" topic with a higher confidence
+    than a "match" would jump above it, and ties would be broken by cre_id instead of the
+    retriever's rank. The confidences stay in the cache records.
+    """
+    return [(cre_id, 1.0 / (position + 1)) for position, cre_id in enumerate(order)]
+
+
 def judge_case(item: dict[str, Any]) -> dict[str, Any]:
-    """Final order, #1 judgement and failure reason for one case, from its cached answer.
+    """Final order (with position scores), #1 judgement and failure reason for one case.
 
     The answer names candidates by letter; item["labels"] turns letters back into ids.
     A malformed answer keeps the retriever order and has no #1 judgement (never accepted).
@@ -178,18 +250,12 @@ def judge_case(item: dict[str, Any]) -> dict[str, Any]:
     if record is None:
         raise SystemExit(f"{item['row']['case_id']} has no cached answer")
     failure = record["parsing_error"] or check_judgements(record["parsed"], list(item["labels"]))
-    retriever = {c: float(s) for c, s in item["row"]["candidates"]}
     if failure:  # keeps the retriever order and is never auto-accepted
-        return {
-            "ranked": [(c, retriever[c]) for c in item["all_ids"]],
-            "top": None,
-            "failure": failure,
-        }
+        return {"ranked": position_scores(item["all_ids"]), "top": None, "failure": failure}
     judgements = with_cre_ids(record["parsed"]["judgements"], item["labels"])
     order = order_by_verdict(item["all_ids"], judgements)
-    confidence = {j["cre_id"]: float(j["confidence"]) for j in judgements}
     return {
-        "ranked": [(c, confidence.get(c, 0.0)) for c in order],
+        "ranked": position_scores(order),
         "top": top_judgement(order, judgements),
         "failure": None,
     }
@@ -200,81 +266,115 @@ def threshold_rows(judged: list[tuple[dict[str, Any], bool]]) -> list[dict[str, 
 
     judged: (case judgement, is the #1 a gold topic) per case, for ALL DEV cases. Accepted:
     the #1's confidence >= threshold (malformed answers never). Precision = correct
-    accepted / accepted, with a percentile-bootstrap CI over the accepted cases (same
-    resamples and seed as every other CI). Coverage = accepted / all DEV cases.
+    accepted / accepted, with its 95% Wilson score interval (verifier.wilson_interval).
+    Coverage = accepted / all DEV cases.
     """
     rows = []
     for threshold in THRESHOLD_GRID:
-        correct = [float(ok) for j, ok in judged if is_accepted(j["top"], threshold)]
+        accepted = [ok for j, ok in judged if is_accepted(j["top"], threshold)]
+        n_correct = sum(accepted)
+        ci = wilson_interval(n_correct, len(accepted)) if accepted else None
         rows.append(
             {
                 "threshold": threshold,
-                "accepted": len(correct),
-                "sent_to_review": len(judged) - len(correct),
-                "coverage": round(len(correct) / len(judged), 6),
-                "precision": round(sum(correct) / len(correct), 6) if correct else None,
-                "precision_ci": [round(x, 6) for x in bootstrap_ci(correct)] if correct else None,
+                "accepted": len(accepted),
+                "sent_to_review": len(judged) - len(accepted),
+                "coverage": round(len(accepted) / len(judged), 6),
+                "precision": round(n_correct / len(accepted), 6) if accepted else None,
+                "precision_ci": [round(x, 6) for x in ci] if ci else None,
             }
         )
     return rows
 
 
-def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> None:
-    """Write the result files, dev-trials.log lines and the threshold table."""
-    judged_all: list[tuple[dict[str, Any], bool]] = []
-    failures = []
-    for standard in STANDARDS:
-        mine = [it for it in items if it["standard"] == standard]
-        by_query = {}
-        n_failed = 0
-        for item in mine:
-            judged = judge_case(item)
-            by_query[item["row"]["query_text"]] = judged["ranked"]
-            is_gold = judged["ranked"][0][0] in item["row"]["gold_cre_ids"]
-            judged_all.append((judged, is_gold))
-            if judged["failure"]:
-                n_failed += 1
-                failures.append({"case_id": item["row"]["case_id"], "reason": judged["failure"]})
-        if len(by_query) != len(mine):
-            raise SystemExit(f"{standard}: two DEV cases share a query text; cannot map results")
-        cases = [
-            EvalCase(
-                it["row"]["case_id"],
-                standard,
-                it["row"]["case_id"].split(":", 1)[1],
-                it["row"]["query_text"],
-                it["row"]["gold_cre_ids"],
-            )
-            for it in mine
-        ]
-        prompts_sha = hashlib.sha256("\n\n".join(it["prompt"] for it in mine).encode()).hexdigest()
-        run_config = {
-            "search": "db",
-            "model": config.embed_model_name(),
-            "query_text": "title+statement" if standard == "NIST 800-53 v5" else "section",
-            "split": split_info(standard),
-            "method": "hybrid+llm-verifier",
-            "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
-            "llm_provider": provider,
-            "llm_model": model,
-            "llm_temperature": TEMPERATURE,
-            "llm_fallback": "off",
-            "prompt_version": PROMPT_VERSION,
-            "prompt_template_sha256": prompt_template_sha(),
-            "prompts_sha256": prompts_sha,
-            "verifier_k": K,
-            "verifier_failures": n_failed,
-            "score_meaning": "verifier confidence for the judged top 10, 0.0 for the rest; "
-            "verifier failures keep the retriever's scores",
-        }
-        name = run_name(model, standard)
-        result = run_eval(cases, lookup_search(by_query), standard, K_MAX, name, run_config)
-        write_result(result, config.RESULTS_DIR / f"{name}.json")
-        log_dev_trial(config.RESULTS_DIR, result)
-        print(f"{name}: recall@5 {result['metrics']['recall@5']:.4f}")
+def run_config_for(
+    mine: list[dict[str, Any]], standard: str, provider: str, model: str, n_failed: int
+) -> dict[str, Any]:
+    """The run_config written into one standard's step-4 result file."""
+    prompts_sha = hashlib.sha256("\n\n".join(it["prompt"] for it in mine).encode()).hexdigest()
+    return {
+        "search": "db",
+        "model": config.embed_model_name(),
+        "query_text": "title+statement" if standard == "NIST 800-53 v5" else "section",
+        "split": split_info(standard),
+        "method": "hybrid+llm-verifier",
+        "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
+        "llm_provider": provider,
+        "llm_model": model,
+        "llm_temperature": TEMPERATURE,
+        "llm_fallback": "off",
+        "prompt_version": PROMPT_VERSION,
+        "prompt_template_sha256": prompt_template_sha(),
+        "prompts_sha256": prompts_sha,
+        "verifier_k": K,
+        "verifier_failures": n_failed,
+        "score_meaning": "1/(position+1) in the final order, a rank code, not a probability; "
+        "the final order is verdict, then confidence, then retriever rank for the judged top "
+        "10 (the rest after them in retriever order), or the retriever order for a verifier "
+        "failure. The LLM confidences are in the cache records (data/processed/llm_cache/)",
+    }
 
+
+def score_standard(
+    items: list[dict[str, Any]], standard: str, provider: str, model: str
+) -> tuple[dict[str, Any], list[tuple[dict[str, Any], bool]], list[dict[str, Any]]]:
+    """Judge and score one standard's DEV cases; write nothing.
+
+    Returns the result (same shape as every other run), each case's (judgement, is the
+    #1 gold) for the threshold table, and the verifier failures.
+    """
+    mine = [it for it in items if it["standard"] == standard]
+    by_query = {}
+    judged_all = []
+    failures = []
+    for item in mine:
+        judged = judge_case(item)
+        by_query[item["row"]["query_text"]] = judged["ranked"]
+        judged_all.append((judged, judged["ranked"][0][0] in item["row"]["gold_cre_ids"]))
+        if judged["failure"]:
+            failures.append({"case_id": item["row"]["case_id"], "reason": judged["failure"]})
+    if len(by_query) != len(mine):
+        raise SystemExit(f"{standard}: two DEV cases share a query text; cannot map results")
+    cases = [
+        EvalCase(
+            it["row"]["case_id"],
+            standard,
+            it["row"]["case_id"].split(":", 1)[1],
+            it["row"]["query_text"],
+            it["row"]["gold_cre_ids"],
+        )
+        for it in mine
+    ]
+    run_config = run_config_for(mine, standard, provider, model, len(failures))
+    name = run_name(model, standard)
+    result = run_eval(cases, lookup_search(by_query), standard, K_MAX, name, run_config)
+    return result, judged_all, failures
+
+
+def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> None:
+    """Score all three standards and the threshold table first; only then write them all.
+
+    If any case cannot be scored, nothing is written. If any step-4 output already
+    exists, it stops before scoring (refuse_if_scored), so dev-trials.log never gets a
+    second set of lines for the same run.
+    """
+    refuse_if_scored(model)
+    results = []
+    judged_all: list[tuple[dict[str, Any], bool]] = []
+    failures: list[dict[str, Any]] = []
+    for standard in STANDARDS:
+        result, judged, failed = score_standard(items, standard, provider, model)
+        results.append(result)
+        judged_all += judged
+        failures += failed
     report = threshold_report(judged_all, failures, provider, model, token_totals(items))
+
+    for result in results:
+        write_result(result, config.RESULTS_DIR / f"{result['run_name']}.json")
+        log_dev_trial(config.RESULTS_DIR, result)
+        print(f"{result['run_name']}: recall@5 {result['metrics']['recall@5']:.4f}")
     out = threshold_file(model)
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("grid", "chosen_threshold")}, indent=2))
     print(f"malformed answers: {report['malformed_answers']} of {report['n_cases']}")
@@ -304,11 +404,13 @@ def threshold_report(
         "rule": "auto-accept = the #1 after verification has confidence >= threshold, "
         "whatever its verdict; it is correct if it is one of the case's gold topics; a "
         "malformed answer is never accepted. Precision = correct accepted / accepted (95% "
-        "CI: percentile bootstrap over the accepted cases); coverage = accepted / all "
-        f"{len(judged_all)} DEV cases. Chosen threshold = the lowest in the grid whose "
-        f"precision 95% CI lower bound >= {PRECISION_TARGET}; coverage always reported; "
-        "target never lowered",
+        f"CI: Wilson score interval for a proportion, z = {WILSON_Z}; unlike a bootstrap it "
+        "does not collapse to [1, 1] when a few accepted cases are all correct); coverage "
+        f"= accepted / all {len(judged_all)} DEV cases. Chosen threshold = the lowest in "
+        f"the grid whose precision 95% CI lower bound >= {PRECISION_TARGET}; coverage "
+        "always reported; target never lowered",
         "precision_target": PRECISION_TARGET,
+        "precision_ci_method": "wilson",
         "grid": rows,
         "chosen_threshold": choose_threshold(rows, PRECISION_TARGET),
         "verifier_failures": failures,
@@ -327,18 +429,35 @@ def token_totals(items: list[dict[str, Any]]) -> dict[str, int]:
     return totals
 
 
-def main() -> int:
-    """Plan the calls; with --dry-run stop there; else call, cache, and score when complete."""
-    from compliance_mapper.llm_client import MODELS
+def non_negative_int(text: str) -> int:
+    """argparse type for --max-calls: a whole number >= 0 (0 = score a full cache only)."""
+    value = int(text)  # not a whole number: argparse reports the ValueError itself
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {value}")
+    return value
 
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """The command-line options (argv=None reads sys.argv)."""
     parser = argparse.ArgumentParser(description="LLM verifier on DEV (week 2 step 4)")
-    parser.add_argument("--provider", choices=sorted(MODELS), default="gemini")
     parser.add_argument("--dry-run", action="store_true", help="count calls; make none")
-    parser.add_argument("--max-calls", type=int, default=None, help="at most N API calls")
+    parser.add_argument(
+        "--max-calls",
+        type=non_negative_int,
+        default=None,
+        help="at most N API calls (0: make none, score if every case is cached)",
+    )
     parser.add_argument("--pause-seconds", type=float, default=DEFAULT_PAUSE_SECONDS)
     parser.add_argument("--stop-at", default=None, help="local time HH:MM; stop cleanly")
-    args = parser.parse_args()
-    provider, model = args.provider, MODELS[args.provider]
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Plan the calls; with --dry-run stop there; else call, cache, and score when complete."""
+    args = parse_args(argv)
+    if not args.dry_run and args.max_calls is None:
+        raise SystemExit("a real run needs --max-calls N (see --dry-run for the count)")
+    provider, model = SCORED_PROVIDER, MODELS[SCORED_PROVIDER]
 
     items = [it for s in STANDARDS for it in build_items(s, provider, model)]
     print(
@@ -352,9 +471,8 @@ def main() -> int:
             "retries off; the run stops at the first error). Dry run: no call made."
         )
         return 0
-    if args.max_calls is None:
-        raise SystemExit("a real run needs --max-calls N (see --dry-run for the count)")
-    made = make_calls(todo, provider, model, args) if todo else 0
+    refuse_if_scored(model)  # before any call: answers for a scored run could not be scored
+    made = make_calls(todo, provider, model, args) if todo and args.max_calls > 0 else 0
     print(f"API calls made this run: {made}")
     left = sum(1 for it in items if not it["path"].exists())
     if left:

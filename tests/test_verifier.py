@@ -2,11 +2,15 @@
 
 import json
 import re
+from typing import get_args
 
 import pytest
 
 from compliance_mapper import verifier
 from compliance_mapper.verifier import (
+    LABELS,
+    PRECISION_TARGET,
+    Label,
     Verification,
     build_prompt,
     check_judgements,
@@ -17,6 +21,7 @@ from compliance_mapper.verifier import (
     prompt_template_sha,
     shown_labels,
     top_judgement,
+    wilson_interval,
     with_cre_ids,
 )
 
@@ -90,6 +95,28 @@ def test_schema_rejects_confidence_outside_0_1_and_unknown_verdicts() -> None:
         Verification.model_validate({"judgements": [j("A", "maybe", 0.5)]})
 
 
+def test_label_enum_is_exactly_the_letters_a_to_j() -> None:
+    assert "".join(get_args(Label)) == LABELS == "ABCDEFGHIJ"
+    # the schema sent to the model lists the letters as an enum
+    schema = Verification.model_json_schema()
+    assert schema["$defs"]["Judgement"]["properties"]["label"]["enum"] == list(LABELS)
+
+
+@pytest.mark.parametrize("label", ["K", "Z", "a", "704-530", ""])
+def test_schema_rejects_any_label_outside_a_to_j(label: str) -> None:
+    with pytest.raises(ValueError):
+        Verification.model_validate({"judgements": [j(label, "match", 0.5)]})
+
+
+def test_check_still_rejects_a_valid_letter_that_was_not_shown() -> None:
+    # "J" passes the schema, but only A and B were shown: J is an extra label
+    parsed = Verification.model_validate(
+        {"judgements": [j("A", "match", 0.9), j("B", "related", 0.5), j("J", "match", 0.9)]}
+    ).model_dump()
+    error = check_judgements(parsed, ["A", "B"])
+    assert error is not None and "extra ['J']" in error
+
+
 def test_with_cre_ids_turns_letters_back_into_topics() -> None:
     judged = with_cre_ids([j("B", "match", 0.8)], {"A": "704-530", "B": "111-222"})
     assert judged == [{"label": "B", "verdict": "match", "confidence": 0.8, "cre_id": "111-222"}]
@@ -150,3 +177,42 @@ def test_choose_lowest_threshold_whose_ci_lower_bound_reaches_target() -> None:
 def test_no_threshold_reaches_target_gives_none() -> None:
     rows = [row(0.5, [0.4, 0.7]), row(0.9, None)]  # nothing accepted at 0.9
     assert choose_threshold(rows, 0.70) is None
+
+
+def test_wilson_3_of_3_is_far_from_certain_and_cannot_pass_the_target() -> None:
+    # a percentile bootstrap over [1, 1, 1] would say [1.0, 1.0]
+    low, high = wilson_interval(3, 3)
+    assert low == pytest.approx(0.4385, abs=1e-4)
+    assert high == 1.0
+    assert low < PRECISION_TARGET
+    assert choose_threshold([row(0.9, [low, high])], PRECISION_TARGET) is None
+
+
+def test_wilson_10_of_10() -> None:
+    low, high = wilson_interval(10, 10)
+    assert low == pytest.approx(0.7225, abs=1e-4)
+    assert high == 1.0
+
+
+def test_wilson_0_successes_starts_at_exactly_0() -> None:
+    # with p = 0 the upper bound simplifies to z^2 / (n + z^2) = 3.8416 / 13.8416
+    low, high = wilson_interval(0, 10)
+    assert low == 0.0  # float rounding would give -3e-17 without the clamp
+    assert high == pytest.approx(3.8416 / 13.8416)
+
+
+def test_wilson_7_of_10_matches_a_hand_calculation() -> None:
+    # p = 0.7, z^2 = 1.96^2 = 3.8416, z^2/n = 0.38416, denominator = 1.38416
+    # centre = (0.7 + 0.19208) / 1.38416 = 0.64449
+    # half   = 1.96 / 1.38416 * sqrt(0.7*0.3/10 + 3.8416/400)
+    #        = 1.41602 * sqrt(0.021 + 0.009604) = 1.41602 * 0.17494 = 0.24772
+    # interval = [0.64449 - 0.24772, 0.64449 + 0.24772] = [0.39677, 0.89221]
+    low, high = wilson_interval(7, 10)
+    assert low == pytest.approx(0.39677, abs=1e-5)
+    assert high == pytest.approx(0.89221, abs=1e-5)
+
+
+@pytest.mark.parametrize(("successes", "n"), [(0, 0), (-1, 3), (4, 3)])
+def test_wilson_refuses_impossible_counts(successes: int, n: int) -> None:
+    with pytest.raises(ValueError):
+        wilson_interval(successes, n)

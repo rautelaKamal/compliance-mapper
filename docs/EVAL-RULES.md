@@ -132,7 +132,10 @@ at least 100 expert cases** (at least 200 in total).
 - The ablation table (`docs/ABLATION.md`, generated) shows both differences for every
   step: vs the previous adopted step and vs the baseline, each with its paired CI.
 
-- **Confidence threshold (LLM verifier):** the threshold is the **lowest** value in the
+- **Confidence threshold (LLM verifier):** per case, the top-1 after verification is
+  **auto-accepted** only if its **verdict is "match" AND its confidence ≥ the
+  threshold**; a confident "no match" (or "related") is never auto-accepted. It is
+  correct if it is in the case's gold set. The threshold is the **lowest** value in the
   pre-declared grid whose auto-accept precision on combined DEV has a **95% CI lower
   bound ≥ 0.70**. That CI is the **95% Wilson score interval** for a proportion (correct
   auto-accepted / auto-accepted), not the percentile bootstrap. Why: when the few
@@ -241,3 +244,11 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
      clear improvement there, so it stays adopted. No decision other than step 1's record
      changes: step 1b is kept, step 3 dropped, step 3b not adopted, and step 4 still
      builds on step 1b.
+- 2026-11-30 — owner decisions on the cold review, before any API call (§6):
+  1. The Wilson score interval for the threshold's precision CI and applying the adoption
+     rule to step 1 (entry above) are **approved by the owner**.
+  2. **Correction to the auto-accept rule:** the top-1 is auto-accepted only if its
+     verdict is "match" AND its confidence ≥ the threshold. The previous wording
+     ("confidence ≥ threshold", whatever the verdict) would have auto-accepted a
+     confident "no match". Corrected before any call; tested by
+     `tests/test_verifier.py::test_a_confident_non_match_is_never_auto_accepted`.

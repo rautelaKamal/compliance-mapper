@@ -65,7 +65,8 @@ OpenCRE's data changes over time, so a fresh crawl can give slightly different c
 ## Known limits
 
 - Gemini may have seen OpenCRE data in training, so some memorization risk remains for the
-  LLM verifier, even though the prompt shows no OpenCRE ids.
+  LLM verifier, even though the prompt shows no OpenCRE ids and no standards' section or
+  control ids.
 
 ## Development
 

@@ -34,15 +34,15 @@ def test_threshold_rows_count_coverage_and_precision() -> None:
     cases = [
         judged("match", 0.95, True),
         judged("match", 0.65, False),
-        judged("related", 0.75, True),  # any verdict: accepted on confidence alone
+        judged("related", 0.99, True),  # not a match: never auto-accepted, even if gold
         judged(None, 0.0, True),  # malformed answer: never auto-accepted
-        judged("no_match", 0.3, False),
+        judged("no_match", 0.95, False),  # a confident no-match: never auto-accepted
     ]
     rows = {r["threshold"]: r for r in threshold_rows(cases)}
-    assert rows[0.6]["accepted"] == 3 and rows[0.6]["sent_to_review"] == 2
-    assert rows[0.6]["coverage"] == 0.6  # 3 accepted / ALL 5 cases (malformed included)
-    assert rows[0.6]["precision"] == round(2 / 3, 6)
-    assert rows[0.7]["accepted"] == 2 and rows[0.7]["precision"] == 1.0
+    assert rows[0.6]["accepted"] == 2 and rows[0.6]["sent_to_review"] == 3
+    assert rows[0.6]["coverage"] == 0.4  # 2 accepted / ALL 5 cases (malformed included)
+    assert rows[0.6]["precision"] == 0.5
+    assert rows[0.7]["accepted"] == 1 and rows[0.7]["precision"] == 1.0
     assert rows[0.9]["accepted"] == 1 and rows[0.9]["coverage"] == 0.2
     assert rows[0.5]["precision_ci"] is not None
 
@@ -80,7 +80,7 @@ def test_report_keeps_its_keys_and_counts_malformed_answers() -> None:
     assert stable | {"verifier_failures", "tokens"} <= set(report)
     assert report["n_cases"] == 4 and report["malformed_answers"] == 1
     assert report["grid"][0]["coverage"] == 0.75  # 3 of ALL 4 cases
-    assert "whatever its verdict" in report["rule"]
+    assert "verdict match AND confidence >= threshold" in report["rule"]
     assert "malformed answer is never accepted" in report["rule"]
     assert report["precision_ci_method"] == "wilson"
     assert "Wilson score interval" in report["rule"] and "bootstrap over" not in report["rule"]

@@ -4,8 +4,9 @@ Status (2026-11-30): **no API call has been made**; the code is tested with fake
 The owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
 settings are pre-declared as **step 4** in `docs/ABLATION.md` (from
 `scripts/make_ablation.py`) before any real run. Before any call, the declaration was
-amended twice on 2026-11-30: to prompt `v2`, and then after a cold review (see "Changes
-from the first plan"). The first real run waits for the owner to confirm the keys are in
+amended three times on 2026-11-30: to prompt `v2`; after a cold review; and by the owner
+(prompt `v3` strips standards' ids; auto-accept needs verdict `match`). See "Changes
+from the first plan". The first real run waits for the owner to confirm the keys are in
 `.env`.
 
 ## What it does
@@ -29,15 +30,24 @@ things:
   and labelled **A–J**. Each is shown as topic text only: the topic name + the linked
   texts of other standards, with the case's standard held out. That text is already
   capped at 2,000 characters by `topic_text`, and is not cut further.
-- **No ids (prompt `v2`):** no CRE id, and nothing that is only an identifier of the
+- **No ids (prompt `v3`):** no CRE id, and nothing that is only an identifier of the
   candidate, is sent. The model sees letters only. The code keeps the letter-to-topic
   mapping, maps the answer's letters back to topics, and never sends the mapping.
-- **Not removed from the prompt:** the NIST query starts with its own control id (e.g.
-  `AC-17`), because that is the official query text (EVAL-RULES §2). Candidate texts can
-  contain other standards' section ids (e.g. `WSTG-SESS-01`) and, for ISO 27001 and CWE
-  cases, NIST control ids. These are not CRE ids, but they are hooks into public
-  mappings. Stripping them is the owner's decision (the "topic text v2" idea for the
-  index, listed in `docs/ABLATION.md` as not declared and not run).
+- **Standards' ids stripped (prompt `v3`, prompt only):** the query and every candidate
+  text go through one tested pattern list (`compliance_mapper/prompt_ids.py`):
+  - NIST SP 800-53 control ids (`AC-17`, `AC-2(1)`, `MP-4a`) are removed wherever they
+    appear, e.g. at the start of every NIST query and of NIST titles in candidate texts;
+  - lines that are only an id are dropped: NIST SP 800-63 sections (`5.1.2.2`, `A.3`),
+    OWASP Proactive Controls (`C1`–`C10`), WSTG ids (`WSTG-SESS-01`, `WSTG-BUSL-$$`);
+  - ASVS links to a Proactive Control (`([C7](https://owasp.org/...))`) and SSDF
+    `[Formerly PW.3.1]` notes are removed.
+
+  Titles and statements are kept word for word; a bare number is only removed when it is
+  the whole line, so `TLS 1.2` or `1,000` inside a sentence stay. The dry run prints the
+  ids stripped per standard and checks, for every query and candidate text, that nothing
+  but ids was removed (it stops otherwise); `scripts/show_id_stripping.py` prints
+  before/after examples. The index, the retriever and every earlier step are unchanged;
+  "topic text v2" (stripping ids from the index) stays parked.
 - **Never sent:** gold labels, any other text of the held-out standard, anything personal.
   Free-tier inputs are "used to improve our products" (Google's pricing page); only public
   OpenCRE and standard text is sent.
@@ -61,8 +71,9 @@ things:
   verified order above, and recall is scored on that order. (The first implementation
   re-sorted them by raw confidence when scoring.)
 - **Auto-accept, precision, coverage:** per case, the top-1 after verification is
-  auto-accepted if its confidence ≥ threshold (there is no verdict condition); it counts
-  as correct if it is in that case's gold set.
+  auto-accepted only if its verdict is `match` AND its confidence ≥ threshold (a
+  confident `no_match` or `related` is never auto-accepted); it counts as correct if it
+  is in that case's gold set.
   - **Precision** = correct auto-accepted cases / auto-accepted cases, with its **95%
     Wilson score interval**. Not the percentile bootstrap: when a few accepted cases are
     all correct (e.g. 3 of 3), every resample is 1.0, the bootstrap CI collapses to
@@ -102,7 +113,8 @@ things:
   (gitignored), with the response metadata and the sha256 of the prompt. The key is made
   of:
   - the provider and model;
-  - a hash of the prompt template (fixed wording + prompt version + output schema);
+  - a hash of the prompt template (fixed wording + prompt version + output schema + id
+    patterns);
   - a hash of the full rendered prompt;
   - the candidate list in shown order (stored on disk only, never sent);
   - the settings (temperature, K).
@@ -149,8 +161,9 @@ things:
 - **The prompt does not name the catalogue.** `v1` began "topics of OWASP OpenCRE";
   `v2` says only "a catalogue of security topics", so the model is not invited to recall
   OpenCRE's published mappings.
-- **Auto-accept has no verdict condition.** `v1` needed the #1 to be `match`; now only its
-  confidence counts (confidence ≥ threshold).
+- **Auto-accept: verdict `match` AND confidence ≥ threshold.** The `v2` amendment had
+  dropped the verdict condition; the owner corrected it before any call, because a
+  confident "no match" must never be auto-accepted (EVAL-RULES change log).
 - **Fuller cache key.** It now covers the prompt template, the full rendered prompt, the
   shown candidate list and the settings (see "Calls"), so a prompt change can never reuse
   an old answer.
@@ -182,9 +195,9 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
   failed request"; total requests = 254 answered calls + one per failed request.
 - **(G) Gemini only.** `--provider` is removed; labels are an enum A–J in the output
   schema; cache records also keep the response metadata and the prompt's sha256.
-- **Stated, not changed:** the NIST query keeps its own control id, and candidate texts
-  keep other standards' section ids (see "What is sent"). Stripping them is the owner's
-  decision.
+- **Third amendment (owner):** prompt `v3` strips standards' section and control ids from
+  the query and candidate texts (prompt only; see "What is sent"), and auto-accept needs
+  verdict `match` AND confidence ≥ threshold.
 
 ## Order of work
 
@@ -194,9 +207,12 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
    declaration amended to match; the dry run again (no calls), still 254 calls.
 3. Done: the second amendment after the cold review, (A)–(G) above, with the declaration
    amended to match (no calls).
-4. The owner confirms the keys are in `.env` (after the ledger eval).
-5. Smoke test: `--max-calls 1`.
-6. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
+4. Done: the third amendment (prompt `v3`, verdict `match` for auto-accept); the dry run
+   again (no calls), still 254 calls.
+5. The owner confirms the keys are in `.env` (after the ledger eval).
+6. Smoke test: `--max-calls 1`, then STOP: the owner reviews that case's exact prompt and
+   raw response (ids stripped, labels A–J, answer parsed) before the rest.
+7. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
    one request per failed request). Then the ablation row and the threshold table,
    logged whatever the result.
 

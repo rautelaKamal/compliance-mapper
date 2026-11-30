@@ -376,6 +376,11 @@ def fake_build_items(tmp_path: Path) -> Any:
                 "shown_ids": ["c1", "c2"],
                 "prompt": f"prompt for {standard}",
                 "path": tmp_path / f"{slug_of(standard)}.json",
+                "id_stripping": {
+                    "removed": [("query", "nist-800-53 control", "AC-1")],
+                    "texts_checked": 3,
+                    "texts_ok": 3,
+                },
             }
         ]
 

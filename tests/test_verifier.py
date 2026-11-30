@@ -39,11 +39,12 @@ def test_labels_are_letters_in_retriever_order() -> None:
             shown_labels(n)
 
 
-def test_prompt_shows_letters_and_the_full_text_unchanged() -> None:
+def test_prompt_shows_letters_and_the_text_without_ids() -> None:
     texts = ["Enforce high entropy\nVerify 64 bits.\nC6", "Logging\nLog it."]
     prompt = build_prompt("All admin logins need an OTP", texts)
     assert "<<<\nAll admin logins need an OTP\n>>>" in prompt
-    assert "Candidate A:\n<<<\nEnforce high entropy\nVerify 64 bits.\nC6\n>>>" in prompt
+    # the id-only line "C6" is stripped (prompt_ids); every other line is shown unchanged
+    assert "Candidate A:\n<<<\nEnforce high entropy\nVerify 64 bits.\n>>>" in prompt
     assert prompt.index("Candidate A:") < prompt.index("Candidate B:\n<<<\nLogging\nLog it.")
     assert "labelled A to B" in prompt
     assert "Return each of the 2 labels (A to B) exactly once" in prompt
@@ -135,12 +136,18 @@ def test_order_by_verdict_then_confidence_then_retriever_rank() -> None:
     assert order == ["r3", "r4", "r2", "r1", "r5"]
 
 
-def test_accept_needs_only_confidence_at_or_above_threshold() -> None:
+def test_accept_needs_match_and_confidence_at_or_above_threshold() -> None:
     assert is_accepted({"verdict": "match", "confidence": 0.7}, 0.7)
     assert not is_accepted({"verdict": "match", "confidence": 0.69}, 0.7)
-    assert is_accepted({"verdict": "related", "confidence": 0.99}, 0.5)  # any verdict
-    assert is_accepted({"verdict": "no_match", "confidence": 0.9}, 0.9)
     assert not is_accepted(None, 0.5)  # a malformed answer is never auto-accepted
+
+
+@pytest.mark.parametrize("verdict", ["no_match", "related"])
+def test_a_confident_non_match_is_never_auto_accepted(verdict: str) -> None:
+    # Owner's correction (2026-11-30, before any call): a confident "no match" must never
+    # be auto-accepted, at any threshold.
+    for threshold in (0.5, 0.6, 0.7, 0.8, 0.9):
+        assert not is_accepted({"verdict": verdict, "confidence": 1.0}, threshold)
 
 
 def test_top_judgement_is_the_first_after_reordering() -> None:

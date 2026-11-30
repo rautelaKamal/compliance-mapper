@@ -9,9 +9,13 @@ Rules (docs/EVAL-RULES.md section 6, docs/VERIFIER-PLAN.md):
 - the candidates' text is the index text with the case's standard held out (no leakage);
 - the LLM sees neutral labels "A".."J" and the topic text only, never a topic id: the
   code keeps the label -> id map and never sends it;
+- standards' section/control ids ("AC-11", "WSTG-SESS-01", "C6", ...) are stripped from
+  the query and the candidate texts by prompt_ids.strip_ids (prompt only; the index is
+  unchanged), titles and statements kept word for word;
 - every shown label must be judged exactly once, or the answer is malformed (a "verifier
   failure"): the case keeps the retriever order and is never auto-accepted;
-- auto-accept: the #1 after verification has confidence >= threshold, whatever its verdict.
+- auto-accept: the #1 after verification has verdict "match" AND confidence >= threshold
+  (a confident "no_match" or "related" is never auto-accepted).
 """
 
 import hashlib
@@ -23,9 +27,12 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field
 
+from compliance_mapper.prompt_ids import patterns_fingerprint, strip_ids
+
 K = 10  # candidates judged per query: the retriever's top 10
 LABELS = string.ascii_uppercase[:K]  # "ABCDEFGHIJ": one neutral letter per shown candidate
-PROMPT_VERSION = "v2"  # v2: neutral labels instead of ids. Bump on any prompt/schema change.
+# v2: neutral labels instead of topic ids; v3: standards' section/control ids stripped.
+PROMPT_VERSION = "v3"  # bump on any prompt/schema change
 VERDICT_ORDER = {"match": 0, "related": 1, "no_match": 2}
 THRESHOLD_GRID = (0.5, 0.6, 0.7, 0.8, 0.9)
 PRECISION_TARGET = 0.70  # lower bound of the 95% CI must reach this (owner, 2026-11-30)
@@ -89,11 +96,13 @@ class Verification(BaseModel):
 
 
 def prompt_template_sha() -> str:
-    """sha256 of the fixed prompt wording, the prompt version and the answer schema.
+    """sha256 of the fixed prompt wording, the prompt version, the answer schema and the
+    id-stripping patterns.
 
-    Part of every cache key: editing any wording constant above or the schema (which is
-    sent to the model as the structured-output format) changes the key, so an old answer
-    is never reused for a new prompt, even if PROMPT_VERSION was not bumped.
+    Part of every cache key: editing any wording constant above, the schema (which is
+    sent to the model as the structured-output format) or an id pattern changes the key,
+    so an old answer is never reused for a new prompt, even if PROMPT_VERSION was not
+    bumped.
     """
     payload = json.dumps(
         {
@@ -109,6 +118,7 @@ def prompt_template_sha() -> str:
                 ANSWER_RULES,
             ],
             "schema": Verification.model_json_schema(),
+            "id_patterns": patterns_fingerprint(),
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -135,9 +145,10 @@ def build_prompt(query: str, texts: Sequence[str]) -> str:
     """The full prompt for one query: task, requirement, lettered candidates, answer rules.
 
     texts are the candidates' index texts in the retriever's order (topic name on the
-    first line, then the linked texts, the case's standard held out), shown unchanged.
-    This function never receives a topic id, so it cannot put one in the prompt. Text is
-    fenced with <<< >>> so it reads as data, not instructions.
+    first line, then the linked texts, the case's standard held out). The query and every
+    text go through strip_ids, so standards' section/control ids never reach the model;
+    everything else is shown unchanged. This function never receives a topic id, so it
+    cannot put one in the prompt. Text is fenced with <<< >>> so it reads as data.
     """
     labels = shown_labels(len(texts))
     fill = {"n": len(texts), "first": labels[0], "last": labels[-1]}
@@ -146,14 +157,15 @@ def build_prompt(query: str, texts: Sequence[str]) -> str:
         "",
         REQUIREMENT_HEADER,
         TEXT_OPEN,
-        query.strip(),
+        strip_ids(query)[0].strip(),
         TEXT_CLOSE,
         "",
         CANDIDATES_HEADER.format(**fill),
         "",
     ]
     for label, text in zip(labels, texts, strict=True):
-        lines += [CANDIDATE_HEADER.format(label=label), TEXT_OPEN, text, TEXT_CLOSE, ""]
+        shown = strip_ids(text)[0]
+        lines += [CANDIDATE_HEADER.format(label=label), TEXT_OPEN, shown, TEXT_CLOSE, ""]
     lines.append(ANSWER_RULES.format(**fill))
     return "\n".join(lines)
 
@@ -212,11 +224,12 @@ def top_judgement(order: Sequence[str], judgements: Sequence[dict[str, Any]]) ->
 
 
 def is_accepted(top: dict[str, Any] | None, threshold: float) -> bool:
-    """Auto-accept: the #1's confidence >= threshold, whatever its verdict (owner's rule).
+    """Auto-accept: the #1's verdict is "match" AND its confidence >= threshold.
 
-    top is None for a malformed answer, which is never auto-accepted.
+    A confident "no_match" or "related" must never be auto-accepted (owner's correction,
+    2026-11-30, before any call). top is None for a malformed answer: never accepted.
     """
-    return top is not None and top["confidence"] >= threshold
+    return top is not None and top["verdict"] == "match" and top["confidence"] >= threshold
 
 
 def wilson_interval(successes: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:

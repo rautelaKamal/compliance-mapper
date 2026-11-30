@@ -28,6 +28,7 @@ import json
 import os
 import statistics
 import time
+from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,9 +45,11 @@ from compliance_mapper.llm_cache import (
 )
 from compliance_mapper.llm_client import MODELS, SETTINGS, TEMPERATURE, blocked_env_vars_set
 from compliance_mapper.metrics import recall_at_k
+from compliance_mapper.prompt_ids import only_ids_removed, strip_ids
 from compliance_mapper.records import read_jsonl
 from compliance_mapper.runner import run_eval, write_result
 from compliance_mapper.verifier import (
+    LABELS,
     PRECISION_TARGET,
     PROMPT_VERSION,
     THRESHOLD_GRID,
@@ -140,7 +143,8 @@ def make_item(
     """
     all_ids = [c for c, _ in row["candidates"]]
     shown_ids = all_ids[:K]
-    prompt = build_prompt(row["query_text"], [texts[c] for c in shown_ids])
+    shown_texts = [texts[c] for c in shown_ids]
+    prompt = build_prompt(row["query_text"], shown_texts)
     key = cache_key(provider, model, prompt_template_sha(), prompt, shown_ids, SETTINGS)
     return {
         "standard": standard,
@@ -149,8 +153,24 @@ def make_item(
         "shown_ids": shown_ids,
         "labels": label_map(shown_ids),
         "prompt": prompt,
+        "id_stripping": id_stripping(row["query_text"], shown_texts),
         "path": cache_path(CACHE_DIR / provider / model_slug(model), key),
     }
+
+
+def id_stripping(query: str, texts: list[str]) -> dict[str, Any]:
+    """What build_prompt strips from this case's query and shown texts (for the dry run).
+
+    "removed": (where, kind, id) for every id taken out ("query" or the candidate letter);
+    "texts_checked" / "texts_ok": how many texts kept all their other words, in order.
+    """
+    removed: list[tuple[str, str, str]] = []
+    ok = 0
+    for where, text in [("query", query), *zip(LABELS, texts, strict=False)]:
+        stripped, gone = strip_ids(text)
+        removed += [(where, kind, ident) for kind, ident in gone]
+        ok += only_ids_removed(text, stripped, gone)
+    return {"removed": removed, "texts_checked": 1 + len(texts), "texts_ok": ok}
 
 
 def build_items(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
@@ -173,12 +193,31 @@ def print_plan(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         f"(rough token estimate chars/4: mean {statistics.mean(chars) / 4:.0f}, "
         f"max {max(chars) / 4:.0f}; not the provider's count)"
     )
+    print_id_stripping(items)
     ceiling = [recall_at_k(it["shown_ids"], it["row"]["gold_cre_ids"], K) for it in items]
     print(
         f"ceiling: re-ordering only the top {K} can reach at most recall@5 = step 1b's "
         f"recall@{K} on combined DEV = {statistics.mean(ceiling):.4f} (n={len(ceiling)})"
     )
     return todo
+
+
+def print_id_stripping(items: list[dict[str, Any]]) -> None:
+    """Per standard: ids stripped from the prompts (by kind) and the "nothing else cut" check."""
+    for standard in STANDARDS:
+        mine = [it["id_stripping"] for it in items if it["standard"] == standard]
+        kinds = Counter(kind for s in mine for _where, kind, _ident in s["removed"])
+        in_query = sum(1 for s in mine for where, _k, _i in s["removed"] if where == "query")
+        total = sum(kinds.values())
+        print(
+            f"ids stripped, {standard}: {total} over {len(mine)} prompts ({in_query} from "
+            f"queries); by kind: {dict(sorted(kinds.items()))}"
+        )
+    checked = sum(it["id_stripping"]["texts_checked"] for it in items)
+    ok = sum(it["id_stripping"]["texts_ok"] for it in items)
+    print(f"nothing else cut: {ok} of {checked} query/candidate texts kept every other word")
+    if ok != checked:
+        raise SystemExit("STOP: id stripping removed something that is not an id")
 
 
 def make_calls(
@@ -265,9 +304,9 @@ def threshold_rows(judged: list[tuple[dict[str, Any], bool]]) -> list[dict[str, 
     """Coverage and precision of auto-accept at every grid threshold (combined DEV).
 
     judged: (case judgement, is the #1 a gold topic) per case, for ALL DEV cases. Accepted:
-    the #1's confidence >= threshold (malformed answers never). Precision = correct
-    accepted / accepted, with its 95% Wilson score interval (verifier.wilson_interval).
-    Coverage = accepted / all DEV cases.
+    the #1's verdict is "match" AND its confidence >= threshold (malformed answers never).
+    Precision = correct accepted / accepted, with its 95% Wilson score interval
+    (verifier.wilson_interval). Coverage = accepted / all DEV cases.
     """
     rows = []
     for threshold in THRESHOLD_GRID:
@@ -401,8 +440,8 @@ def threshold_report(
         "llm_model": model,
         "prompt_version": PROMPT_VERSION,
         "prompt_template_sha256": prompt_template_sha(),
-        "rule": "auto-accept = the #1 after verification has confidence >= threshold, "
-        "whatever its verdict; it is correct if it is one of the case's gold topics; a "
+        "rule": "auto-accept = the #1 after verification has verdict match AND confidence "
+        ">= threshold; it is correct if it is one of the case's gold topics; a "
         "malformed answer is never accepted. Precision = correct accepted / accepted (95% "
         f"CI: Wilson score interval for a proportion, z = {WILSON_Z}; unlike a bootstrap it "
         "does not collapse to [1, 1] when a few accepted cases are all correct); coverage "

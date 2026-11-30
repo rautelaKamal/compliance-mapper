@@ -86,6 +86,7 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
 ```bash
 uv sync                      # dev deps (no torch)
 uv sync --extra embed        # adds sentence-transformers/torch for real embedding
+uv sync --extra llm          # adds LangChain/Pydantic for the LLM verifier (step 4)
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest
@@ -93,4 +94,5 @@ docker compose up -d --wait  # Postgres 17 + pgvector on localhost:5433
 uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name <name> \
   --backend db --embedder bge-m3 --split dev --query-text title+statement
 uv run python -m scripts.compare_runs results/A.json results/B.json   # paired CI
+uv run python -m scripts.verify_candidates --dry-run   # LLM verifier: exact call count, no calls
 ```

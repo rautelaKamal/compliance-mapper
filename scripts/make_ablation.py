@@ -114,7 +114,46 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
             CWE: "w2_dev_s3b_rrf-1b-rerank_cwe",
         },
     ),
+    (
+        "step 4",
+        "2026-11-30",
+        "step 1b + LLM verifier (gemini-3.8-flash) re-orders the top 10 (pre-declared)",
+        "LLM verifier on the last ADOPTED step, **step 1b** (step 3b was kept but not "
+        "adopted). For each DEV case, ONE call to **Gemini `gemini-3.8-flash`** (listed as "
+        "Stable and free of charge on the free tier on Google's models and pricing pages, "
+        "checked 2026-11-30) via LangChain (`langchain-google-genai` 4.5.3) with Pydantic "
+        "structured output (`Verification`: one `{cre_id, verdict: match|related|no_match, "
+        "confidence 0-1}` per candidate). Temperature 0; client retries off; **no "
+        "fallback** (one model per reported number); the key is read only from this repo's "
+        "`.env`. Input: the query (NIST title + OSCAL statement; ISO 27001 and CWE titles) "
+        "and step 1b's top **K = 10** candidates in retriever order, each as id + name + "
+        "the topic's index text with the case's standard held out (already capped at "
+        "2,000 characters by `topic_text`; no further cut); prompt `v1` "
+        "(`compliance_mapper/verifier.py`, `build_prompt`). An answer that does not judge "
+        "every candidate exactly once is a verifier failure: the case keeps the retriever "
+        "order and is never auto-accepted; failures are counted. Order: verdict (match, "
+        "related, no_match), then confidence, then retriever rank; candidates 11-50 keep "
+        "their order after them. Every answer is cached "
+        "(`data/processed/llm_cache/`); a full run from an empty cache makes exactly "
+        "**254 calls** (`scripts.verify_candidates --dry-run`), 6 s apart; the run stops "
+        "at the first API error and resumes from the cache. Free-tier per-minute and per-day "
+        "limits for this model are not stated on Google's docs pages (they point to the "
+        "AI Studio project page). **Confidence threshold** (EVAL-RULES §6): auto-accept "
+        "if the #1 is `match` with confidence >= t; t is the lowest value in "
+        "{0.5, 0.6, 0.7, 0.8, 0.9} whose auto-accept precision on combined DEV has a 95% "
+        "CI lower bound >= 0.70, with coverage reported next to it; if none reaches 0.70, "
+        "that is the result. Judged on combined DEV vs step 1b and vs the baseline; it "
+        "adds one API call per query, so a tie is not adopted. Logged whatever the result. "
+        "Leakage caveat: the LLM may have seen OpenCRE's mappings or the standards in "
+        "pre-training; the held-out index cannot control that.",
+        {
+            NIST: "w2_dev_s4_verify-gemini-3.8-flash_nist-800-53-v5",
+            ISO: "w2_dev_s4_verify-gemini-3.8-flash_iso-27001",
+            CWE: "w2_dev_s4_verify-gemini-3.8-flash_cwe",
+        },
+    ),
 ]
+THRESHOLD_FILE = "w2_dev_s4_verify-gemini-3.8-flash_threshold.json"
 
 # Ideas written down for later. NOT declared and NOT run: each would need its own dated
 # declaration in DECLARED (with an exact rule) before anything is run.
@@ -151,6 +190,7 @@ TRIALS: list[tuple[str, dict[str, str]]] = [
 ADDS_COST: dict[str, str] = {
     "step 3": "adds a second model (bge-reranker-base) and its latency",
     "step 3b": "adds a second model (bge-reranker-base) and its latency",
+    "step 4": "adds one LLM API call per query",
 }
 NOT_ADOPTED = "kept, no difference; not adopted: equal on combined DEV, costlier"
 
@@ -221,6 +261,45 @@ def near_miss_cell(result: dict[str, Any], parents: Parents) -> str:
     n_near = count_tree_near_misses(result["cases"], parents)
     n = result["metrics"]["n_cases"]
     return f"{n_near / n:.4f} ({n_near}/{n})"
+
+
+def threshold_section() -> list[str]:
+    """Step 4's confidence-threshold table (combined DEV), once its result file exists."""
+    path = config.RESULTS_DIR / THRESHOLD_FILE
+    if not path.exists():
+        return []
+    r = json.loads(path.read_text(encoding="utf-8"))
+    lines = [
+        "## Step 4: confidence threshold (combined DEV)",
+        "",
+        f"Rule: {r['rule']}. Auto-accept = the #1 after verification is `match` with "
+        f"confidence >= threshold; everything else goes to human review. From `{path.name}`.",
+        "",
+        "| threshold | auto-accepted | sent to review | coverage | precision [95% CI] |",
+        "|---:|---:|---:|---:|---|",
+    ]
+    for row in r["grid"]:
+        precision = "— (nothing accepted)"
+        if row["precision"] is not None:
+            low, high = row["precision_ci"]
+            precision = f"{row['precision']:.4f} [{low:.3f}, {high:.3f}]"
+        lines.append(
+            f"| {row['threshold']} | {row['accepted']} | {row['sent_to_review']} "
+            f"| {row['coverage']:.4f} | {precision} |"
+        )
+    chosen = r["chosen_threshold"]
+    lines += [
+        "",
+        f"**Chosen threshold: {chosen}.**"
+        if chosen is not None
+        else f"**No threshold reaches a precision CI lower bound of {r['precision_target']}"
+        "** (the target is not lowered).",
+        f" Verifier failures: {len(r['verifier_failures'])} of {r['n_cases']}. Tokens "
+        f"reported by the provider: {r['tokens']['input_tokens']} in, "
+        f"{r['tokens']['output_tokens']} out.",
+        "",
+    ]
+    return lines
 
 
 def reranker_cost_note() -> str:
@@ -343,6 +422,7 @@ def main() -> int:
         lines.append(f"| {label} | {nist_d} | {pool_d} |")
     lines += [
         "",
+        *threshold_section(),
         "## Diagnostics (never the headline)",
         "",
         "Diagnostics explain errors; they are never used to keep, drop or claim a step.",

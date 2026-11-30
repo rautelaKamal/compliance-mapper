@@ -21,6 +21,15 @@ embed = [
 tokenizer = [
     "transformers==5.24.1",
 ]
+# LLM verifier (week 2 step 4). Pinned exactly: a scored run must be reproducible, and
+# client behaviour (retries, key lookup, structured output) changes between versions.
+# Tests use a fake call function, never the network.
+llm = [
+    "langchain-core==1.8.5",
+    "langchain-google-genai==4.5.3",
+    "langchain-groq==1.2.1",
+    "pydantic==2.14.4",
+]
 
 [dependency-groups]
 dev = [

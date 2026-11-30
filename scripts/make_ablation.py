@@ -28,6 +28,12 @@ from compliance_mapper.splits import section_id_of
 from compliance_mapper.week1_report import Parents, count_tree_near_misses, parent_map
 
 NIST, ISO, CWE = "NIST 800-53 v5", "ISO 27001", "CWE"
+# Step 4's threshold is picked on DEV and its precision is read on the same DEV cases.
+DEV_OPTIMISM_NOTE = (
+    "The threshold is chosen and measured on the same DEV cases, so DEV precision at the "
+    "chosen threshold is optimistic; the locked TEST half, scored once at the end of the "
+    "project, gives the honest number."
+)
 # (label, what changed, {standard: run name}) in the order the steps were taken.
 STEPS: list[tuple[str, str, dict[str, str]]] = [
     (
@@ -119,33 +125,48 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
         "2026-11-30",
         "step 1b + LLM verifier (gemini-3.8-flash) re-orders the top 10 (pre-declared)",
         "LLM verifier on the last ADOPTED step, **step 1b** (step 3b was kept but not "
-        "adopted). For each DEV case, ONE call to **Gemini `gemini-3.8-flash`** (listed as "
-        "Stable and free of charge on the free tier on Google's models and pricing pages, "
-        "checked 2026-11-30) via LangChain (`langchain-google-genai` 4.5.3) with Pydantic "
-        "structured output (`Verification`: one `{cre_id, verdict: match|related|no_match, "
-        "confidence 0-1}` per candidate). Temperature 0; client retries off; **no "
-        "fallback** (one model per reported number); the key is read only from this repo's "
-        "`.env`. Input: the query (NIST title + OSCAL statement; ISO 27001 and CWE titles) "
-        "and step 1b's top **K = 10** candidates in retriever order, each as id + name + "
-        "the topic's index text with the case's standard held out (already capped at "
-        "2,000 characters by `topic_text`; no further cut); prompt `v1` "
-        "(`compliance_mapper/verifier.py`, `build_prompt`). An answer that does not judge "
-        "every candidate exactly once is a verifier failure: the case keeps the retriever "
-        "order and is never auto-accepted; failures are counted. Order: verdict (match, "
+        "adopted). Amended on 2026-11-30, before any API call: prompt `v1` -> `v2` (letter "
+        "labels, no ids), auto-accept without a verdict condition, and a cache key that "
+        "covers the whole prompt. For each DEV case, ONE call to **Gemini "
+        "`gemini-3.8-flash`** (listed as Stable and free of charge on the free tier on "
+        "Google's models and pricing pages, checked 2026-11-30) via LangChain "
+        "(`langchain-google-genai` 4.5.3) with Pydantic structured output (`Verification`: "
+        "one judgement per shown candidate, with its letter label, a verdict "
+        "match|related|no_match and a confidence 0-1). Temperature 0; client retries off; "
+        "**no fallback** (one model per reported number); the key is read only from this "
+        "repo's `.env`. Input: the query (NIST title + OSCAL statement; ISO 27001 and CWE "
+        "titles) and step 1b's top **K = 10** candidates in retriever order, labelled "
+        "**A-J**; the prompt does not name OpenCRE. Each candidate is shown as topic text "
+        "only: the topic name + the linked "
+        "texts of other standards, with the case's standard held out (already capped at "
+        "2,000 characters by `topic_text`; no further cut). No CRE id, and nothing that is "
+        "only an identifier of the candidate, is sent; the code maps the labels back to "
+        "topics and never sends that mapping. Prompt `v2` "
+        "(`compliance_mapper/verifier.py`, `build_prompt`). Order: verdict (match, "
         "related, no_match), then confidence, then retriever rank; candidates 11-50 keep "
-        "their order after them. Every answer is cached "
-        "(`data/processed/llm_cache/`); a full run from an empty cache makes exactly "
-        "**254 calls** (`scripts.verify_candidates --dry-run`), 6 s apart; the run stops "
-        "at the first API error and resumes from the cache. Free-tier per-minute and per-day "
-        "limits for this model are not stated on Google's docs pages (they point to the "
-        "AI Studio project page). **Confidence threshold** (EVAL-RULES §6): auto-accept "
-        "if the #1 is `match` with confidence >= t; t is the lowest value in "
-        "{0.5, 0.6, 0.7, 0.8, 0.9} whose auto-accept precision on combined DEV has a 95% "
-        "CI lower bound >= 0.70, with coverage reported next to it; if none reaches 0.70, "
-        "that is the result. Judged on combined DEV vs step 1b and vs the baseline; it "
-        "adds one API call per query, so a tie is not adopted. Logged whatever the result. "
-        "Leakage caveat: the LLM may have seen OpenCRE's mappings or the standards in "
-        "pre-training; the held-out index cannot control that.",
+        "their order after them; a malformed answer (defined below) keeps the retriever "
+        "order. Every answer is cached (`data/processed/llm_cache/`). The cache key is "
+        "made of the model, a hash of the prompt template (fixed wording + prompt version "
+        "+ output schema), a hash of the full rendered prompt, the candidate list in shown "
+        "order, and the settings (temperature, K), so any prompt change forces new calls. "
+        "A full run from an empty cache makes exactly **254 calls** "
+        "(`scripts.verify_candidates --dry-run`), 6 s apart; the run stops at the first "
+        "API error and resumes from the cache. Free-tier per-minute and per-day limits for "
+        "this model are not stated on Google's docs pages (they point to the AI Studio "
+        "project page). **Confidence threshold** (EVAL-RULES §6): per case, the top-1 "
+        "after verification is auto-accepted if its confidence >= threshold; it counts as "
+        "correct if it is in that case's gold set. Precision = correct auto-accepted cases "
+        "/ auto-accepted cases, with a 95% bootstrap CI. Coverage = auto-accepted cases / "
+        "all 254 DEV cases. Malformed answers (that do not judge every shown candidate "
+        "exactly once) count as not accepted, and their number is reported. The threshold "
+        "is the lowest value in {0.5, 0.6, 0.7, 0.8, 0.9} whose precision on combined DEV "
+        "has a 95% CI lower bound >= 0.70, with coverage reported next to it; if none "
+        "reaches 0.70, the threshold is reported as none, and the target is not lowered. "
+        + DEV_OPTIMISM_NOTE
+        + " Judged on combined DEV vs step 1b and vs the baseline; it adds one API call "
+        "per query, so a tie is not adopted. Logged whatever the result. Leakage caveat: "
+        "the LLM may have seen OpenCRE's mappings or the standards in pre-training; the "
+        "held-out index cannot control that, and hiding the ids does not remove it.",
         {
             NIST: "w2_dev_s4_verify-gemini-3.8-flash_nist-800-53-v5",
             ISO: "w2_dev_s4_verify-gemini-3.8-flash_iso-27001",
@@ -263,17 +284,38 @@ def near_miss_cell(result: dict[str, Any], parents: Parents) -> str:
     return f"{n_near / n:.4f} ({n_near}/{n})"
 
 
+def malformed_count(report: dict[str, Any]) -> int:
+    """How many answers were malformed (did not judge every shown candidate exactly once).
+
+    Uses the threshold file's optional "malformed_answers" entry (a count or a list of
+    cases) when it has one, else the length of its "verifier_failures" list.
+    """
+    value = report.get("malformed_answers", report["verifier_failures"])
+    return len(value) if isinstance(value, list) else int(value)
+
+
 def threshold_section() -> list[str]:
-    """Step 4's confidence-threshold table (combined DEV), once its result file exists."""
+    """Step 4's confidence-threshold table (combined DEV), once its result file exists.
+
+    Precision and coverage follow the step-4 declaration; the optimism note is repeated
+    because the threshold is chosen and measured on the same DEV cases.
+    """
     path = config.RESULTS_DIR / THRESHOLD_FILE
     if not path.exists():
         return []
     r = json.loads(path.read_text(encoding="utf-8"))
+    n = r["n_cases"]
     lines = [
         "## Step 4: confidence threshold (combined DEV)",
         "",
-        f"Rule: {r['rule']}. Auto-accept = the #1 after verification is `match` with "
-        f"confidence >= threshold; everything else goes to human review. From `{path.name}`.",
+        f"Rule: {r['rule']}. From `{path.name}`.",
+        "",
+        "Per case, the top-1 after verification is **auto-accepted** if its confidence >= "
+        "threshold; everything else goes to human review. It is **correct** if it is in "
+        "that case's gold set. **Precision** = correct auto-accepted cases / auto-accepted "
+        f"cases, with a 95% bootstrap CI. **Coverage** = auto-accepted cases / all {n} DEV "
+        "cases. **Malformed answers** (that do not judge every shown candidate exactly "
+        "once) count as not accepted.",
         "",
         "| threshold | auto-accepted | sent to review | coverage | precision [95% CI] |",
         "|---:|---:|---:|---:|---|",
@@ -294,9 +336,10 @@ def threshold_section() -> list[str]:
         if chosen is not None
         else f"**No threshold reaches a precision CI lower bound of {r['precision_target']}"
         "** (the target is not lowered).",
-        f" Verifier failures: {len(r['verifier_failures'])} of {r['n_cases']}. Tokens "
-        f"reported by the provider: {r['tokens']['input_tokens']} in, "
-        f"{r['tokens']['output_tokens']} out.",
+        f" Malformed answers: {malformed_count(r)} of {n}. Tokens reported by the "
+        f"provider: {r['tokens']['input_tokens']} in, {r['tokens']['output_tokens']} out.",
+        "",
+        f"**Note:** {DEV_OPTIMISM_NOTE}",
         "",
     ]
     return lines

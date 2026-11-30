@@ -1,4 +1,4 @@
-"""Disk cache of LLM responses: one JSON file per (provider, model, prompt, schema).
+"""Disk cache of LLM responses: one JSON file per (provider, model, prompt, settings).
 
 Why: free-tier calls are limited per day, and a scored number must be reproducible. With
 every response saved, a stopped run resumes where it stopped and a re-run of the same
@@ -7,18 +7,47 @@ settings makes no new calls (the same prompt always gives the same cached answer
 
 import hashlib
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 
-def cache_key(provider: str, model: str, prompt: str, schema_version: str) -> str:
-    """sha256 of everything that decides the answer; any change gives a new key."""
+def sha256_text(text: str) -> str:
+    """sha256 hex digest of a text (UTF-8)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def cache_key(
+    provider: str,
+    model: str,
+    template_sha: str,
+    prompt: str,
+    shown_ids: Sequence[str],
+    settings: dict[str, Any],
+) -> str:
+    """sha256 of everything that decides the answer; any change gives a new key.
+
+    - provider and model: a different model gives a different answer;
+    - template_sha (verifier.prompt_template_sha): the fixed wording, prompt version and
+      answer schema, so ANY prompt or schema edit forces new calls;
+    - the sha256 of the full rendered prompt: covers the query and every candidate text;
+    - shown_ids: the candidate topics in the order shown (letter A is the first), since
+      the answer's letters are turned back into these ids;
+    - settings: the answer-affecting call settings (temperature, K).
+    """
     payload = json.dumps(
-        {"provider": provider, "model": model, "prompt": prompt, "schema": schema_version},
+        {
+            "provider": provider,
+            "model": model,
+            "prompt_template_sha256": template_sha,
+            "prompt_sha256": sha256_text(prompt),
+            "shown_ids": list(shown_ids),
+            "settings": settings,
+        },
         sort_keys=True,
         ensure_ascii=False,
     )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return sha256_text(payload)
 
 
 def cache_path(cache_dir: Path, key: str) -> Path:

@@ -7,10 +7,13 @@ Run:
 How it works:
 1. For each DEV case, take the cached step-1b candidates (data/processed/candidates/
    step1b/, the same lists step 3 used) and build one prompt from the query and the top
-   K=10 candidates' index texts (case's standard held out).
-2. Each prompt's answer is cached on disk (data/processed/llm_cache/). Only uncached cases
-   are sent. Client retries are off and the run stops at the first API error, so a run
-   makes at most one call per uncached case: the dry run's count is exact.
+   K=10 candidates' index texts (case's standard held out), labelled "A".."J". The LLM
+   never sees a topic id; the label -> id map stays in the code (and in the cache record,
+   for audit).
+2. Each prompt's answer is cached on disk (data/processed/llm_cache/), keyed by model,
+   prompt wording/schema hash, rendered prompt, shown ids and settings. Only uncached
+   cases are sent. Client retries are off and the run stops at the first API error, so a
+   run makes at most one call per uncached case: the dry run's count is exact.
 3. Only when EVERY case has an answer are results written: one result file per standard
    (re-ordered lists, scored like every other run), dev-trials.log lines, and the
    confidence-threshold table for combined DEV (EVAL-RULES section 6).
@@ -30,6 +33,7 @@ from compliance_mapper import config
 from compliance_mapper.bootstrap import bootstrap_ci
 from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.llm_cache import cache_key, cache_path, read_cached, write_cached
+from compliance_mapper.llm_client import SETTINGS, TEMPERATURE
 from compliance_mapper.metrics import recall_at_k
 from compliance_mapper.records import read_jsonl
 from compliance_mapper.runner import run_eval, write_result
@@ -39,12 +43,14 @@ from compliance_mapper.verifier import (
     THRESHOLD_GRID,
     K,
     build_prompt,
-    candidate_from_index_text,
     check_judgements,
     choose_threshold,
     is_accepted,
+    label_map,
     order_by_verdict,
+    prompt_template_sha,
     top_judgement,
+    with_cre_ids,
 )
 from scripts.cache_candidates import CANDIDATE_DIR, STANDARDS, slug_of
 from scripts.rerank_candidates import check_deadline, lookup_search, split_info, topic_texts_for
@@ -69,26 +75,35 @@ def threshold_file(model: str) -> Path:
     return config.RESULTS_DIR / f"w2_dev_s4_verify-{model_slug(model)}_threshold.json"
 
 
+def make_item(
+    standard: str, row: dict[str, Any], texts: dict[str, str], provider: str, model: str
+) -> dict[str, Any]:
+    """One DEV case's work item: prompt, label map, candidate lists and cache file (no call).
+
+    The prompt is built from the topic texts only; the ids stay in "labels" (letter ->
+    cre_id), which is never sent. The cache key covers the model, the prompt wording and
+    schema, the rendered prompt, the shown ids in order and the settings (llm_cache).
+    """
+    all_ids = [c for c, _ in row["candidates"]]
+    shown_ids = all_ids[:K]
+    prompt = build_prompt(row["query_text"], [texts[c] for c in shown_ids])
+    key = cache_key(provider, model, prompt_template_sha(), prompt, shown_ids, SETTINGS)
+    return {
+        "standard": standard,
+        "row": row,
+        "all_ids": all_ids,
+        "shown_ids": shown_ids,
+        "labels": label_map(shown_ids),
+        "prompt": prompt,
+        "path": cache_path(CACHE_DIR / provider / model_slug(model), key),
+    }
+
+
 def build_items(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
-    """One item per DEV case: its prompt, cache file and candidate lists (no calls)."""
+    """One item per DEV case of one standard (no calls)."""
     texts = topic_texts_for(standard)
-    items = []
-    for row in read_jsonl(CANDIDATE_DIR / f"{slug_of(standard)}.jsonl"):
-        all_ids = [c for c, _ in row["candidates"]]
-        shown = [candidate_from_index_text(c, texts[c]) for c in all_ids[:K]]
-        prompt = build_prompt(row["query_text"], shown)
-        key = cache_key(provider, model, prompt, PROMPT_VERSION)
-        items.append(
-            {
-                "standard": standard,
-                "row": row,
-                "all_ids": all_ids,
-                "shown_ids": all_ids[:K],
-                "prompt": prompt,
-                "path": cache_path(CACHE_DIR / provider / model_slug(model), key),
-            }
-        )
-    return items
+    rows = read_jsonl(CANDIDATE_DIR / f"{slug_of(standard)}.jsonl")
+    return [make_item(standard, row, texts, provider, model) for row in rows]
 
 
 def print_plan(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -142,6 +157,9 @@ def make_calls(
             "provider": provider,
             "model": model,
             "prompt_version": PROMPT_VERSION,
+            "prompt_template_sha256": prompt_template_sha(),
+            "settings": SETTINGS,
+            "labels": item["labels"],  # letter -> cre_id; for audit, never sent to the LLM
             "case_id": item["row"]["case_id"],
             "answered_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
@@ -151,11 +169,15 @@ def make_calls(
 
 
 def judge_case(item: dict[str, Any]) -> dict[str, Any]:
-    """Final order, #1 judgement and failure reason for one case, from its cached answer."""
+    """Final order, #1 judgement and failure reason for one case, from its cached answer.
+
+    The answer names candidates by letter; item["labels"] turns letters back into ids.
+    A malformed answer keeps the retriever order and has no #1 judgement (never accepted).
+    """
     record = read_cached(item["path"])
     if record is None:
         raise SystemExit(f"{item['row']['case_id']} has no cached answer")
-    failure = record["parsing_error"] or check_judgements(record["parsed"], item["shown_ids"])
+    failure = record["parsing_error"] or check_judgements(record["parsed"], list(item["labels"]))
     retriever = {c: float(s) for c, s in item["row"]["candidates"]}
     if failure:  # keeps the retriever order and is never auto-accepted
         return {
@@ -163,7 +185,7 @@ def judge_case(item: dict[str, Any]) -> dict[str, Any]:
             "top": None,
             "failure": failure,
         }
-    judgements = record["parsed"]["judgements"]
+    judgements = with_cre_ids(record["parsed"]["judgements"], item["labels"])
     order = order_by_verdict(item["all_ids"], judgements)
     confidence = {j["cre_id"]: float(j["confidence"]) for j in judgements}
     return {
@@ -176,8 +198,10 @@ def judge_case(item: dict[str, Any]) -> dict[str, Any]:
 def threshold_rows(judged: list[tuple[dict[str, Any], bool]]) -> list[dict[str, Any]]:
     """Coverage and precision of auto-accept at every grid threshold (combined DEV).
 
-    judged: (case judgement, is the #1 a gold topic) per case. Precision CI: percentile
-    bootstrap over the accepted cases (same resamples and seed as every other CI).
+    judged: (case judgement, is the #1 a gold topic) per case, for ALL DEV cases. Accepted:
+    the #1's confidence >= threshold (malformed answers never). Precision = correct
+    accepted / accepted, with a percentile-bootstrap CI over the accepted cases (same
+    resamples and seed as every other CI). Coverage = accepted / all DEV cases.
     """
     rows = []
     for threshold in THRESHOLD_GRID:
@@ -233,9 +257,10 @@ def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> N
             "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
             "llm_provider": provider,
             "llm_model": model,
-            "llm_temperature": 0.0,
+            "llm_temperature": TEMPERATURE,
             "llm_fallback": "off",
             "prompt_version": PROMPT_VERSION,
+            "prompt_template_sha256": prompt_template_sha(),
             "prompts_sha256": prompts_sha,
             "verifier_k": K,
             "verifier_failures": n_failed,
@@ -248,27 +273,48 @@ def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> N
         log_dev_trial(config.RESULTS_DIR, result)
         print(f"{name}: recall@5 {result['metrics']['recall@5']:.4f}")
 
+    report = threshold_report(judged_all, failures, provider, model, token_totals(items))
+    out = threshold_file(model)
+    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({k: report[k] for k in ("grid", "chosen_threshold")}, indent=2))
+    print(f"malformed answers: {report['malformed_answers']} of {report['n_cases']}")
+    if report["chosen_threshold"] is None:
+        print(f"NO threshold reaches a precision CI lower bound of {PRECISION_TARGET}.")
+
+
+def threshold_report(
+    judged_all: list[tuple[dict[str, Any], bool]],
+    failures: list[dict[str, Any]],
+    provider: str,
+    model: str,
+    tokens: dict[str, int],
+) -> dict[str, Any]:
+    """The combined-DEV confidence-threshold report: grid, chosen threshold, failures.
+
+    The rule text states the owner's auto-accept definition, so the JSON explains itself.
+    """
     rows = threshold_rows(judged_all)
-    chosen = choose_threshold(rows, PRECISION_TARGET)
-    report = {
+    return {
         "set": "combined DEV",
         "n_cases": len(judged_all),
         "llm_provider": provider,
         "llm_model": model,
         "prompt_version": PROMPT_VERSION,
-        "rule": "lowest threshold whose auto-accept precision 95% CI lower bound >= "
-        f"{PRECISION_TARGET}; coverage always reported; target never lowered",
+        "prompt_template_sha256": prompt_template_sha(),
+        "rule": "auto-accept = the #1 after verification has confidence >= threshold, "
+        "whatever its verdict; it is correct if it is one of the case's gold topics; a "
+        "malformed answer is never accepted. Precision = correct accepted / accepted (95% "
+        "CI: percentile bootstrap over the accepted cases); coverage = accepted / all "
+        f"{len(judged_all)} DEV cases. Chosen threshold = the lowest in the grid whose "
+        f"precision 95% CI lower bound >= {PRECISION_TARGET}; coverage always reported; "
+        "target never lowered",
         "precision_target": PRECISION_TARGET,
         "grid": rows,
-        "chosen_threshold": chosen,
+        "chosen_threshold": choose_threshold(rows, PRECISION_TARGET),
         "verifier_failures": failures,
-        "tokens": token_totals(items),
+        "malformed_answers": len(failures),
+        "tokens": tokens,
     }
-    out = threshold_file(model)
-    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("grid", "chosen_threshold")}, indent=2))
-    if chosen is None:
-        print(f"NO threshold reaches a precision CI lower bound of {PRECISION_TARGET}.")
 
 
 def token_totals(items: list[dict[str, Any]]) -> dict[str, int]:
@@ -295,7 +341,10 @@ def main() -> int:
     provider, model = args.provider, MODELS[args.provider]
 
     items = [it for s in STANDARDS for it in build_items(s, provider, model)]
-    print(f"provider {provider}, model {model}, prompt {PROMPT_VERSION}, K={K}")
+    print(
+        f"provider {provider}, model {model}, prompt {PROMPT_VERSION} (wording+schema "
+        f"sha256 {prompt_template_sha()[:12]}), settings {SETTINGS}"
+    )
     todo = print_plan(items)
     if args.dry_run:
         print(

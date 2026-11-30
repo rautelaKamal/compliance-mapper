@@ -1,10 +1,11 @@
 # LLM verifier (week 2, step 4): design as built
 
-Status (2026-11-30): **implemented and tested with fakes; no API call has been made.**
+Status (2026-11-30): **no API call has been made**; the code is tested with fakes only.
 The owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
 settings are pre-declared as **step 4** in `docs/ABLATION.md` (from
-`scripts/make_ablation.py`) before any real run. The first real run waits for the owner
-to confirm the keys are in `.env`.
+`scripts/make_ablation.py`) before any real run. Before any call, the declaration was
+amended to prompt `v2` (see "Changes from the first plan"). The first real run waits for
+the owner to confirm the keys are in `.env`.
 
 ## What it does
 
@@ -23,32 +24,46 @@ things:
 
 - **The query**, as in the eval: NIST title + OSCAL statement; ISO 27001 and CWE titles.
 - **The candidates:** step 1b's top 10, from the cached candidates
-  (`data/processed/candidates/step1b/`, the lists step 3 also used). Each is shown as
-  id + name + "linked text", which is the topic's index text with the case's standard
-  held out. That text is already capped at 2,000 characters by `topic_text`, and is not
-  cut further.
+  (`data/processed/candidates/step1b/`, the lists step 3 also used), in retriever order
+  and labelled **A–J**. Each is shown as topic text only: the topic name + the linked
+  texts of other standards, with the case's standard held out. That text is already
+  capped at 2,000 characters by `topic_text`, and is not cut further.
+- **No ids (prompt `v2`):** no CRE id, and nothing that is only an identifier of the
+  candidate, is sent. The model sees letters only. The code keeps the letter-to-topic
+  mapping, maps the answer's letters back to topics, and never sends the mapping.
 - **Never sent:** gold labels, any other text of the held-out standard, anything personal.
   Free-tier inputs are "used to improve our products" (Google's pricing page); only public
   OpenCRE and standard text is sent.
 - **Leakage caveat:** the LLM may have seen OpenCRE's mappings or the standards in
-  pre-training. The held-out index cannot control that, so the caveat is stated with the
-  results.
+  pre-training. The held-out index cannot control that, and hiding the ids does not
+  remove it: Gemini may have seen OpenCRE data in training, so some memorization risk
+  remains. The caveat is stated with the results.
 
 ## Answer and checks (`compliance_mapper/verifier.py`, pure functions)
 
-- **Structured output:** a Pydantic `Verification` holding one `Judgement {cre_id,
-  verdict: match | related | no_match, confidence 0–1}` per candidate.
-- **`check_judgements`:** every candidate must be judged exactly once, with no other ids.
-  Otherwise the case is a **verifier failure**: it keeps the retriever order, is never
-  auto-accepted, and is counted in the results.
+- **Structured output:** a Pydantic `Verification` holding one judgement per shown
+  candidate: its letter label (A–J), a verdict (match | related | no_match) and a
+  confidence 0–1.
+- **`check_judgements`:** an answer that does not judge every shown candidate exactly once
+  is a **malformed answer**. The case keeps the retriever order, is never auto-accepted,
+  and the number of malformed answers is reported.
 - **`order_by_verdict`:** sorts by verdict (match, related, no_match), then confidence,
   then retriever rank; candidates 11–50 follow in retriever order. Re-ordering only the
   top 10 can reach at most step 1b's recall@10, which the dry run prints as the ceiling.
-- **Threshold:** auto-accept if the #1 is `match` with confidence ≥ t. Grid
-  t ∈ {0.5, 0.6, 0.7, 0.8, 0.9}. **t = the lowest value whose auto-accept precision on
-  combined DEV has a 95% CI lower bound ≥ 0.70** (precision CI: percentile bootstrap over
-  the accepted cases). Coverage (auto-accepted vs sent to review) is always shown. If no
-  t reaches 0.70, that is the result, and the target is not lowered.
+- **Auto-accept, precision, coverage:** per case, the top-1 after verification is
+  auto-accepted if its confidence ≥ threshold (there is no verdict condition); it counts
+  as correct if it is in that case's gold set.
+  - **Precision** = correct auto-accepted cases / auto-accepted cases, with a 95% bootstrap
+    CI (percentile bootstrap over the accepted cases).
+  - **Coverage** = auto-accepted cases / all 254 DEV cases.
+  - Malformed answers count as not accepted, and their number is reported.
+- **Threshold:** grid t ∈ {0.5, 0.6, 0.7, 0.8, 0.9}. **t = the lowest value whose
+  precision on combined DEV has a 95% CI lower bound ≥ 0.70**, with coverage shown next
+  to it. If no t reaches 0.70, the threshold is reported as none, and the target is not
+  lowered.
+- **Optimism:** the threshold is chosen and measured on the same DEV cases, so DEV
+  precision at the chosen threshold is optimistic. The locked TEST half, scored once at
+  the end of the project, gives the honest number.
 
 ## Calls (`compliance_mapper/llm_client.py`, the only file that uses LangChain)
 
@@ -56,8 +71,15 @@ things:
   checked 2026-11-30), with temperature 0 and **no fallback** in scored runs. Groq
   (`openai/gpt-oss-120b`) is built for the live API later and not used in scored runs.
 - **Client retries are off** (`max_retries=0`), so every request is one call.
-- **Cache:** every answer is cached at `data/processed/llm_cache/<provider>/<model>/`
-  (gitignored), keyed by sha256 of provider + model + prompt + prompt version.
+- **Cache:** every answer is cached under `data/processed/llm_cache/<provider>/<model>/`
+  (gitignored). The key is made of:
+  - the provider and model;
+  - a hash of the prompt template (fixed wording + prompt version + output schema);
+  - a hash of the full rendered prompt;
+  - the candidate list in shown order (stored on disk only, never sent);
+  - the settings (temperature, K).
+
+  So any prompt change forces new calls; an old answer is never reused for a new prompt.
 - **Exact call count:** the run stops at the first API error and resumes from the cache,
   so a run makes at most one call per uncached case. That makes the dry run's count
   exact.
@@ -88,9 +110,20 @@ things:
 
 ## Changes from the first plan (2026-11-30)
 
+- **Prompt `v2`, before any call.** `v1` showed each candidate's CRE id. `v2` shows
+  neutral letters A–J and topic text only; the code maps letters back to topics. An id
+  carries no meaning for the task, and the model could recall it from training.
+- **The prompt does not name the catalogue.** `v1` began "topics of OWASP OpenCRE";
+  `v2` says only "a catalogue of security topics", so the model is not invited to recall
+  OpenCRE's published mappings.
+- **Auto-accept has no verdict condition.** `v1` needed the #1 to be `match`; now only its
+  confidence counts (confidence ≥ threshold).
+- **Fuller cache key.** It now covers the prompt template, the full rendered prompt, the
+  shown candidate list and the settings (see "Calls"), so a prompt change can never reuse
+  an old answer.
 - **No retry on an invalid answer.** At temperature 0 the same prompt would very likely give
   the same answer, and it would make the call count inexact. Invalid answers count as
-  verifier failures.
+  malformed answers.
 - **No automatic back-off on a rate limit.** The run stops and resumes from the cache, which
   keeps the number of calls exact.
 - **Groq temperature:** `langchain-groq` 1.2.1 replaces temperature 0 with 1e-8 (seen in a
@@ -99,11 +132,13 @@ things:
 ## Order of work
 
 1. Done: decisions, implementation and tests (no network), the step-4 declaration, and a
-   dry run (254 calls).
-2. The owner confirms the keys are in `.env` (after the ledger eval).
-3. Smoke test: `--max-calls 1`.
-4. The full run: `--max-calls 254`. Then the ablation row and the threshold table, logged
-   whatever the result.
+   dry run with prompt `v1` (254 calls).
+2. Done: prompt `v2`, the new auto-accept rule and the fuller cache key, with the
+   declaration amended to match; the dry run again (no calls), still 254 calls.
+3. The owner confirms the keys are in `.env` (after the ledger eval).
+4. Smoke test: `--max-calls 1`.
+5. The full run: `--max-calls 253` (254 calls in total with the smoke test). Then the
+   ablation row and the threshold table, logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review
 queue, FastAPI, LangSmith.

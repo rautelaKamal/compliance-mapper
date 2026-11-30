@@ -62,6 +62,11 @@ OpenCRE's data changes over time, so a fresh crawl can give slightly different c
 | `results/` | eval, embedding and leakage outputs (JSON) |
 | `docs/` | contracts, verified API facts, data summary, leakage report, results, beginner explainer |
 
+## Known limits
+
+- Gemini may have seen OpenCRE data in training, so some memorization risk remains for the
+  LLM verifier, even though the prompt shows no OpenCRE ids.
+
 ## Development
 
 ```bash

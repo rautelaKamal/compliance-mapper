@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from compliance_mapper.verifier import Verification
+from compliance_mapper.verifier import K, Verification
 
 # Pinned model ids. Gemini: listed as "Stable" and free of charge on the free tier on
 # Google's models and pricing pages (checked 2026-11-30). Groq: listed under production
@@ -22,12 +22,17 @@ from compliance_mapper.verifier import Verification
 MODELS = {"gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-120b"}
 KEY_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
 TIMEOUT_SECONDS = 120.0
+TEMPERATURE = 0.0
+# The settings that can change an answer, defined once. They are part of every cache key
+# (llm_cache.cache_key), so changing one forces new calls. Retries and the timeout do
+# not change an answer, so they are not in here.
+SETTINGS: dict[str, Any] = {"temperature": TEMPERATURE, "k": K}
 
 LlmCall = Callable[[str], dict[str, Any]]
 
 
 def make_chat_model(provider: str, model: str, api_key: str) -> Any:
-    """Build the LangChain chat model with an explicit key, temperature 0 and no retries.
+    """Build the LangChain chat model with an explicit key, TEMPERATURE (0) and no retries.
 
     Building it makes no network call.
     """
@@ -37,7 +42,7 @@ def make_chat_model(provider: str, model: str, api_key: str) -> Any:
         return ChatGoogleGenerativeAI(
             model=model,
             google_api_key=SecretStr(api_key),
-            temperature=0.0,
+            temperature=TEMPERATURE,
             max_retries=0,
             timeout=TIMEOUT_SECONDS,
         )
@@ -47,7 +52,7 @@ def make_chat_model(provider: str, model: str, api_key: str) -> Any:
         return ChatGroq(
             model=model,
             api_key=SecretStr(api_key),
-            temperature=0.0,
+            temperature=TEMPERATURE,
             max_retries=0,
             timeout=TIMEOUT_SECONDS,
         )

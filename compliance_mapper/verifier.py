@@ -7,28 +7,62 @@ network call lives in llm_client.py; tests use a fake call instead.
 
 Rules (docs/EVAL-RULES.md section 6, docs/VERIFIER-PLAN.md):
 - the candidates' text is the index text with the case's standard held out (no leakage);
-- every candidate must be judged exactly once, or the case is a "verifier failure" and
-  keeps the retriever order (never silently dropped);
-- auto-accept: the #1 after verification has verdict "match" and confidence >= threshold.
+- the LLM sees neutral labels "A".."J" and the topic text only, never a topic id: the
+  code keeps the label -> id map and never sends it;
+- every shown label must be judged exactly once, or the answer is malformed (a "verifier
+  failure"): the case keeps the retriever order and is never auto-accepted;
+- auto-accept: the #1 after verification has confidence >= threshold, whatever its verdict.
 """
 
+import hashlib
+import json
+import string
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 K = 10  # candidates judged per query: the retriever's top 10
-PROMPT_VERSION = "v1"  # change this whenever the prompt or schema text changes
+LABELS = string.ascii_uppercase[:K]  # "ABCDEFGHIJ": one neutral letter per shown candidate
+PROMPT_VERSION = "v2"  # v2: neutral labels instead of ids. Bump on any prompt/schema change.
 VERDICT_ORDER = {"match": 0, "related": 1, "no_match": 2}
 THRESHOLD_GRID = (0.5, 0.6, 0.7, 0.8, 0.9)
 PRECISION_TARGET = 0.70  # lower bound of the 95% CI must reach this (owner, 2026-11-30)
 
+# The fixed wording of the prompt. prompt_template_sha() hashes all of it, so any edit here
+# changes every cache key and forces new calls. {n}, {first}, {last}, {label} are filled in
+# by build_prompt.
+# The catalogue is not named: naming it would invite the model to recall its published
+# mappings instead of reading the texts (owner, 2026-11-30).
+PROMPT_INTRO = (
+    "You check whether a security requirement matches topics from a catalogue of "
+    "security topics that links the sections of many standards."
+)
+REQUIREMENT_HEADER = "Requirement:"
+CANDIDATES_HEADER = (
+    "{n} candidate topics, labelled {first} to {last} in the order a search engine ranked "
+    "them (the order may be wrong). Each shows the topic's name on its first line, then "
+    "text from other standards that experts linked to the topic:"
+)
+CANDIDATE_HEADER = "Candidate {label}:"
+TEXT_OPEN = "<<<"
+TEXT_CLOSE = ">>>"
+ANSWER_RULES = (
+    "For EVERY candidate, return exactly one judgement with:\n"
+    '- label: the candidate\'s letter, copied exactly (for example "A");\n'
+    '- verdict: "match" if the requirement is mainly about this topic (an expert would '
+    'link the requirement to it), "related" if it overlaps the topic but is not mainly '
+    'about it, "no_match" otherwise;\n'
+    "- confidence: your probability, from 0 to 1, that an expert would link the "
+    "requirement to this topic.\n"
+    "Return each of the {n} labels ({first} to {last}) exactly once, and no other labels."
+)
+
 
 class Judgement(BaseModel):
-    """The LLM's judgement of one candidate topic."""
+    """The LLM's judgement of one candidate topic, named by its letter (never its id)."""
 
-    cre_id: str = Field(description="the candidate's id, copied exactly")
+    label: str = Field(description='the candidate\'s letter, copied exactly (e.g. "A")')
     verdict: Literal["match", "related", "no_match"]
     confidence: float = Field(
         ge=0.0,
@@ -43,83 +77,101 @@ class Verification(BaseModel):
     judgements: list[Judgement]
 
 
-@dataclass(frozen=True)
-class Candidate:
-    """One topic shown to the LLM: id, name and the linked text of OTHER standards."""
+def prompt_template_sha() -> str:
+    """sha256 of the fixed prompt wording, the prompt version and the answer schema.
 
-    cre_id: str
-    name: str
-    linked_text: str
-
-
-def candidate_from_index_text(cre_id: str, index_text: str) -> Candidate:
-    """Split a topic's index text (name on the first line, then linked texts) in two.
-
-    The index text is built by topic_text.build_topic_text with the case's standard held
-    out, so nothing from the held-out standard reaches the LLM through a candidate.
+    Part of every cache key: editing any wording constant above or the schema (which is
+    sent to the model as the structured-output format) changes the key, so an old answer
+    is never reused for a new prompt, even if PROMPT_VERSION was not bumped.
     """
-    name, _, rest = index_text.partition("\n")
-    return Candidate(cre_id, name.strip(), rest.strip())
+    payload = json.dumps(
+        {
+            "prompt_version": PROMPT_VERSION,
+            "labels": LABELS,
+            "wording": [
+                PROMPT_INTRO,
+                REQUIREMENT_HEADER,
+                CANDIDATES_HEADER,
+                CANDIDATE_HEADER,
+                TEXT_OPEN,
+                TEXT_CLOSE,
+                ANSWER_RULES,
+            ],
+            "schema": Verification.model_json_schema(),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def build_prompt(query: str, candidates: Sequence[Candidate]) -> str:
-    """The full prompt for one query: task, requirement, numbered candidates, answer rules.
+def shown_labels(n: int) -> list[str]:
+    """The letters for n shown candidates: "A", "B", ... in the retriever's order."""
+    if not 1 <= n <= len(LABELS):
+        raise ValueError(f"can label 1 to {len(LABELS)} candidates, got {n}")
+    return list(LABELS[:n])
 
-    Candidates are shown in the retriever's order, and the prompt says that order may be
-    wrong. Text is fenced with <<< >>> so it reads as data, not instructions.
+
+def label_map(shown_ids: Sequence[str]) -> dict[str, str]:
+    """label -> cre_id for the shown candidates, in retriever order.
+
+    Only the code keeps this map; it is never sent to the LLM, which sees letters only.
     """
+    return dict(zip(shown_labels(len(shown_ids)), shown_ids, strict=True))
+
+
+def build_prompt(query: str, texts: Sequence[str]) -> str:
+    """The full prompt for one query: task, requirement, lettered candidates, answer rules.
+
+    texts are the candidates' index texts in the retriever's order (topic name on the
+    first line, then the linked texts, the case's standard held out), shown unchanged.
+    This function never receives a topic id, so it cannot put one in the prompt. Text is
+    fenced with <<< >>> so it reads as data, not instructions.
+    """
+    labels = shown_labels(len(texts))
+    fill = {"n": len(texts), "first": labels[0], "last": labels[-1]}
     lines = [
-        "You check whether a security requirement maps to topics of OWASP OpenCRE, a "
-        "catalogue of security topics that links the sections of many standards.",
+        PROMPT_INTRO,
         "",
-        "Requirement:",
-        "<<<",
+        REQUIREMENT_HEADER,
+        TEXT_OPEN,
         query.strip(),
-        ">>>",
+        TEXT_CLOSE,
         "",
-        f"{len(candidates)} candidate topics, in the order a search engine ranked them (the "
-        "order may be wrong). Each has an id, a name, and text from other standards that "
-        "experts linked to the topic:",
+        CANDIDATES_HEADER.format(**fill),
         "",
     ]
-    for i, c in enumerate(candidates, start=1):
-        lines += [
-            f"[{i}] id: {c.cre_id}",
-            f"name: {c.name}",
-            "linked text:",
-            "<<<",
-            c.linked_text or "(none)",
-            ">>>",
-            "",
-        ]
-    lines += [
-        "For EVERY candidate, return exactly one judgement with:",
-        "- cre_id: the candidate's id, copied exactly;",
-        '- verdict: "match" if the requirement is mainly about this topic (an expert would '
-        'link the requirement to it), "related" if it overlaps the topic but is not mainly '
-        'about it, "no_match" otherwise;',
-        "- confidence: your probability, from 0 to 1, that an expert would link the "
-        "requirement to this topic.",
-        f"Return each of the {len(candidates)} ids exactly once, and no other ids.",
-    ]
+    for label, text in zip(labels, texts, strict=True):
+        lines += [CANDIDATE_HEADER.format(label=label), TEXT_OPEN, text, TEXT_CLOSE, ""]
+    lines.append(ANSWER_RULES.format(**fill))
     return "\n".join(lines)
 
 
-def check_judgements(parsed: dict[str, Any] | None, candidate_ids: Sequence[str]) -> str | None:
-    """Why an answer is unusable, or None if it judges every candidate exactly once.
+def check_judgements(parsed: dict[str, Any] | None, labels: Sequence[str]) -> str | None:
+    """Why an answer is malformed, or None if it judges every shown label exactly once.
 
     Pydantic already checked the types, verdict values and the 0-1 confidence range.
     """
     if parsed is None:
         return "no parsed answer"
-    ids = [j["cre_id"] for j in parsed["judgements"]]
-    if len(ids) != len(set(ids)):
-        return "an id is judged twice"
-    if set(ids) != set(candidate_ids):
-        missing = sorted(set(candidate_ids) - set(ids))
-        extra = sorted(set(ids) - set(candidate_ids))
-        return f"ids do not match the candidates (missing {missing}, extra {extra})"
+    got = [j["label"] for j in parsed["judgements"]]
+    if len(got) != len(set(got)):
+        return "a label is judged twice"
+    if set(got) != set(labels):
+        missing = sorted(set(labels) - set(got))
+        extra = sorted(set(got) - set(labels))
+        return f"labels do not match the candidates (missing {missing}, extra {extra})"
     return None
+
+
+def with_cre_ids(
+    judgements: Sequence[dict[str, Any]], labels: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Each judgement plus the cre_id its letter stands for (only after check_judgements).
+
+    The LLM answers with letters; the label -> cre_id map turns them back into topics.
+    """
+    return [{**j, "cre_id": labels[j["label"]]} for j in judgements]
 
 
 def order_by_verdict(
@@ -127,8 +179,9 @@ def order_by_verdict(
 ) -> list[str]:
     """Re-order the judged candidates; keep every other candidate after them, in order.
 
-    Sort key: verdict (match, related, no_match), then confidence (highest first), then
-    the retriever's rank (so ties keep the retriever's order).
+    judgements carry a cre_id (see with_cre_ids). Sort key: verdict (match, related,
+    no_match), then confidence (highest first), then the retriever's rank (so ties keep
+    the retriever's order).
     """
     by_id = {j["cre_id"]: j for j in judgements}
     rank = {cre_id: i for i, cre_id in enumerate(retriever_ids)}
@@ -146,8 +199,11 @@ def top_judgement(order: Sequence[str], judgements: Sequence[dict[str, Any]]) ->
 
 
 def is_accepted(top: dict[str, Any] | None, threshold: float) -> bool:
-    """Auto-accept: the #1 is a "match" with confidence >= threshold. Failures never are."""
-    return top is not None and top["verdict"] == "match" and top["confidence"] >= threshold
+    """Auto-accept: the #1's confidence >= threshold, whatever its verdict (owner's rule).
+
+    top is None for a malformed answer, which is never auto-accepted.
+    """
+    return top is not None and top["confidence"] >= threshold
 
 
 def choose_threshold(rows: Sequence[dict[str, Any]], target: float) -> float | None:

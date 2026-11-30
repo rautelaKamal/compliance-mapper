@@ -52,7 +52,8 @@ def rank_of(case: dict[str, Any], cre_id: str) -> int | None:
 def first_gold(case: dict[str, Any]) -> str:
     """The gold topic that appears first in this case's list (the one that was the hit)."""
     ids = [r[0] for r in case["retrieved"]]
-    return next(c for c in ids if c in case["gold_cre_ids"])
+    gold: str = next(c for c in ids if c in case["gold_cre_ids"])
+    return gold
 
 
 def pushed_out(before: dict[str, Any], after: dict[str, Any]) -> bool:

@@ -68,6 +68,34 @@ def cut_pair(
     return q, t, PairCut(len(query_ids), len(q), len(topic_ids), len(t))
 
 
+def build_pair(
+    cls_id: int, sep_id: int, query_ids: Sequence[int], topic_ids: Sequence[int]
+) -> list[int]:
+    """Lay out one (query, topic) pair the way XLM-RoBERTa expects: <s> q </s></s> t </s>.
+
+    That is 4 special tokens, matching num_special_tokens_to_add(pair=True). The ids are
+    cut BEFORE this (cut_pair), so the layout never changes the truncation rule.
+    BgeReranker checks at load time that this equals the tokenizer's own pair encoding.
+    """
+    return [cls_id, *query_ids, sep_id, sep_id, *topic_ids, sep_id]
+
+
+def check_pair_layout(tokenizer: Any) -> None:
+    """Fail loudly unless build_pair gives exactly the tokenizer's own pair encoding.
+
+    tokenizer(query, topic) is the library's supported way to encode a pair; we compare
+    against it on a short sample (no truncation involved) so a tokenizer whose layout
+    differs can never be used silently.
+    """
+    query, topic = "verify the session", "Session management"
+    expected = tokenizer(query, topic)["input_ids"]
+    q = tokenizer(query, add_special_tokens=False)["input_ids"]
+    t = tokenizer(topic, add_special_tokens=False)["input_ids"]
+    built = build_pair(tokenizer.cls_token_id, tokenizer.sep_token_id, q, t)
+    if built != expected or tokenizer.num_special_tokens_to_add(pair=True) != 4:
+        raise RuntimeError(f"pair layout mismatch: built {built}, tokenizer {expected}")
+
+
 def rerank_order(
     candidates: Sequence[tuple[str, float]], scores: Sequence[float], top_n: int
 ) -> list[tuple[str, float]]:
@@ -108,7 +136,10 @@ class BgeReranker:
         ).to(self.device)
         self.model.eval()
         self.batch_size = batch_size
+        check_pair_layout(self.tokenizer)
         self.n_special = int(self.tokenizer.num_special_tokens_to_add(pair=True))
+        self.cls_id = int(self.tokenizer.cls_token_id)
+        self.sep_id = int(self.tokenizer.sep_token_id)
 
     def token_ids(self, text: str) -> list[int]:
         """Token ids of a text without special tokens."""
@@ -121,7 +152,7 @@ class BgeReranker:
         inputs, cuts = [], []
         for text in topic_texts:
             q, t, cut = cut_pair(query_ids, self.token_ids(text), self.n_special)
-            inputs.append(self.tokenizer.build_inputs_with_special_tokens(q, t))
+            inputs.append(build_pair(self.cls_id, self.sep_id, q, t))
             cuts.append(cut)
         scores: list[float] = []
         for start in range(0, len(inputs), self.batch_size):

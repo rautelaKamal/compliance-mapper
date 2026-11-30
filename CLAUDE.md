@@ -42,7 +42,8 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
 - **Explainable code**: the owner must be able to explain every line of the search and
   eval code in an interview. Small pure functions, no clever abstractions, no ORM, a
   plain-English docstring on each function saying what it does and why.
-- No model downloads in tests or CI (use the fake embedder).
+- No model-weight downloads in tests or CI (use the fake embedder). Exception: the
+  reranker-tokenizer test downloads tokenizer files only (`tests/test_rerank_tokenizer.py`).
 
 ## Leakage rules (most important)
 

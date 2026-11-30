@@ -25,8 +25,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv python install 3.12
-      # No --extra embed: CI never installs torch or downloads a model.
-      - run: uv sync --locked
+      # No --extra embed: CI never installs torch or downloads model weights. The
+      # `tokenizer` extra (transformers, no torch) lets the real reranker-tokenizer test
+      # run; it downloads tokenizer files only.
+      - run: uv sync --locked --extra tokenizer
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

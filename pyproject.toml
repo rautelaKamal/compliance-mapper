@@ -13,9 +13,13 @@ dependencies = [
 # Heavy (torch). Only needed to compute real embeddings; never installed in CI.
 embed = [
     "sentence-transformers>=6.3.0",
-    # Used directly by the reranker (compliance_mapper/rerank.py); already pulled in by
-    # sentence-transformers, listed so the direct import is explicit.
-    "transformers>=5.0",
+    # Used directly by the reranker (compliance_mapper/rerank.py). Pinned: tokenizer
+    # methods changed between versions (build_inputs_with_special_tokens is gone in 5.x).
+    "transformers==5.24.1",
+]
+# Tokenizer only (no torch): lets CI run the real reranker-tokenizer test.
+tokenizer = [
+    "transformers==5.24.1",
 ]
 
 [dependency-groups]

@@ -118,6 +118,9 @@ embed = [
     { name = "sentence-transformers" },
     { name = "transformers" },
 ]
+tokenizer = [
+    { name = "transformers" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -131,9 +134,10 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sentence-transformers", marker = "extra == 'embed'", specifier = ">=6.3.0" },
-    { name = "transformers", marker = "extra == 'embed'", specifier = ">=5.0" },
+    { name = "transformers", marker = "extra == 'embed'", specifier = "==5.24.1" },
+    { name = "transformers", marker = "extra == 'tokenizer'", specifier = "==5.24.1" },
 ]
-provides-extras = ["embed"]
+provides-extras = ["embed", "tokenizer"]
 
 [package.metadata.requires-dev]
 dev = [

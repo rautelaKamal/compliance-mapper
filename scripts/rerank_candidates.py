@@ -17,6 +17,7 @@ import argparse
 import json
 import statistics
 import time
+from datetime import datetime
 from typing import Any
 
 from compliance_mapper import config
@@ -60,6 +61,15 @@ def memory_gate() -> dict[str, float] | None:
     return mem
 
 
+def check_deadline(stop_at: str | None) -> None:
+    """Exit cleanly, before writing anything, once the local clock reaches stop_at (HH:MM).
+
+    Lets a run respect an outside time limit (e.g. the 13:30 IST no-heavy-runs window).
+    """
+    if stop_at is not None and datetime.now().strftime("%H:%M") >= stop_at:
+        raise SystemExit(f"STOP: reached --stop-at {stop_at}; no results were written")
+
+
 def topic_texts_for(standard: str) -> dict[str, str]:
     """Every topic's index text with `standard` held out (the same text the retriever saw)."""
     topics = read_topics(config.TOPICS_JSONL)
@@ -96,6 +106,11 @@ def main() -> int:
     """Gate, load the reranker, re-rank every standard's DEV candidates, write results."""
     parser = argparse.ArgumentParser(description="Re-rank cached candidates (step 3)")
     parser.add_argument("--top-n", type=int, default=50, help="candidates re-ranked per query")
+    parser.add_argument(
+        "--stop-at",
+        default=None,
+        help="local time HH:MM; stop cleanly (writing nothing) if reached, e.g. 13:25",
+    )
     args = parser.parse_args()
 
     gate = memory_gate()
@@ -111,11 +126,13 @@ def main() -> int:
     scored_texts: set[tuple[str, str]] = set()
     cut_queries: set[str] = set()
     run_names = []
+    finished: list[tuple[str, dict[str, Any]]] = []
     for standard in STANDARDS:
         rows = read_jsonl(CANDIDATE_DIR / f"{slug_of(standard)}.jsonl")
         texts = topic_texts_for(standard)
         reranked: dict[str, list[tuple[str, float]]] = {}
         for row in rows:
+            check_deadline(args.stop_at)
             candidates = [(c, float(s)) for c, s in row["candidates"]]
             head = candidates[: args.top_n]
             started = time.perf_counter()
@@ -159,12 +176,16 @@ def main() -> int:
             "max_length": MAX_LENGTH,
             "query_max_tokens": QUERY_MAX_TOKENS,
         }
-        result = run_eval(cases, search, standard, K_MAX, name, run_config)
+        finished.append((name, run_eval(cases, search, standard, K_MAX, name, run_config)))
+
+    # Written only now, after every standard is done: a run stopped by --stop-at leaves no
+    # partial result files and no dev-trials.log lines.
+    for name, result in finished:
         write_result(result, config.RESULTS_DIR / f"{name}.json")
         log_dev_trial(config.RESULTS_DIR, result)
         run_names.append(name)
         print(
-            f"{standard}: recall@5 {result['metrics']['recall@5']:.4f} "
+            f"{name}: recall@5 {result['metrics']['recall@5']:.4f} "
             f"CI {result['metrics_ci']['recall@5']} -> results/{name}.json"
         )
 

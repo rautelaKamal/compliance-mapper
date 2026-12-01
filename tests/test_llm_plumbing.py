@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import time
+import types
 from pathlib import Path
 from typing import Any
 
@@ -127,7 +128,7 @@ def test_cache_round_trip(tmp_path: Path) -> None:
     ("provider", "module", "field", "max_retries", "temperature"),
     [
         ("gemini", "langchain_google_genai", "google_api_key", 1, None),  # fixed sampling
-        ("groq", "langchain_groq", "groq_api_key", 0, 0.0),
+        ("groq", "langchain_groq", "groq_api_key", 0, 1e-8),  # langchain-groq: 0 -> 1e-8
     ],
 )
 def test_client_uses_the_explicit_key_even_if_the_shell_has_others(
@@ -273,11 +274,16 @@ class FakeStructured:
 
 
 class FakeChatModel:
-    """Stands in for the LangChain chat model."""
+    """Stands in for the LangChain chat model; keeps the structured-output options asked for."""
 
-    def with_structured_output(self, schema: Any, include_raw: bool) -> FakeStructured:
-        """Return the fake structured runnable."""
-        return FakeStructured()
+    def __init__(self, structured: Any = None) -> None:
+        self.options: dict[str, Any] | None = None
+        self.structured = structured or FakeStructured()
+
+    def with_structured_output(self, schema: Any, **options: Any) -> Any:
+        """Remember the options; return the fake structured runnable."""
+        self.options = options
+        return self.structured
 
 
 def test_call_record_keeps_json_safe_response_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -322,6 +328,8 @@ def run_make_calls(
     items: list[dict[str, Any]],
     max_calls: int,
     errors: dict[int, Exception] | None = None,
+    model: str = "m",
+    usage: dict[str, Any] | None = None,
 ) -> tuple[list[str], list[float]]:
     """Run make_calls with a fake key and a fake call; return the prompts sent and the waits.
 
@@ -336,14 +344,14 @@ def run_make_calls(
         sent.append(prompt)
         if len(sent) in scripted:
             raise scripted[len(sent)]
-        return {"parsed": {"judgements": []}, "parsing_error": None, "raw_text": "", "usage": None}
+        return {"parsed": {"judgements": []}, "parsing_error": None, "raw_text": "", "usage": usage}
 
     clear_blocked_env(monkeypatch)
     monkeypatch.setattr(env_file, "read_key", lambda name: "secret-123")
     monkeypatch.setattr(llm_client, "make_llm_call", lambda p, m, k: fake_call)
     monkeypatch.setattr(time, "sleep", waits.append)  # the script calls time.sleep
     args = argparse.Namespace(max_calls=max_calls, pause_seconds=0.0, stop_at=None)
-    verify_candidates.make_calls(items, "gemini", "m", args)
+    verify_candidates.make_calls(items, "groq", model, args)
     return sent, waits
 
 
@@ -422,7 +430,7 @@ def test_max_calls_rejects_negative_values_and_allows_zero(
 
 
 def test_provider_option_is_gone() -> None:
-    assert verify_candidates.SCORED_PROVIDER == "gemini"
+    assert verify_candidates.SCORED_PROVIDER == "groq"  # sixth amendment, 2026-12-02
     with pytest.raises(SystemExit):
         verify_candidates.parse_args(["--dry-run", "--provider", "groq"])
 
@@ -471,7 +479,7 @@ def test_main_dry_run_reads_no_key_and_builds_no_client(
     monkeypatch.setattr(llm_client, "make_llm_call", must_not_be_called)
     assert verify_candidates.main(["--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "provider gemini, model gemini-3.6-flash" in out
+    assert "provider groq, model openai/gpt-oss-120b" in out
     assert "API calls a full run would make: 3" in out and "Dry run: no call made." in out
     assert list(tmp_path.iterdir()) == []  # nothing cached, nothing written
 
@@ -503,6 +511,7 @@ def test_429_stops_at_once_without_retry(tmp_path: Path, monkeypatch: pytest.Mon
     message = str(stop.value)
     assert "0 answered calls + 1 failed request(s) (1 requests" in message
     assert "  429  X:0  -> stop" in message and "secret-123" not in message
+    assert "429 limit: unclear; retry-after: None s" in message  # no window named: stop
     assert not any(it["path"].exists() for it in items)
 
 
@@ -549,3 +558,196 @@ def test_status_code_from_attribute_cause_or_message() -> None:
     odd = RuntimeError("weird")
     odd.code = 7  # type: ignore[attr-defined]  # not an HTTP status: ignored
     assert verify_candidates.status_code(odd) is None
+
+
+# --- Groq as the scored model (sixth amendment, owner, 2026-12-02) -----------------------
+
+TPM_MESSAGE = (
+    "Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): "
+    "Limit 8000, Used 7000, Requested 2000."
+)
+TPD_MESSAGE = (
+    "Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): "
+    "Limit 200000, Used 199000, Requested 2500."
+)
+
+
+class FakeGroqError(Exception):
+    """Like the groq SDK's APIStatusError: int `.status_code`, text `.code`, `.response`."""
+
+    def __init__(self, status: int, message: str, retry_after: str | None = None) -> None:
+        body = f"{{'error': {{'message': '{message}'}}}}"
+        super().__init__(f"Error code: {status} - {body} secret-123")
+        self.status_code = status
+        self.code = "rate_limit_exceeded"  # text, not an int: must not hide status_code
+        headers = {"retry-after": retry_after} if retry_after is not None else {}
+        self.response = types.SimpleNamespace(headers=headers)
+
+
+def test_scored_model_is_groq_gpt_oss_120b() -> None:
+    assert verify_candidates.SCORED_PROVIDER == "groq"
+    assert llm_client.MODELS["groq"] == "openai/gpt-oss-120b"
+    assert verify_candidates.TOKENS_PER_MINUTE == {"openai/gpt-oss-120b": 8000}
+
+
+def test_groq_shell_variables_are_blocked() -> None:
+    groq = {"GROQ_BASE_URL", "GROQ_CUSTOM_HEADERS", "GROQ_API_BASE", "GROQ_PROXY"}
+    assert groq <= set(llm_client.BLOCKED_ENV_VARS)
+
+
+def test_status_code_reads_groq_errors() -> None:
+    assert verify_candidates.status_code(FakeGroqError(503, "over capacity")) == 503
+    assert verify_candidates.status_code(FakeGroqError(429, TPM_MESSAGE)) == 429
+    wrapped = RuntimeError("wrapped")
+    wrapped.__cause__ = FakeGroqError(504, "timeout")
+    assert verify_candidates.status_code(wrapped) == 504
+    assert verify_candidates.status_code(RuntimeError("Error code: 429 - {...}")) == 429
+
+
+@pytest.mark.parametrize(
+    ("message", "window"),
+    [
+        (TPM_MESSAGE, "minute"),
+        ("... requests per minute (RPM): Limit 30 ...", "minute"),
+        (TPD_MESSAGE, "day"),
+        ("... requests per day (RPD): Limit 1000 ...", "day"),
+        ("quota exceeded", None),
+    ],
+)
+def test_rate_limit_window(message: str, window: str | None) -> None:
+    assert verify_candidates.rate_limit_window(FakeGroqError(429, message)) == window
+
+
+def test_retry_after_seconds() -> None:
+    assert verify_candidates.retry_after_seconds(FakeGroqError(429, TPM_MESSAGE, "7")) == 7.0
+    assert verify_candidates.retry_after_seconds(FakeGroqError(429, TPM_MESSAGE)) is None
+    assert verify_candidates.retry_after_seconds(FakeGroqError(429, TPM_MESSAGE, "soon")) is None
+    wrapped = RuntimeError("wrapped")
+    wrapped.__cause__ = FakeGroqError(429, TPD_MESSAGE, "3600")
+    assert verify_candidates.retry_after_seconds(wrapped) == 3600.0
+
+
+def test_token_pause() -> None:
+    assert verify_candidates.token_pause(3600, 8000) == pytest.approx(30.0)  # 60*3600/7200
+    assert verify_candidates.token_pause(None, 8000) == 60.0  # no usage: a full minute
+    assert verify_candidates.token_pause(0, 8000) == 60.0
+    assert verify_candidates.token_pause(3600, None) == 0.0  # no known limit (Gemini)
+
+
+def test_calls_are_spaced_by_the_tokens_each_answer_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = items_for(tmp_path, 3)
+    _, waits = run_make_calls(
+        monkeypatch, items, 3, model="openai/gpt-oss-120b", usage={"total_tokens": 3600}
+    )
+    assert waits == [pytest.approx(30.0)] * 2  # before calls 2 and 3; never before call 1
+    _, waits = run_make_calls(monkeypatch, items_for(tmp_path / "b", 2), 2, model="m")
+    assert waits == [0.0]  # no token limit known for "m": only --pause-seconds (0 here)
+
+
+def test_per_minute_429_waits_retry_after_then_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    items = items_for(tmp_path, 1)
+    errors: dict[int, Exception] = {1: FakeGroqError(429, TPM_MESSAGE, "7")}
+    sent, waits = run_make_calls(monkeypatch, items, 1, errors=errors)
+    assert sent == ["p0", "p0"] and waits == [8.0]  # retry-after + 1 s, then the same case
+    out = capsys.readouterr().out
+    assert "answered calls: 1; requests: 2" in out and "  429  X:0  -> retry 1 of 3" in out
+
+
+def test_per_day_429_stops_with_its_retry_after(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = items_for(tmp_path, 2)
+    errors: dict[int, Exception] = {2: FakeGroqError(429, TPD_MESSAGE, "3600")}
+    with pytest.raises(SystemExit) as stop:
+        run_make_calls(monkeypatch, items, 2, errors=errors)
+    message = str(stop.value)
+    assert "1 answered calls + 1 failed request(s) (2 requests" in message
+    assert "429 limit: day; retry-after: 3600.0 s" in message
+    assert "  429  X:1  -> stop" in message and "secret-123" not in message
+    assert [it["path"].exists() for it in items] == [True, False]
+
+
+def test_groq_client_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("langchain_groq")
+    clear_blocked_env(monkeypatch)
+    model = llm_client.make_chat_model("groq", "openai/gpt-oss-120b", "repo-key")
+    # _default_params is private API (langchain-groq 1.2.1 pinned): what each request sends
+    params = model._default_params
+    assert params["max_tokens"] == llm_client.GROQ_MAX_TOKENS == 4000
+    assert params["temperature"] == 1e-8  # langchain-groq replaces 0 by 1e-8
+    assert params["reasoning_effort"] is None  # not set: Groq's default
+    assert llm_client.settings_for("openai/gpt-oss-120b") == {
+        "temperature": 1e-8,
+        "k": 10,
+        "max_tokens": 4000,
+        "reasoning_effort": None,
+        "structured_output": "json_schema, strict",
+    }
+
+
+def test_groq_structured_output_is_strict_json_schema(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("langchain_groq")
+    clear_blocked_env(monkeypatch)
+    options = llm_client.structured_output_options("groq")
+    assert options == {"method": "json_schema", "strict": True, "include_raw": True}
+    model = llm_client.make_chat_model("groq", "openai/gpt-oss-120b", "repo-key")
+    plain = {k: v for k, v in options.items() if k != "include_raw"}
+    # .first.kwargs is what langchain-groq 1.2.1 binds to every request
+    fmt = model.with_structured_output(verifier.Verification, **plain).first.kwargs[
+        "response_format"
+    ]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+    schema = fmt["json_schema"]["schema"]
+    assert schema["additionalProperties"] is False
+    item = schema["properties"]["judgements"]["items"]
+    assert item["additionalProperties"] is False
+    assert item["required"] == ["label", "verdict", "confidence"]
+    assert item["properties"]["label"]["enum"] == list(verifier.LABELS)
+
+
+def test_make_llm_call_asks_each_provider_for_its_structured_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for provider, expected in [
+        ("groq", {"method": "json_schema", "strict": True, "include_raw": True}),
+        ("gemini", {"include_raw": True}),
+    ]:
+        fake = FakeChatModel()
+        monkeypatch.setattr(llm_client, "make_chat_model", lambda p, m, k, fake=fake: fake)
+        llm_client.make_llm_call(provider, "m", "k")
+        assert fake.options == expected
+
+
+@pytest.mark.parametrize(
+    ("metadata", "truncated"),
+    [
+        ({"finish_reason": "length"}, True),
+        ({"finish_reason": "MAX_TOKENS"}, True),
+        ({"finish_reason": "stop"}, False),
+        ({"finish_reason": "STOP"}, False),
+        ({}, False),
+    ],
+)
+def test_truncation_error(metadata: dict[str, Any], truncated: bool) -> None:
+    assert (llm_client.truncation_error(metadata) is not None) == truncated
+
+
+def test_a_truncated_answer_is_malformed_even_if_it_parsed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class CutRaw(FakeRaw):
+        response_metadata = {"finish_reason": "length"}
+
+    class CutStructured(FakeStructured):
+        def invoke(self, prompt: str) -> dict[str, Any]:
+            return {**super().invoke(prompt), "raw": CutRaw()}
+
+    fake = FakeChatModel(CutStructured())
+    monkeypatch.setattr(llm_client, "make_chat_model", lambda p, m, k: fake)
+    record = llm_client.make_llm_call("groq", "m", "k")("prompt")
+    assert record["parsed"] is None
+    assert record["parsing_error"].startswith("truncated: finish reason 'length'")

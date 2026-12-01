@@ -145,8 +145,9 @@ at least 100 expert cases** (at least 200 in total).
   Coverage (the share auto-accepted vs sent to review) is always reported next to
   precision. If no threshold reaches 0.70, that is reported as the result; the target is
   not lowered.
-- **One model per reported number:** scored runs use one LLM; the Groq fallback is OFF in
-  scored runs. A fallback is allowed only in the live API later.
+- **One model per reported number:** scored runs use one LLM and no fallback (since
+  2026-12-02 that LLM is Groq `openai/gpt-oss-120b`; Gemini is not a fallback either). A
+  fallback is allowed only in the live API later.
 
 ## 7. Diagnostics (never the headline)
 
@@ -191,7 +192,8 @@ adopted step and vs the baseline (§6):
 1. Postgres full-text search + hand-written RRF hybrid.
 2. Near-miss diagnostic column.
 3. bge-reranker.
-4. LLM verifier (Gemini free tier; the Groq fallback is off in scored runs, §6), last.
+4. LLM verifier (one free-tier LLM, no fallback in scored runs, §6: Groq
+   `openai/gpt-oss-120b` since 2026-12-02, after the Gemini free-tier models failed), last.
 
 At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
 
@@ -252,3 +254,9 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
      ("confidence ≥ threshold", whatever the verdict) would have auto-accepted a
      confident "no match". Corrected before any call; tested by
      `tests/test_verifier.py::test_a_confident_non_match_is_never_auto_accepted`.
+- 2026-12-02 — owner decision, before anything in step 4 was scored (§6, §10): the scored
+  LLM of step 4 is **Groq `openai/gpt-oss-120b`**, not Gemini. Both Gemini free-tier
+  models were unusable (26 requests, 2 answers; every failed request is listed in step 4's
+  sixth amendment in `docs/ABLATION.md`). The rule itself is unchanged: one model per
+  reported number and no fallback in scored runs; Gemini is not used as a fallback. The 2
+  cached Gemini answers are kept but not used.

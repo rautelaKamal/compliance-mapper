@@ -1,14 +1,16 @@
 # LLM verifier (week 2, step 4): design as built
 
-Status (2026-12-01): **nothing is scored yet.** `gemini-3.8-flash` gave 2 answers in 22
-requests (20 failed with 503/504), so the owner switched the scored model to
-`gemini-3.6-flash` (fifth amendment); the 2 answers stay cached and are not used. The
-owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
+Status (2026-12-02): **nothing is scored yet.** Both Gemini free-tier models failed:
+`gemini-3.8-flash` gave 2 answers in 22 requests, and `gemini-3.6-flash` none in 4 (all
+24 failures were 503/504). So the owner made Groq `openai/gpt-oss-120b` the scored model
+(sixth amendment). The 2 Gemini answers stay cached and are not used. The owner's
+decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30 and 2026-12-02). The exact
 settings are pre-declared as **step 4** in `docs/ABLATION.md` (from
 `scripts/make_ablation.py`). The declaration was amended three times on 2026-11-30
 before any call (prompt `v2`; after a cold review; prompt `v3` and verdict `match` for
-auto-accept), a fourth time on 2026-11-30 (operational retry), and a fifth time on
-2026-12-01 (model switch and a 300 s timeout). See "Changes from the first plan".
+auto-accept), a fourth time on 2026-11-30 (operational retry), a fifth time on
+2026-12-01 (`gemini-3.6-flash`, a 300 s timeout) and a sixth time on 2026-12-02 (Groq).
+See "Changes from the first plan".
 
 ## What it does
 
@@ -91,34 +93,49 @@ things:
 
 ## Calls (`compliance_mapper/llm_client.py`, the only file that uses LangChain)
 
-- **Model:** `gemini-3.6-flash` (listed as Stable, and free of charge on the free tier,
-  checked 2026-12-01; fifth amendment, it replaced `gemini-3.8-flash`), with **no
-  fallback** in scored runs. `google-genai` is pinned at 3.6.1.
-- **No temperature for `gemini-3.6-flash`:** it uses fixed sampling.
-  `langchain-google-genai` 4.5.3 lists it among the models that "use fixed sampling
-  defaults and ignore custom sampling parameters" and removes temperature, top_k and
-  top_p from requests to it. So the client passes none (`llm_client.sent_temperature`),
-  and the cache key and records store `"temperature": null`. `gemini-3.8-flash` and Groq
-  still get temperature 0.
-- **Timeout: 300 s** per request (fifth amendment; it was 120 s). google-genai also sends
-  it to the server as the request's deadline, so a slower answer comes back as "504
-  DEADLINE_EXCEEDED". Not part of the cache key: it changes no prompt and no answer.
-- **Gemini only in scored runs:** `scripts.verify_candidates` has no `--provider` option.
-  Groq (`openai/gpt-oss-120b`) is built for the live API later and cannot be chosen for
-  a scored run.
-- **Exactly one request per call:** the Gemini client is built with `max_retries=1`. In
-  `langchain-google-genai` that means one request in total; `max_retries=0` would mean
-  the Google client's default of 5 retries.
+- **Model:** Groq `openai/gpt-oss-120b` (sixth amendment, 2026-12-02; not deprecated on
+  Groq's deprecations page, checked 2026-12-02), with **no fallback** in scored runs.
+  `langchain-groq` 1.2.1 and `groq` 1.7.0, locked in `uv.lock`. Before it:
+  `gemini-3.8-flash`, then `gemini-3.6-flash` (fifth amendment); both failed on the free
+  tier.
+- **Groq settings** (each in the cache key, `llm_client.settings_for`):
+  - temperature 0, which `langchain-groq` sends as 1e-8 (the records store 1e-8);
+  - reasoning effort not sent: Groq's default (its docs list low/medium/high for GPT-OSS
+    but do not state the default);
+  - output capped at **4,000 tokens** (`GROQ_MAX_TOKENS`; Groq's default is 1,024), so one
+    runaway answer cannot use up the minute's token budget. An answer cut off by the cap
+    (finish reason `length`) counts as malformed (`llm_client.truncation_error`);
+  - structured output in Groq's **strict JSON-schema mode** (constrained decoding, so the
+    reply always matches the schema). The Pydantic schema is unchanged; `langchain-groq`
+    adds `additionalProperties: false`.
+- **Gemini, kept for reference:** `gemini-3.6-flash` takes no temperature (fixed
+  sampling: `langchain-google-genai` 4.5.3 removes it from requests), so none is sent
+  and its records store `"temperature": null`; `gemini-3.8-flash` gets 0.
+- **Timeout: 300 s** per request (fifth amendment; it was 120 s). For Gemini, google-genai
+  also sends it to the server as the request's deadline ("504 DEADLINE_EXCEEDED"). Not
+  part of the cache key: it changes no prompt and no answer.
+- **One provider in scored runs:** `scripts.verify_candidates` has no `--provider`
+  option; `SCORED_PROVIDER` is `"groq"` (it was `"gemini"` before the sixth amendment).
+- **Exactly one request per call:** the Groq client is built with `max_retries=0` (the
+  groq SDK counts retries after the first request). The Gemini client was built with
+  `max_retries=1`: in `langchain-google-genai` that means one request in total.
+- **Rate limits and pacing (Groq):** Groq's rate-limits page (checked 2026-12-02) lists
+  30 requests/min, 1K requests/day, 8K tokens/min and 200K tokens/day for this model (the
+  organization's limits page is exact). Calls are at least 6 s apart and, after each
+  answer, wait 60 s × its total tokens / (0.9 × 8,000) (`token_pause`), so on average at
+  most 90% of the per-minute token limit is used.
 - **Locked backend:** a real run refuses to start, before reading the key or building
   the client, if any of these is set in the shell: `GOOGLE_GENAI_USE_VERTEXAI`,
   `GOOGLE_GENAI_USE_ENTERPRISE`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`,
   `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION`, `LANGSMITH_GATEWAY`,
   `LANGSMITH_TRACING`, `LANGSMITH_TRACING_V2`, `LANGCHAIN_TRACING`,
-  `LANGCHAIN_TRACING_V2` (`llm_client.BLOCKED_ENV_VARS`). So the shell cannot switch the
-  backend or the endpoint, or send the prompts to LangSmith. This refusal is the guard:
-  the client is also built with `vertexai=False`, but that alone does NOT stop the
-  switch, because the inner google-genai client reads `GOOGLE_GENAI_USE_VERTEXAI` itself
-  (checked offline on 4.5.3 / 3.6.1; a test pins it).
+  `LANGCHAIN_TRACING_V2`, and (sixth amendment) `GROQ_BASE_URL`, `GROQ_CUSTOM_HEADERS`,
+  `GROQ_API_BASE`, `GROQ_PROXY` (`llm_client.BLOCKED_ENV_VARS`). So the shell cannot
+  switch the backend or the endpoint, add headers or a proxy, or send the prompts to
+  LangSmith. For Gemini this refusal is the guard: the client is also built with
+  `vertexai=False`, but that alone does NOT stop the switch, because the inner
+  google-genai client reads `GOOGLE_GENAI_USE_VERTEXAI` itself (checked offline on
+  4.5.3 / 3.6.1; a test pins it).
 - **Cache:** every answer is cached under `data/processed/llm_cache/<provider>/<model>/`
   (gitignored), with the response metadata and the sha256 of the prompt. The key is made
   of:
@@ -127,7 +144,8 @@ things:
     patterns);
   - a hash of the full rendered prompt;
   - the candidate list in shown order (stored on disk only, never sent);
-  - the settings (temperature, K).
+  - the settings (temperature, K; for Groq also the output cap, reasoning effort and
+    strict mode).
 
   So any prompt change forces new calls; an old answer is never reused for a new prompt.
 - **Exact call count:** a full run from an empty cache needs exactly 254 answered calls
@@ -135,8 +153,10 @@ things:
 - **Failed requests (operational, fourth amendment):**
   - a temporary server error (**503 or 504**) is retried for the same case, up to 3
     times, after about 30, 60 and 120 s (±10% random jitter);
-  - a **429** rate limit, any other 4xx, or an error without a status code **stops the
-    run at once**;
+  - a **429** for a per-minute limit is retried the same way, after its `retry-after`
+    time (sixth amendment); a 429 for a per-day limit, or one that names no limit,
+    **stops the run at once** and the stop message gives the `retry-after` time;
+  - any other 4xx, or an error without a status code, **stops the run at once**;
   - a run also stops if its total requests reach **max-calls + 10** (hard cap);
   - every failed request is listed in the run summary (time, code, case).
 
@@ -148,11 +168,12 @@ things:
   - `--dry-run`: prints the call count, prompt sizes and the ceiling; makes no call.
   - `--max-calls N` (required for a real run): at most N calls. `--max-calls 1` is the
     smoke test; its answer is cached and reused by the full run.
-  - `--pause-seconds` (default 6) and `--stop-at HH:MM`.
+  - `--pause-seconds` (default 6; the minimum gap, `token_pause` can make it longer) and
+    `--stop-at HH:MM`.
 - **Results are written once,** only when all 254 cases have answers, and only after all
   three standards and the threshold report are computed: one result file per standard,
   dev-trials.log lines, and the threshold table
-  (`results/w2_dev_s4_verify-gemini-3.6-flash_threshold.json`, shown in ABLATION.md).
+  (`results/w2_dev_s4_verify-openai-gpt-oss-120b_threshold.json`, shown in ABLATION.md).
   The script refuses to re-score if step-4 results already exist, so dev-trials.log gets
   no duplicate lines.
 
@@ -161,7 +182,7 @@ things:
 | variable in `.env` | what |
 |---|---|
 | `GEMINI_API_KEY` | key from the NEW Google AI Studio project made for this repo only |
-| `GROQ_API_KEY` | the Groq key (not used in scored runs) |
+| `GROQ_API_KEY` | the Groq key (the scored model since the sixth amendment) |
 
 - **Read only from this repo's `.env` file** (`compliance_mapper/env_file.py`), never from
   the process environment, so a `GOOGLE_API_KEY` or `GEMINI_API_KEY` exported in the
@@ -237,7 +258,17 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
   left in the prompt. A run stopped by 503/504s or the request cap is resumed after 15
   minutes, at most 6 times; a 429 stops it until the daily reset (13:30 IST). Found while
   switching, before any `gemini-3.6-flash` call: it takes no temperature (fixed sampling,
-  see "Calls"), so none is sent and the records say so.
+  see "Calls"), so none is sent and the records say so (accepted by the owner).
+- **Sixth amendment (owner, 2026-12-02, before anything was scored):** the scored model
+  is Groq `openai/gpt-oss-120b`. `gemini-3.6-flash` also failed its smoke call (4
+  requests: 3 × 503, then a 504 at the 300 s deadline), so Gemini gave 2 answers in 26
+  requests in all. Prompt `v3`, the schema and the scoring are unchanged; the Gemini
+  answers stay cached and unused. New: the Groq settings, pacing and 429 rule under
+  "Calls" (temperature 0 sent as 1e-8, reasoning effort Groq's default, a 4,000-token
+  output cap with a cut-off answer counted as malformed, strict JSON-schema mode; calls
+  spaced by the tokens each answer used; a per-minute 429 retried after `retry-after`, a
+  per-day 429 stops the run until `retry-after`), and four more blocked shell variables.
+  Smoke call, `scripts.show_cached_answer --check`, then STOP for the owner's review.
 
 ## Order of work
 
@@ -255,12 +286,12 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
 7. Done: the smoke answer on `gemini-3.8-flash` (1 Dec), reviewed by the owner; the full
    run then stopped three times on 503/504 with one more answer (2 of 254).
 8. Done: the fifth amendment (model `gemini-3.6-flash`, timeout 300 s, smoke checks).
-9. Smoke call on `gemini-3.6-flash` (`--max-calls 1`), then
-   `scripts.show_cached_answer --check`. If a check fails, or the smoke call gets no
-   answer, stop and report (no third model). If all pass, the full run (`--max-calls
-   253`; 254 answered calls with the smoke call, plus every failed request, each
-   listed), resumed as in the fifth amendment. Then the ablation row and the threshold
-   table, logged whatever the result.
+9. Done: the smoke call on `gemini-3.6-flash` got no answer (3 × 503, 1 × 504).
+10. Done: the sixth amendment (Groq `openai/gpt-oss-120b`).
+11. Smoke call on Groq (`--max-calls 1`), then `scripts.show_cached_answer --check`, then
+    STOP: the owner reviews the answer, the tokens per call and the projected number of
+    days before the full run (`--max-calls 253`; 254 answered calls with the smoke
+    call). Then the ablation row and the threshold table, logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review
 queue, FastAPI, LangSmith.

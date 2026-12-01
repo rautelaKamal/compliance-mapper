@@ -78,10 +78,18 @@ from scripts.rerank_candidates import check_deadline, lookup_search, split_info,
 from scripts.run_eval import K_MAX, log_dev_trial
 
 CACHE_DIR = config.PROCESSED_DIR / "llm_cache"
-DEFAULT_PAUSE_SECONDS = 6.0  # between calls: at most 10 per minute
-# Scored runs use Gemini only, no fallback (owner, 2026-11-30). The Groq client stays in
-# llm_client.py for the live API later; it never makes a scored number.
-SCORED_PROVIDER = "gemini"
+DEFAULT_PAUSE_SECONDS = 6.0  # between calls at least: at most 10 per minute
+# Scored runs use ONE provider, no fallback (owner). Gemini until the sixth amendment;
+# both Gemini free-tier models failed, so since 2026-12-02 it is Groq (openai/gpt-oss-120b).
+SCORED_PROVIDER = "groq"
+# Groq free-tier limits for openai/gpt-oss-120b, from Groq's rate-limits page (checked
+# 2026-12-02): 30 requests/min, 1K requests/day, 8K tokens/min, 200K tokens/day. Calls are
+# spaced by the tokens each answer used (token_pause), so that on average at most
+# TPM_SHARE of the per-minute token limit is spent. No entry (Gemini): fixed pause only.
+TOKENS_PER_MINUTE = {"openai/gpt-oss-120b": 8000}
+TPM_SHARE = 0.9
+UNKNOWN_TOKENS_PAUSE = 60.0  # an answer without token usage: wait a full minute
+PER_MINUTE_FALLBACK_WAIT = 60.0  # a per-minute 429 without a retry-after header
 # Operational retry (owner, 2026-11-30): only a temporary server error is retried, for the
 # same case, with growing waits; it never changes a prompt, a score or the answered count.
 RETRY_CODES = (503, 504)
@@ -236,19 +244,74 @@ def print_id_stripping(items: list[dict[str, Any]]) -> None:
 def status_code(error: BaseException) -> int | None:
     """The HTTP status code of an API error, or None if it has none.
 
-    Gemini server errors (5xx) carry an int `.code`; LangChain re-raises client errors
-    (4xx) with the original error (which has `.code`) as `__cause__`, and the code is also
-    in the message ("... 429 RESOURCE_EXHAUSTED ..."). Checked in that order. Only values
+    Groq errors carry an int `.status_code` (their `.code` is a text such as
+    "rate_limit_exceeded"). Gemini server errors (5xx) carry an int `.code`; LangChain
+    re-raises Gemini client errors (4xx) with the original error (which has `.code`) as
+    `__cause__`. Both are looked for along the `__cause__` chain; then the message
+    ("... 429 RESOURCE_EXHAUSTED ..." or Groq's "Error code: 429 - ..."). Only values
     100-599 count. No code (e.g. a network error) -> None: never retried.
     """
     seen: BaseException | None = error
     while seen is not None:
-        code = getattr(seen, "code", None)
-        if isinstance(code, int) and 100 <= code <= 599:
-            return code
+        for name in ("status_code", "code"):
+            code = getattr(seen, name, None)
+            if isinstance(code, int) and 100 <= code <= 599:
+                return code
         seen = seen.__cause__
-    found = re.search(r"\b([1-5]\d\d) [A-Z_]{4,}", str(error))
+    text = str(error)
+    found = re.search(r"\b([1-5]\d\d) [A-Z_]{4,}", text) or re.search(
+        r"Error code: ([1-5]\d\d)\b", text
+    )
     return int(found.group(1)) if found else None
+
+
+def rate_limit_window(error: BaseException) -> str | None:
+    """For a 429: "day" or "minute", from the limit its message names; None if unclear.
+
+    Groq names the limit that was hit, e.g. "... on tokens per minute (TPM): Limit 8000,
+    Used 7000, Requested 2000 ...". A per-day limit is checked first, so a message naming
+    both counts as "day" (the run stops).
+    """
+    text = str(error)
+    if re.search(r"\((?:RPD|TPD)\)|per day", text):
+        return "day"
+    if re.search(r"\((?:RPM|TPM|ITPM|OTPM)\)|per minute", text):
+        return "minute"
+    return None
+
+
+def retry_after_seconds(error: BaseException) -> float | None:
+    """The `retry-after` header of a 429, in seconds, or None if there is none.
+
+    Groq sets it on every 429 (its rate-limits page). The groq SDK error keeps the HTTP
+    response as `.response`; it is looked for along the `__cause__` chain.
+    """
+    seen: BaseException | None = error
+    while seen is not None:
+        headers = getattr(getattr(seen, "response", None), "headers", None)
+        value = headers.get("retry-after") if headers is not None else None
+        if value is not None:
+            try:
+                return float(value)
+            except ValueError:
+                return None
+        seen = seen.__cause__
+    return None
+
+
+def token_pause(tokens: int | None, tokens_per_minute: int | None) -> float:
+    """Seconds to wait after an answer that used `tokens`, to stay under the minute limit.
+
+    Spending at most TPM_SHARE of the per-minute limit means waiting
+    60 s x tokens / (TPM_SHARE x limit), e.g. 3,600 tokens at 8K per minute -> 30 s.
+    No known limit (Gemini) -> 0 (the fixed --pause-seconds still applies). No token
+    count in the answer -> UNKNOWN_TOKENS_PAUSE (a full minute).
+    """
+    if tokens_per_minute is None:
+        return 0.0
+    if not tokens:
+        return UNKNOWN_TOKENS_PAUSE
+    return 60.0 * tokens / (TPM_SHARE * tokens_per_minute)
 
 
 def retry_wait(retry: int, rng: random.Random) -> float:
@@ -277,10 +340,13 @@ def make_calls(
     Refuses first, before reading the key or building the client, while a shell variable
     could redirect or copy the prompts (refuse_blocked_env). A request that fails with a
     temporary server error (503/504) is retried for the same case, up to 3 times, after
-    about 30, 60 and 120 s (operational only: same prompt, same scoring). Any other error
-    (429 rate limit, any other 4xx, no status code) stops the run at once. The run also
-    stops if the total number of requests reaches max_calls + EXTRA_REQUESTS. Every
-    answer received so far stays cached; every failed request is listed in the summary.
+    about 30, 60 and 120 s (operational only: same prompt, same scoring). A 429 for a
+    per-minute limit is retried the same way, after its retry-after time. Any other error
+    (a 429 for a per-day or unclear limit, any other 4xx, no status code) stops the run at
+    once; for a 429 the stop message gives the retry-after time. The run also stops if the
+    total number of requests reaches max_calls + EXTRA_REQUESTS. Calls are spaced by at
+    least --pause-seconds, and by token_pause for a model with a known per-minute token
+    limit. Every answer received so far stays cached; every failed request is listed.
     """
     from compliance_mapper.env_file import read_key
     from compliance_mapper.llm_client import KEY_NAMES, make_llm_call
@@ -293,6 +359,8 @@ def make_calls(
     made = 0
     requests = 0
     failures: list[dict[str, Any]] = []
+    tokens_per_minute = TOKENS_PER_MINUTE.get(model)
+    last_tokens: int | None = None
 
     def stop(reason: str) -> SystemExit:
         """The exception that ends the run, with the answered/failed counts and the list."""
@@ -305,7 +373,7 @@ def make_calls(
     for item in todo[: args.max_calls]:
         check_deadline(args.stop_at)
         if made:
-            time.sleep(args.pause_seconds)
+            time.sleep(max(args.pause_seconds, token_pause(last_tokens, tokens_per_minute)))
         case_id = item["row"]["case_id"]
         for retry in range(len(RETRY_WAITS) + 1):
             if requests >= request_cap:
@@ -317,7 +385,11 @@ def make_calls(
             except Exception as error:
                 code = status_code(error)
                 message = str(error).replace(api_key, "[key]")
-                will_retry = code in RETRY_CODES and retry < len(RETRY_WAITS)
+                window = rate_limit_window(error) if code == 429 else None
+                after = retry_after_seconds(error) if code == 429 else None
+                per_minute = window == "minute"
+                retryable = code in RETRY_CODES or per_minute
+                will_retry = retryable and retry < len(RETRY_WAITS)
                 failures.append(
                     {
                         "time": datetime.now().strftime("%H:%M:%S"),
@@ -329,11 +401,18 @@ def make_calls(
                     }
                 )
                 if not will_retry:
-                    raise stop(f"{type(error).__name__}: {message}") from None
-                wait = retry_wait(retry, rng)
+                    reason = f"{type(error).__name__}: {message}"
+                    if code == 429:
+                        reason += f"\n429 limit: {window or 'unclear'}; retry-after: {after} s"
+                    raise stop(reason) from None
+                if per_minute:
+                    wait = (after if after is not None else PER_MINUTE_FALLBACK_WAIT) + 1.0
+                else:
+                    wait = retry_wait(retry, rng)
                 print(f"{code} on {case_id}: waiting {wait:.0f} s, then retry {retry + 1}")
                 time.sleep(wait)
         made += 1
+        last_tokens = (response.get("usage") or {}).get("total_tokens")
         record = {
             **response,
             "provider": provider,
@@ -601,8 +680,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(
             f"API calls a full run would make: {len(todo)} (one per uncached case; client "
-            "retries off; a 503/504 is retried for the same case up to 3 times, any other "
-            "error stops the run; failed requests are listed). Dry run: no call made."
+            "retries off; a 503/504 or a per-minute 429 is retried for the same case up to 3"
+            " times, any other error stops the run; failed requests are listed). Dry run: no"
+            " call made."
         )
         return 0
     refuse_if_scored(model)  # before any call: answers for a scored run could not be scored

@@ -187,7 +187,7 @@ def scoring_items(tmp_path: Path) -> list[dict[str, Any]]:
     for i, standard in enumerate(STANDARDS):
         path = tmp_path / "cache" / f"{i}.json"
         answer = {"judgements": [j("A", "no_match", 0.1), j("B", "match", 0.9)]}
-        usage = {"input_tokens": 10, "output_tokens": 2}
+        usage = {"input_tokens": 10, "output_tokens": 2, "output_token_details": {"reasoning": 1}}
         write_cached(path, {"parsed": answer, "parsing_error": None, "usage": usage})
         items.append(
             {
@@ -233,7 +233,7 @@ def test_score_and_write_writes_everything_once_and_never_again(
     assert result["cases"][0]["retrieved"] == [["c2", 1.0], ["c1", 0.5]]
     report = json.loads(verify_candidates.threshold_file("m").read_text())
     assert report["precision_ci_method"] == "wilson" and report["n_cases"] == 3
-    assert report["tokens"] == {"input_tokens": 30, "output_tokens": 6}
+    assert report["tokens"] == {"input_tokens": 30, "output_tokens": 6, "thinking_tokens": 3}
 
     before = {p.name: p.read_bytes() for p in results_dir.iterdir()}
     with pytest.raises(SystemExit, match="already scored.*delete these files deliberately"):

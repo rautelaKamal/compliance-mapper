@@ -541,12 +541,19 @@ def threshold_report(
 
 
 def token_totals(items: list[dict[str, Any]]) -> dict[str, int]:
-    """Summed token usage over every cached answer, as reported by the provider."""
-    totals = {"input_tokens": 0, "output_tokens": 0}
+    """Summed token usage over every cached answer, as reported by the provider.
+
+    "thinking_tokens" is the part of the output the model spent on its own reasoning
+    (usage "output_token_details" -> "reasoning"; Gemini's thinking is on). It is already
+    included in "output_tokens".
+    """
+    totals = {"input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0}
     for item in items:
         usage = (read_cached(item["path"]) or {}).get("usage") or {}
-        for name in totals:
-            totals[name] += int(usage.get(name, 0))
+        totals["input_tokens"] += int(usage.get("input_tokens", 0))
+        totals["output_tokens"] += int(usage.get("output_tokens", 0))
+        details = usage.get("output_token_details") or {}
+        totals["thinking_tokens"] += int(details.get("reasoning", 0))
     return totals
 
 

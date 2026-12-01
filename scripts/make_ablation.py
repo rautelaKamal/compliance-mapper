@@ -444,7 +444,12 @@ def threshold_section() -> list[str]:
         "",
         chosen_line(r),
         f" Malformed answers: {malformed_count(r)} of {n}. Tokens reported by the "
-        f"provider: {r['tokens']['input_tokens']} in, {r['tokens']['output_tokens']} out.",
+        f"provider: {r['tokens']['input_tokens']} in, {r['tokens']['output_tokens']} out"
+        + (
+            f" (of which {r['tokens']['thinking_tokens']} thinking)."
+            if "thinking_tokens" in r["tokens"]
+            else "."
+        ),
         "",
         f"**Note:** {DEV_OPTIMISM_NOTE}",
         "",

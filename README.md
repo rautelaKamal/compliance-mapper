@@ -67,6 +67,9 @@ OpenCRE's data changes over time, so a fresh crawl can give slightly different c
 - Gemini may have seen OpenCRE data in training, so some memorization risk remains for the
   LLM verifier, even though the prompt shows no OpenCRE ids and no standards' section or
   control ids.
+- Gemini's thinking is on, so a fresh re-run of the LLM verifier may give slightly
+  different answers, even at temperature 0. The scored numbers come from the cached
+  answers (`data/processed/llm_cache/`), which a re-run of the same settings reuses.
 
 ## Development
 

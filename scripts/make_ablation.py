@@ -124,7 +124,7 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
     (
         "step 4",
         "2026-11-30",
-        "step 1b + LLM verifier (gemini-3.8-flash) re-orders the top 10 (pre-declared)",
+        "step 1b + LLM verifier (gemini-3.6-flash) re-orders the top 10 (pre-declared)",
         "LLM verifier on the last ADOPTED step, **step 1b** (step 3b was kept but not "
         "adopted). Amended on 2026-11-30, before any API call: prompt `v1` -> `v2` (letter "
         "labels, no ids), auto-accept without a verdict condition, and a cache key that "
@@ -142,15 +142,48 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
         "without a status code stops the run at once; `--max-calls` counts answers received, "
         "and a run also stops if its total requests reach max-calls + 10; every failed "
         "request is listed in the run summary (time, code, case). This does not touch the "
-        "prompts, the scoring or the 254 answered calls. For each DEV case, ONE call to "
-        "**Gemini `gemini-3.8-flash`** (listed as Stable and free of charge on the free tier "
-        "on Google's models and pricing pages, checked 2026-11-30) via LangChain "
+        "prompts, the scoring or the 254 answered calls. **Amended a fifth time on "
+        "2026-12-01, by the owner, before anything was scored: the scored model is switched "
+        "from `gemini-3.8-flash` to `gemini-3.6-flash`,** because gemini-3.8-flash was "
+        "unusable on the free tier: 2 answers out of 22 requests from 2026-11-30 to "
+        "2026-12-01. The 20 failed requests (IST; code): 30 Nov, smoke: about 17:49 503 and "
+        "about 17:52 503 (that version of the script did not print request times), 20:21:04 "
+        "503, 20:21:36 503, 20:22:37 503, 20:24:54 503; 1 Dec, smoke: 16:55:17 503, 16:55:50 "
+        "503, then the smoke answer (AC-11); 1 Dec, full run, attempt 1: 17:03:50 504, "
+        "17:04:23 503, 17:05:24 503, 17:07:25 503; attempt 2 (after one answer, AC-14): "
+        "17:20:39 504, 17:21:26 503, 17:24:32 504, 17:28:01 503; attempt 3: 17:38:20 503, "
+        "17:40:43 504, 17:43:23 503, 17:47:16 504 (15 x 503 'high demand', 5 x 504 "
+        "'deadline exceeded'). The 2 answers were seen but nothing was scored; they stay in "
+        "the cache (`data/processed/llm_cache/gemini/gemini-3.8-flash/`) and are not used: "
+        "every reported number comes from one model, so all 254 DEV cases are called on "
+        "gemini-3.6-flash. Same amendment, operational: the request timeout is raised from "
+        "120 s to **300 s** (google-genai also sends it to the server as the request's "
+        "deadline, and each of the five 504s came about 120 s after its request); like the "
+        "retries, it is not part of the cache key and changes no prompt and no scoring. "
+        "Found while switching, before any gemini-3.6-flash call: temperature 0 cannot be "
+        "set on gemini-3.6-flash. `langchain-google-genai` 4.5.3 lists it among the models "
+        "that 'use fixed sampling defaults and ignore custom sampling parameters' and removes"
+        " temperature, top_k and top_p from requests to it, so the client sends no "
+        "temperature for it and the cache key and records store temperature None (none "
+        "sent); gemini-3.8-flash and Groq still get temperature 0. A re-run can therefore "
+        "give different answers; the scored numbers come from the cached answers. A "
+        "smoke call on gemini-3.6-flash goes first; the full run starts only if its answer "
+        "passes four automated checks (`scripts.show_cached_answer --check`: the prompt's "
+        "sha256 matches the one stored with the answer, the answer is well-formed, all 10 "
+        "letters were shown and each judged exactly once, no id is left in the prompt). A run"
+        " stopped by 503/504s or the request cap is resumed from the cache after 15 minutes, "
+        "at most 6 times; a 429 stops it until the daily reset. For each DEV case, ONE call "
+        "to **Gemini `gemini-3.6-flash`** (listed as Stable and free of charge on the free "
+        "tier on Google's models and pricing pages, checked 2026-12-01) via LangChain "
         "(`langchain-google-genai` 4.5.3; `google-genai` pinned at 3.6.1) with Pydantic "
         "structured output (`Verification`: one judgement per shown candidate, with its "
         "letter label (an enum A-J in the output schema), a verdict match|related|no_match "
-        "and a confidence 0-1). Temperature 0. **Exactly one request per call:** the client "
+        "and a confidence 0-1). No temperature is sent: gemini-3.6-flash uses fixed sampling "
+        "(fifth amendment; the first four declared temperature 0). **Exactly one request per"
+        " call:** the client "
         "is built with `max_retries=1`, which in `langchain-google-genai` means one request "
-        "in total (0 would mean the Google client's default of 5 retries). **Gemini only, no "
+        "in total (0 would mean the Google client's default of 5 retries); timeout 300 s. "
+        "**Gemini only, no "
         "fallback** (one model per reported number): `scripts.verify_candidates` has no "
         "`--provider` option. The key is read only from this repo's `.env`. **Locked "
         "backend:** a real run refuses to start, before reading the key, if any of "
@@ -218,13 +251,13 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
         "may have seen OpenCRE's mappings or the standards in pre-training; the held-out "
         "index cannot control that, and hiding the ids does not remove it.",
         {
-            NIST: "w2_dev_s4_verify-gemini-3.8-flash_nist-800-53-v5",
-            ISO: "w2_dev_s4_verify-gemini-3.8-flash_iso-27001",
-            CWE: "w2_dev_s4_verify-gemini-3.8-flash_cwe",
+            NIST: "w2_dev_s4_verify-gemini-3.6-flash_nist-800-53-v5",
+            ISO: "w2_dev_s4_verify-gemini-3.6-flash_iso-27001",
+            CWE: "w2_dev_s4_verify-gemini-3.6-flash_cwe",
         },
     ),
 ]
-THRESHOLD_FILE = "w2_dev_s4_verify-gemini-3.8-flash_threshold.json"
+THRESHOLD_FILE = "w2_dev_s4_verify-gemini-3.6-flash_threshold.json"
 
 # Ideas written down for later. NOT declared and NOT run: each would need its own dated
 # declaration in DECLARED (with an exact rule) before anything is run.

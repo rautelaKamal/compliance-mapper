@@ -101,8 +101,8 @@ def test_item_key_changes_with_prompt_wording_schema_or_settings(
     monkeypatch.setattr(verifier.Verification, "model_json_schema", lambda: {"x": 1})
     schema = item_key()
     monkeypatch.undo()
-    settings = {**llm_client.SETTINGS, "temperature": 0.5}
-    monkeypatch.setattr(verify_candidates, "SETTINGS", settings)
+    settings = {**llm_client.settings_for("m"), "temperature": 0.5}
+    monkeypatch.setattr(verify_candidates, "settings_for", lambda model: settings)
     temperature = item_key()
     assert len({base, wording, schema, temperature}) == 4
 
@@ -124,14 +124,19 @@ def test_cache_round_trip(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("provider", "module", "field", "max_retries"),
+    ("provider", "module", "field", "max_retries", "temperature"),
     [
-        ("gemini", "langchain_google_genai", "google_api_key", 1),
-        ("groq", "langchain_groq", "groq_api_key", 0),
+        ("gemini", "langchain_google_genai", "google_api_key", 1, None),  # fixed sampling
+        ("groq", "langchain_groq", "groq_api_key", 0, 0.0),
     ],
 )
 def test_client_uses_the_explicit_key_even_if_the_shell_has_others(
-    provider: str, module: str, field: str, max_retries: int, monkeypatch: pytest.MonkeyPatch
+    provider: str,
+    module: str,
+    field: str,
+    max_retries: int,
+    temperature: float | None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip(module)
     clear_blocked_env(monkeypatch)
@@ -139,9 +144,12 @@ def test_client_uses_the_explicit_key_even_if_the_shell_has_others(
         monkeypatch.setenv(name, f"shell-{name}")
     model = llm_client.make_chat_model(provider, llm_client.MODELS[provider], "repo-key")
     assert getattr(model, field).get_secret_value() == "repo-key"
-    assert llm_client.SETTINGS["temperature"] == llm_client.TEMPERATURE == 0.0
-    # langchain-groq 1.2.1 replaces temperature 0 by 1e-8 when it builds the client.
-    assert model.temperature <= 1e-8
+    assert llm_client.settings_for(llm_client.MODELS[provider])["temperature"] == temperature
+    if temperature is None:
+        assert model.temperature is None  # none passed, none sent
+    else:
+        # langchain-groq 1.2.1 replaces temperature 0 by 1e-8 when it builds the client.
+        assert model.temperature <= 1e-8
     # "no retries", spelled the way each client means it (see llm_client.GEMINI_MAX_RETRIES)
     assert model.max_retries == max_retries
 
@@ -157,6 +165,41 @@ def test_gemini_sends_exactly_one_request_per_call(monkeypatch: pytest.MonkeyPat
     # are pinned in pyproject.toml; an upgrade that changes it fails this test.
     request = model._prepare_request([HumanMessage("x")])
     assert request["config"].http_options.retry_options.attempts == 1  # no retry
+
+
+def test_gemini_request_deadline_is_the_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Fifth amendment (operational): 300 s, in milliseconds in google-genai's HttpOptions;
+    # google-genai also sends it to the server as the request's deadline.
+    pytest.importorskip("langchain_google_genai")
+    from langchain_core.messages import HumanMessage
+
+    clear_blocked_env(monkeypatch)
+    model = llm_client.make_chat_model("gemini", llm_client.MODELS["gemini"], "repo-key")
+    request = model._prepare_request([HumanMessage("x")])
+    assert llm_client.TIMEOUT_SECONDS == 300.0
+    assert request["config"].http_options.timeout == 300_000
+
+
+@pytest.mark.parametrize(
+    ("model_id", "sent"), [("gemini-3.6-flash", None), ("gemini-3.8-flash", 0.0)]
+)
+def test_gemini_temperature_is_sent_only_where_the_model_takes_one(
+    model_id: str, sent: float | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # gemini-3.6-flash uses fixed sampling (fifth amendment): no temperature in the request
+    # and no "will be ignored" warning; gemini-3.8-flash still gets temperature 0.
+    pytest.importorskip("langchain_google_genai")
+    import warnings
+
+    from langchain_core.messages import HumanMessage
+
+    clear_blocked_env(monkeypatch)
+    model = llm_client.make_chat_model("gemini", model_id, "repo-key")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a dropped-parameter warning would fail the test
+        request = model._prepare_request([HumanMessage("x")])
+    assert request["config"].temperature == sent
+    assert llm_client.settings_for(model_id) == {"temperature": sent, "k": 10}
 
 
 def test_groq_sends_exactly_one_request_per_call() -> None:
@@ -325,7 +368,7 @@ def test_make_calls_never_exceeds_max_calls(
     record = read_cached(items[0]["path"])
     assert record is not None and record["case_id"] == "X:0"
     assert record["labels"] == {"A": "id-0"}  # the letter -> id map, kept for audit
-    assert record["settings"] == llm_client.SETTINGS
+    assert record["settings"] == llm_client.settings_for("m") == {"temperature": 0.0, "k": 10}
     assert record["prompt_template_sha256"] == verifier.prompt_template_sha()
     assert record["prompt_sha256"] == hashlib.sha256(b"p0").hexdigest()  # what was sent
 
@@ -428,7 +471,7 @@ def test_main_dry_run_reads_no_key_and_builds_no_client(
     monkeypatch.setattr(llm_client, "make_llm_call", must_not_be_called)
     assert verify_candidates.main(["--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "provider gemini, model gemini-3.8-flash" in out
+    assert "provider gemini, model gemini-3.6-flash" in out
     assert "API calls a full run would make: 3" in out and "Dry run: no call made." in out
     assert list(tmp_path.iterdir()) == []  # nothing cached, nothing written
 

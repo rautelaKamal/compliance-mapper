@@ -2,19 +2,32 @@
 
 Run: uv run python -m scripts.show_cached_answer            # every cached case (smoke test: 1)
      uv run python -m scripts.show_cached_answer --case "NIST 800-53 v5:AC-11 DEVICE LOCK"
+     uv run python -m scripts.show_cached_answer --check    # + the smoke checks; exit 1 on a fail
 
 For the owner's review of the smoke call: the exact prompt (rebuilt exactly as the run
 built it, and checked against the sha256 stored with the answer), the raw response text,
 the parsed answer with each letter mapped back to its topic, whether the answer is
 well-formed, the final order, and the response metadata and token usage.
+
+With --check it also runs the owner's automated smoke checks (smoke_checks) on every
+shown case and exits 1 unless at least one case is shown and every check passes. The
+overnight run starts the full run only after this passes (fifth amendment, 2026-12-01).
 """
 
 import argparse
 import json
+from typing import Any
 
 from compliance_mapper.llm_cache import read_cached, sha256_text
 from compliance_mapper.llm_client import MODELS
-from compliance_mapper.verifier import check_judgements, order_by_verdict, with_cre_ids
+from compliance_mapper.prompt_ids import strip_ids
+from compliance_mapper.verifier import (
+    LABELS,
+    K,
+    check_judgements,
+    order_by_verdict,
+    with_cre_ids,
+)
 from scripts.cache_candidates import STANDARDS
 from scripts.verify_candidates import SCORED_PROVIDER, build_items
 
@@ -53,13 +66,49 @@ def show(item: dict[str, object], record: dict[str, object]) -> None:
     print(json.dumps(record.get("usage"), sort_keys=True))
 
 
-def main() -> int:
-    """Show the requested cached case, or every cached case."""
+def smoke_checks(item: dict[str, Any], record: dict[str, Any]) -> list[tuple[str, bool]]:
+    """The owner's four automated checks of one cached answer, each as (check, passed).
+
+    1. The prompt rebuilt now has the sha256 stored with the answer (the answer is for
+       exactly this prompt).
+    2. The answer is well-formed: it parsed, and check_judgements finds nothing wrong.
+    3. All K (10) letters A-J were shown, and each was judged exactly once.
+    4. No section or control id is left anywhere in the rendered prompt: the id patterns
+       (compliance_mapper.prompt_ids) find nothing in it.
+    """
+    prompt = str(item["prompt"])
+    shown = sorted(item["labels"])
+    parsed = record.get("parsed")
+    answer = parsed if isinstance(parsed, dict) else None
+    judged = sorted(j["label"] for j in answer["judgements"]) if answer else []
+    _, ids_left = strip_ids(prompt)
+    return [
+        (
+            "prompt sha256 matches the stored one",
+            sha256_text(prompt) == record.get("prompt_sha256"),
+        ),
+        (
+            "answer well-formed",
+            record.get("parsing_error") is None and check_judgements(answer, shown) is None,
+        ),
+        (f"all {K} letters judged exactly once", shown == list(LABELS[:K]) == judged),
+        ("no ids in the prompt", ids_left == []),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Show the requested cached case, or every cached case; with --check, gate on checks."""
     parser = argparse.ArgumentParser(description="Show cached verifier answers (no calls)")
     parser.add_argument("--case", default=None, help="case id; default: every cached case")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="run the smoke checks; exit 1 unless a case is shown and all checks pass",
+    )
+    args = parser.parse_args(argv)
     model = MODELS[SCORED_PROVIDER]
     shown = 0
+    failed = 0
     for standard in STANDARDS:
         for item in build_items(standard, SCORED_PROVIDER, model):
             if args.case is not None and item["row"]["case_id"] != args.case:
@@ -68,8 +117,17 @@ def main() -> int:
             if record is not None:
                 show(item, record)
                 shown += 1
+                if args.check:
+                    checks = smoke_checks(item, record)
+                    for check, passed in checks:
+                        print(f"check {'PASS' if passed else 'FAIL'}: {check}")
+                    failed += not all(passed for _, passed in checks)
     print(f"\n{shown} cached case(s) shown")
-    return 0
+    if not args.check:
+        return 0
+    ok = shown > 0 and failed == 0
+    print(f"smoke checks: {'PASS' if ok else 'FAIL'} ({shown - failed} of {shown} case(s) pass)")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

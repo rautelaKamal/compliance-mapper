@@ -1,13 +1,14 @@
 # LLM verifier (week 2, step 4): design as built
 
-Status (2026-11-30): **no API call has been made**; the code is tested with fakes only.
-The owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
+Status (2026-12-01): **nothing is scored yet.** `gemini-3.8-flash` gave 2 answers in 22
+requests (20 failed with 503/504), so the owner switched the scored model to
+`gemini-3.6-flash` (fifth amendment); the 2 answers stay cached and are not used. The
+owner's decisions are in `docs/EVAL-RULES.md` (change log, 2026-11-30). The exact
 settings are pre-declared as **step 4** in `docs/ABLATION.md` (from
-`scripts/make_ablation.py`) before any real run. Before any call, the declaration was
-amended three times on 2026-11-30: to prompt `v2`; after a cold review; and by the owner
-(prompt `v3` strips standards' ids; auto-accept needs verdict `match`). See "Changes
-from the first plan". The first real run waits for the owner to confirm the keys are in
-`.env`.
+`scripts/make_ablation.py`). The declaration was amended three times on 2026-11-30
+before any call (prompt `v2`; after a cold review; prompt `v3` and verdict `match` for
+auto-accept), a fourth time on 2026-11-30 (operational retry), and a fifth time on
+2026-12-01 (model switch and a 300 s timeout). See "Changes from the first plan".
 
 ## What it does
 
@@ -90,9 +91,18 @@ things:
 
 ## Calls (`compliance_mapper/llm_client.py`, the only file that uses LangChain)
 
-- **Model:** `gemini-3.8-flash` (listed as Stable, and free of charge on the free tier,
-  checked 2026-11-30), with temperature 0 and **no fallback** in scored runs.
-  `google-genai` is pinned at 3.6.1.
+- **Model:** `gemini-3.6-flash` (listed as Stable, and free of charge on the free tier,
+  checked 2026-12-01; fifth amendment, it replaced `gemini-3.8-flash`), with **no
+  fallback** in scored runs. `google-genai` is pinned at 3.6.1.
+- **No temperature for `gemini-3.6-flash`:** it uses fixed sampling.
+  `langchain-google-genai` 4.5.3 lists it among the models that "use fixed sampling
+  defaults and ignore custom sampling parameters" and removes temperature, top_k and
+  top_p from requests to it. So the client passes none (`llm_client.sent_temperature`),
+  and the cache key and records store `"temperature": null`. `gemini-3.8-flash` and Groq
+  still get temperature 0.
+- **Timeout: 300 s** per request (fifth amendment; it was 120 s). google-genai also sends
+  it to the server as the request's deadline, so a slower answer comes back as "504
+  DEADLINE_EXCEEDED". Not part of the cache key: it changes no prompt and no answer.
 - **Gemini only in scored runs:** `scripts.verify_candidates` has no `--provider` option.
   Groq (`openai/gpt-oss-120b`) is built for the live API later and cannot be chosen for
   a scored run.
@@ -142,7 +152,7 @@ things:
 - **Results are written once,** only when all 254 cases have answers, and only after all
   three standards and the threshold report are computed: one result file per standard,
   dev-trials.log lines, and the threshold table
-  (`results/w2_dev_s4_verify-gemini-3.8-flash_threshold.json`, shown in ABLATION.md).
+  (`results/w2_dev_s4_verify-gemini-3.6-flash_threshold.json`, shown in ABLATION.md).
   The script refuses to re-score if step-4 results already exist, so dev-trials.log gets
   no duplicate lines.
 
@@ -178,7 +188,8 @@ things:
   an old answer.
 - **No retry on an invalid answer.** At temperature 0 the same prompt would very likely give
   the same answer, and it would make the call count inexact. Invalid answers count as
-  malformed answers.
+  malformed answers. (`gemini-3.6-flash` takes no temperature, so a retry might answer
+  differently; it is still not retried, so every case gets exactly one answer.)
 - **No automatic back-off on a rate limit.** A 429 stops the run, which resumes from the
   cache; only 503/504 are retried (fourth amendment).
 - **Groq temperature:** `langchain-groq` 1.2.1 replaces temperature 0 with 1e-8 (seen in a
@@ -213,6 +224,20 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
   (about 30/60/120 s), 429 and other errors still stop at once, total requests are capped
   at max-calls + 10, and failed requests are listed. No prompt, score or answered-call
   count changes.
+- **Fifth amendment (owner, 2026-12-01, before anything was scored):** the scored model
+  is `gemini-3.6-flash` instead of `gemini-3.8-flash`, which gave 2 answers in 22
+  requests on the free tier from 30 Nov to 1 Dec (15 × 503, 5 × 504; every failure, with
+  time and code, is listed in the step-4 declaration in ABLATION.md). The 2 answers were
+  seen but nothing was scored; they stay cached and are not used, because every reported
+  number comes from one model. Same amendment, operational: the timeout is 300 s instead
+  of 120 s (each 504 came about 120 s after its request). A smoke call on
+  `gemini-3.6-flash` goes first, and the full run starts only if
+  `scripts.show_cached_answer --check` passes: the prompt's sha256 matches the stored
+  one, the answer is well-formed, all 10 letters are judged exactly once, and no id is
+  left in the prompt. A run stopped by 503/504s or the request cap is resumed after 15
+  minutes, at most 6 times; a 429 stops it until the daily reset (13:30 IST). Found while
+  switching, before any `gemini-3.6-flash` call: it takes no temperature (fixed sampling,
+  see "Calls"), so none is sent and the records say so.
 
 ## Order of work
 
@@ -227,13 +252,15 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
 5. Done: the owner confirmed the keys are in `.env`; the smoke request failed twice with
    503 (high demand), so no answer yet.
 6. Done: the fourth amendment (operational retry on 503/504, request cap, failure list).
-7. Smoke test again at about 18:45: `--max-calls 1`, then STOP: the owner reviews that
-   case's exact prompt and raw response (`scripts/show_cached_answer.py`: ids stripped,
-   labels A–J, answer parsed) before the rest. If it is still 503 after the retries,
-   stop and report; the model is not switched without the owner.
-8. The full run: `--max-calls 253` (254 answered calls in total with the smoke test, plus
-   every failed request, each listed). Then the ablation row and the threshold table,
-   logged whatever the result.
+7. Done: the smoke answer on `gemini-3.8-flash` (1 Dec), reviewed by the owner; the full
+   run then stopped three times on 503/504 with one more answer (2 of 254).
+8. Done: the fifth amendment (model `gemini-3.6-flash`, timeout 300 s, smoke checks).
+9. Smoke call on `gemini-3.6-flash` (`--max-calls 1`), then
+   `scripts.show_cached_answer --check`. If a check fails, or the smoke call gets no
+   answer, stop and report (no third model). If all pass, the full run (`--max-calls
+   253`; 254 answered calls with the smoke call, plus every failed request, each
+   listed), resumed as in the fifth amendment. Then the ablation row and the threshold
+   table, logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review
 queue, FastAPI, LangSmith.

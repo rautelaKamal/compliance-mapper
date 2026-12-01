@@ -45,7 +45,12 @@ from compliance_mapper.llm_cache import (
     sha256_text,
     write_cached,
 )
-from compliance_mapper.llm_client import MODELS, SETTINGS, TEMPERATURE, blocked_env_vars_set
+from compliance_mapper.llm_client import (
+    MODELS,
+    blocked_env_vars_set,
+    sent_temperature,
+    settings_for,
+)
 from compliance_mapper.metrics import recall_at_k
 from compliance_mapper.prompt_ids import only_ids_removed, strip_ids
 from compliance_mapper.records import read_jsonl
@@ -153,7 +158,7 @@ def make_item(
     shown_ids = all_ids[:K]
     shown_texts = [texts[c] for c in shown_ids]
     prompt = build_prompt(row["query_text"], shown_texts)
-    key = cache_key(provider, model, prompt_template_sha(), prompt, shown_ids, SETTINGS)
+    key = cache_key(provider, model, prompt_template_sha(), prompt, shown_ids, settings_for(model))
     return {
         "standard": standard,
         "row": row,
@@ -336,7 +341,7 @@ def make_calls(
             "prompt_version": PROMPT_VERSION,
             "prompt_template_sha256": prompt_template_sha(),
             "prompt_sha256": sha256_text(item["prompt"]),  # which exact prompt was answered
-            "settings": SETTINGS,
+            "settings": settings_for(model),
             "labels": item["labels"],  # letter -> cre_id; for audit, never sent to the LLM
             "case_id": case_id,
             "answered_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -422,7 +427,7 @@ def run_config_for(
         "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
         "llm_provider": provider,
         "llm_model": model,
-        "llm_temperature": TEMPERATURE,
+        "llm_temperature": sent_temperature(model),  # None: none sent (fixed sampling)
         "llm_fallback": "off",
         "prompt_version": PROMPT_VERSION,
         "prompt_template_sha256": prompt_template_sha(),
@@ -590,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
     items = [it for s in STANDARDS for it in build_items(s, provider, model)]
     print(
         f"provider {provider}, model {model}, prompt {PROMPT_VERSION} (wording+schema "
-        f"sha256 {prompt_template_sha()[:12]}), settings {SETTINGS}"
+        f"sha256 {prompt_template_sha()[:12]}), settings {settings_for(model)}"
     )
     todo = print_plan(items)
     if args.dry_run:

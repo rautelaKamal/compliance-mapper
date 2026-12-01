@@ -67,8 +67,9 @@ things:
 - **`check_judgements`:** an answer that does not judge every shown candidate exactly once
   is a **malformed answer**. The case keeps the retriever order, is never auto-accepted,
   and the number of malformed answers is reported.
-- **`order_by_verdict`:** sorts by verdict (match, related, no_match), then confidence,
-  then retriever rank; candidates 11–50 follow in retriever order. Re-ordering only the
+- **`order_by_verdict`:** sorts by verdict (match, related, no_match); inside the
+  `match` group by confidence (seventh amendment); then by retriever rank, so related
+  and no_match keep the retriever's order; candidates 11–50 follow in retriever order. Re-ordering only the
   top 10 can reach at most step 1b's recall@10, which the dry run prints as the ceiling.
 - **Result files keep that final order.** Each case's candidates are written in the
   verified order above, and recall is scored on that order. (The first implementation
@@ -219,8 +220,8 @@ things:
 Second amendment, 2026-11-30, after a cold review and before any API call:
 
 - **(A) Final order in the result files.** Results are written in the verified order
-  (verdict, then confidence, then retriever rank). The scorer used to re-sort by raw
-  confidence.
+  (verdict, then confidence, then retriever rank; since the seventh amendment,
+  confidence only inside `match`). The scorer used to re-sort by raw confidence.
 - **(B) Locked backend.** A real run refuses to start if a shell variable could switch
   the backend or the endpoint, or turn on LangSmith (the list is under "Calls"). That
   refusal is the guard; `vertexai=False` is also set but is not enough on its own.
@@ -269,6 +270,21 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
   spaced by the tokens each answer used; a per-minute 429 retried after `retry-after`, a
   per-day 429 stops the run until `retry-after`), and four more blocked shell variables.
   Smoke call, `scripts.show_cached_answer --check`, then STOP for the owner's review.
+- **Seventh amendment (owner, 2026-12-02, after the Groq smoke answer, before any
+  further call):** inside the verdict order (match, related, no_match), confidence orders
+  only the `match` group; `related` and `no_match` keep step 1b's retriever order. The
+  smoke answer showed that `openai/gpt-oss-120b` reads confidence as how sure it is of its
+  own verdict (eight `no_match` at 0.85–0.95, "surely not"), so sorting `no_match` by
+  confidence would put the surest misses first; for `match` both readings agree. Prompt,
+  schema, cache and the auto-accept rule are unchanged. Tested on the smoke answer
+  (`tests/test_verifier.py::test_groq_smoke_answer_no_match_keeps_retriever_order`).
+- **Example of the auto-accept risk:** the Groq smoke call (NIST AC-11 DEVICE LOCK,
+  2026-12-02) answered `match` 0.95 for `065-782` "Ensure session timeout", while the
+  gold topic `470-731` "Minimize session life" is not among step 1b's 50 candidates. So
+  at any threshold up to 0.9 this case would be auto-accepted, and wrong. The threshold's
+  Wilson lower bound on all of DEV is what guards against this.
+
+**Seven declared amendments before the full run; see ABLATION.md.**
 
 ## Order of work
 
@@ -288,10 +304,12 @@ Second amendment, 2026-11-30, after a cold review and before any API call:
 8. Done: the fifth amendment (model `gemini-3.6-flash`, timeout 300 s, smoke checks).
 9. Done: the smoke call on `gemini-3.6-flash` got no answer (3 × 503, 1 × 504).
 10. Done: the sixth amendment (Groq `openai/gpt-oss-120b`).
-11. Smoke call on Groq (`--max-calls 1`), then `scripts.show_cached_answer --check`, then
-    STOP: the owner reviews the answer, the tokens per call and the projected number of
-    days before the full run (`--max-calls 253`; 254 answered calls with the smoke
-    call). Then the ablation row and the threshold table, logged whatever the result.
+11. Done: the Groq smoke call (answered on the first request, 1,833 tokens, the four
+    checks passed), reviewed by the owner.
+12. Done: the seventh amendment (confidence orders only the `match` group).
+13. The full run (`--max-calls 253`; 254 answered calls with the smoke call), in sessions
+    limited by Groq's 200K tokens per day; not between 13:30 and 15:30 IST on 2 Dec.
+    Then the ablation row and the threshold table, logged whatever the result.
 
 Not pulled forward (week 3): LangGraph, the query-rewrite retry, storing the review
 queue, FastAPI, LangSmith.

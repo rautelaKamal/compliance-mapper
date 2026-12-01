@@ -136,6 +136,41 @@ def test_order_by_verdict_then_confidence_then_retriever_rank() -> None:
     assert order == ["r3", "r4", "r2", "r1", "r5"]
 
 
+def test_confidence_orders_only_the_match_group() -> None:
+    # Seventh amendment: inside "match", higher confidence first; related and no_match
+    # keep the retriever's order whatever their confidence.
+    retriever = ["r1", "r2", "r3", "r4", "r5", "r6"]
+    labels = label_map(retriever)
+    answer = [
+        j("A", "no_match", 0.2),
+        j("B", "related", 0.3),
+        j("C", "match", 0.5),
+        j("D", "related", 0.9),  # higher than B, but B is earlier in the retriever
+        j("E", "match", 0.9),  # higher than C: first
+        j("F", "no_match", 0.99),  # "surely not": must NOT jump ahead of A
+    ]
+    order = order_by_verdict(retriever, with_cre_ids(answer, labels))
+    assert order == ["r5", "r3", "r2", "r4", "r1", "r6"]
+
+
+def test_groq_smoke_answer_no_match_keeps_retriever_order() -> None:
+    # The Groq smoke answer (NIST AC-11, 2026-12-02), letters A-J = retriever ranks 1-10.
+    retriever = [f"r{n}" for n in range(1, 13)]  # r11, r12: not shown (beyond K)
+    labels = label_map(retriever[:10])
+    verdicts = {"A": ("related", 0.6), "F": ("match", 0.95), "E": ("no_match", 0.85)}
+    confidences = {"B": 0.95, "C": 0.9, "D": 0.9, "G": 0.9, "H": 0.9, "I": 0.9, "J": 0.9}
+    answer = [
+        j(label, *verdicts.get(label, ("no_match", confidences.get(label, 0.0))))
+        for label in "ABCDEFGHIJ"
+    ]
+    order = order_by_verdict(retriever, with_cre_ids(answer, labels))
+    # match F, related A, then every no_match in retriever order, then the unshown ones.
+    # B stays #3 only because it is also the retriever's best no_match; E (no_match 0.85,
+    # retriever #5) moves up from #10 (old rule: no_match sorted by confidence) to #6.
+    assert order == ["r6", "r1", "r2", "r3", "r4", "r5", "r7", "r8", "r9", "r10", "r11", "r12"]
+    assert order.index("r5") == 5
+
+
 def test_accept_needs_match_and_confidence_at_or_above_threshold() -> None:
     assert is_accepted({"verdict": "match", "confidence": 0.7}, 0.7)
     assert not is_accepted({"verdict": "match", "confidence": 0.69}, 0.7)

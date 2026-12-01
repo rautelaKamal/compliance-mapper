@@ -205,15 +205,26 @@ def order_by_verdict(
     """Re-order the judged candidates; keep every other candidate after them, in order.
 
     judgements carry a cre_id (see with_cre_ids). Sort key: verdict (match, related,
-    no_match), then confidence (highest first), then the retriever's rank (so ties keep
-    the retriever's order).
+    no_match); inside the "match" group, confidence (highest first); then the retriever's
+    rank. So related and no_match candidates keep the retriever's order.
+
+    Seventh amendment (owner, 2026-12-02, before the full run): confidence used to order
+    every group. The scored model (Groq openai/gpt-oss-120b) reads confidence as how sure
+    it is of its own verdict ("no_match, 0.95" = surely not a match), not as the declared
+    "probability that an expert would link it", so sorting no_match by confidence would
+    put the surest misses first. For "match" both readings agree.
     """
     by_id = {j["cre_id"]: j for j in judgements}
     rank = {cre_id: i for i, cre_id in enumerate(retriever_ids)}
-    judged = [c for c in retriever_ids if c in by_id]
-    judged.sort(
-        key=lambda c: (VERDICT_ORDER[by_id[c]["verdict"]], -by_id[c]["confidence"], rank[c])
-    )
+
+    def key(cre_id: str) -> tuple[int, float, int]:
+        """(verdict group, minus confidence for a match else 0, retriever rank)."""
+        judgement = by_id[cre_id]
+        is_match = judgement["verdict"] == "match"
+        confidence = -float(judgement["confidence"]) if is_match else 0.0
+        return VERDICT_ORDER[judgement["verdict"]], confidence, rank[cre_id]
+
+    judged = sorted((c for c in retriever_ids if c in by_id), key=key)
     return judged + [c for c in retriever_ids if c not in by_id]
 
 

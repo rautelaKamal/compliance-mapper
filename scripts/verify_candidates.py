@@ -514,8 +514,9 @@ def run_config_for(
         "verifier_k": K,
         "verifier_failures": n_failed,
         "score_meaning": "1/(position+1) in the final order, a rank code, not a probability; "
-        "the final order is verdict, then confidence, then retriever rank for the judged top "
-        "10 (the rest after them in retriever order), or the retriever order for a verifier "
+        "the final order is verdict, then (inside match only) confidence, then retriever rank"
+        " for the judged top 10 (the rest after them in retriever order), or the retriever "
+        "order for a verifier "
         "failure. The LLM confidences are in the cache records (data/processed/llm_cache/)",
     }
 

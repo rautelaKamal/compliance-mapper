@@ -25,6 +25,12 @@ it.
 (`MAX_QUERY_CHARS`). A rule is a sentence or a short paragraph; the cap bounds the LLM
 prompt one request can cause.
 
+How a query is searched is the scored step 1b, unchanged (owner, 2026-12-03): the dense
+search reads the whole query, and the keyword (full-text) search reads **only its first
+line**. Step 1b was measured that way, because a NIST query is "title + newline +
+statement". A one-line rule is searched whole by both. For a rule over several lines, put
+its key words on the first line.
+
 `ReviewDecision` (checked when the body is parsed, so a bad one is a 422 before the
 workflow runs):
 

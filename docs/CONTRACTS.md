@@ -193,9 +193,9 @@ Rules:
   checked decision straight to the store, so nothing stays stuck in the queue.
 - `verifier_error` keeps only the error type and HTTP status of a provider error, never
   its message (it can name the account), because it is stored, returned and traced.
-- Not built yet, waiting for the owner's decision: the roadmap's "one query-rewrite retry"
-  before the human-review pause (CLAUDE.md, week 3). It would add an LLM call per
-  low-confidence query, and it is not measured on DEV.
+- The roadmap's "one query-rewrite retry" before the human-review pause (CLAUDE.md,
+  week 3) is **not built: unmeasured, adds an LLM call** (owner, 2026-12-03). It needs
+  an abstain signal first (README, future work).
 - `ReviewDecision`: `accept` confirms ids among the proposal's candidates; `reject` has
   no ids; `correct` names any existing topic ids. The workflow raises
   `InvalidDecisionError`, `UnknownThreadError` or `AlreadyDecidedError`.

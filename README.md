@@ -114,6 +114,17 @@ The LLM is Groq `openai/gpt-oss-120b` (the scored model), with `gemini-3.6-flash
 fallback in the live service only. Scored runs never use the fallback, the tracing or the
 live index.
 
+### Future work
+
+- **Improve retrieval recall@10.** The right topic is among the 10 candidates in only
+  about half of the DEV cases, and no re-ordering can fix a missing one
+  ([`docs/verifier-diagnosis.md`](docs/verifier-diagnosis.md)).
+- **Let the verifier say "none of these fit".** Without it, the model calls a candidate a
+  "match" even when no candidate is right (same page). Step 5 ("abstain") tests this on
+  DEV ([`docs/ABLATION.md`](docs/ABLATION.md)).
+- **Query-rewrite retry** (roadmap, week 3): not built, because it is unmeasured and adds
+  an LLM call. It needs the abstain signal first, to know when to retry.
+
 ## MCP server
 
 `compliance_mapper/mcp_server.py` lets an MCP client (Claude Desktop, Claude Code, …) use

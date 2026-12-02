@@ -20,7 +20,7 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from compliance_mapper.verifier import K, Verification
 
@@ -208,8 +208,13 @@ def structured_output_options(provider: str) -> dict[str, Any]:
     return {"include_raw": True}
 
 
-def make_llm_call(provider: str, model: str, api_key: str) -> LlmCall:
-    """A function prompt -> response record, using structured output (Verification).
+def make_llm_call(
+    provider: str, model: str, api_key: str, schema: type[BaseModel] = Verification
+) -> LlmCall:
+    """A function prompt -> response record, using structured output (schema).
+
+    schema is the answer format: Verification (prompt v3, step 4) by default, or
+    VerificationAbstain (prompt v4, step 5).
 
     The record keeps the parsed answer (or the parsing error), the raw text, the token
     usage and the provider's response metadata (finish reason, safety ratings, prompt
@@ -218,7 +223,7 @@ def make_llm_call(provider: str, model: str, api_key: str) -> LlmCall:
     is cached.
     """
     structured = make_chat_model(provider, model, api_key).with_structured_output(
-        Verification, **structured_output_options(provider)
+        schema, **structured_output_options(provider)
     )
 
     def call(prompt: str) -> dict[str, Any]:

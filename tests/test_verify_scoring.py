@@ -298,3 +298,76 @@ def test_ablation_says_when_no_threshold_reaches_the_target(
     assert "No threshold reaches a precision CI lower bound of 0.7" in text
     assert "| 0.5 | 1 | 1 | 0.5000 | 1.0000 [0.600, 1.000] |" in text
     assert "— (nothing accepted)" in text
+
+
+# ---- step 5 ("abstain", prompt v4) ----
+
+
+def abstain_items(tmp_path: Path, none_fits: list[bool]) -> list[dict[str, Any]]:
+    """scoring_items with a none_fit answer per case (case i gets none_fits[i])."""
+    items = scoring_items(tmp_path)
+    for item, none_fit in zip(items, none_fits, strict=True):
+        record = json.loads(item["path"].read_text())
+        record["parsed"]["none_fit"] = none_fit
+        write_cached(item["path"], record)
+    return items
+
+
+def test_step_5_writes_its_own_files_and_the_none_fit_table(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    step5 = verify_candidates.STEP5
+    items = abstain_items(tmp_path, [False, True, False])
+    verify_candidates.score_and_write(items, "gemini", "m", step5)
+    written = sorted(p.name for p in results_dir.iterdir())
+    assert written == sorted(
+        [*(p.name for p in verify_candidates.output_files("m", step5)), "dev-trials.log"]
+    )
+    results = [name for name in written if name != "dev-trials.log"]
+    assert results and all(name.startswith("w2_dev_s5_abstain-m_") for name in results)
+    result = json.loads(
+        (results_dir / f"{verify_candidates.run_name('m', 'CWE', step5)}.json").read_text()
+    )
+    assert result["config"]["prompt_version"] == "v4"
+    assert result["config"]["method"] == "hybrid+llm-verifier+abstain"
+    assert result["cases"][0]["retrieved"] == [["c2", 1.0], ["c1", 0.5]]  # step 4's order
+    report = json.loads(verify_candidates.threshold_file("m", step5).read_text())
+    assert report["step"] == "step 5" and report["rule"].startswith(
+        "auto-accept = none_fit is false"
+    )
+    # every case's gold (c2) was shown; the second case said none_fit: not accepted
+    assert report["grid"][0]["accepted"] == 2
+    table = report["none_fit"]
+    assert table["gold_in_top10"]["cases"] == 3 and table["gold_in_top10"]["none_fit_true"] == 1
+    assert table["gold_not_in_top10"] == {
+        "cases": 0, "none_fit_true": 0, "share": None, "share_ci": None,
+    }  # fmt: skip
+    assert table["none_fit_true_but_top1_match"] == 1  # its #1 is still a "match"
+
+
+def test_step_4_report_has_no_none_fit_table() -> None:
+    report = threshold_report([judged("match", 0.95, True)], [], "gemini", "m", TOKENS)
+    assert "none_fit" not in report and report["step"] == "step 4"
+
+
+def test_threshold_rows_drop_a_none_fit_case() -> None:
+    top = {"cre_id": "x", "verdict": "match", "confidence": 0.95}
+    cases = [({"top": top, "none_fit": True}, True), ({"top": top, "none_fit": False}, True)]
+    assert threshold_rows(cases)[0]["accepted"] == 1
+
+
+def test_ablation_shows_step_5_with_its_none_fit_table(tmp_path: Path, results_dir: Path) -> None:
+    step5 = verify_candidates.STEP5
+    verify_candidates.score_and_write(
+        abstain_items(tmp_path, [True, False, False]), "g", "m", step5
+    )
+    name = verify_candidates.threshold_file("m", step5).name
+    (results_dir / make_ablation.THRESHOLD_FILES["step 5"]).write_text(
+        (results_dir / name).read_text()
+    )
+    text = "\n".join(make_ablation.threshold_section("step 5"))
+    assert "## Step 5: confidence threshold (combined DEV)" in text
+    assert "auto-accepted** if `none_fit` is false AND its verdict" in text
+    assert "| a gold topic among the 10 candidates | 0.3333 [" in text and "(1/3) |" in text
+    assert "| no gold topic among the 10 candidates | — (no cases) |" in text
+    assert make_ablation.threshold_section("step 4") == []  # not written in this test

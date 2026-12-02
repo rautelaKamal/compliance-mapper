@@ -1,9 +1,10 @@
-"""Step 4: the LLM verifier judges step 1b's top 10 for every DEV case.
+"""Steps 4 and 5: the LLM verifier judges step 1b's top 10 for every DEV case.
 
 Run:
   uv run python -m scripts.verify_candidates --dry-run       # NO calls: exact call count
   uv run python -m scripts.verify_candidates --max-calls N   # at most N API calls (N >= 0;
                                                              # 0 = score a full cache)
+  add --step 5 for step 5 ("abstain", prompt v4); the default is step 4 (prompt v3)
 
 How it works:
 1. For each DEV case, take the cached step-1b candidates (data/processed/candidates/
@@ -19,7 +20,10 @@ How it works:
    scored are they written: one result file per standard (re-ordered lists, scored like
    every other run), dev-trials.log lines, and the confidence-threshold table for
    combined DEV (EVAL-RULES section 6). Existing step-4 outputs are never overwritten.
-Gemini only, one model per run; no fallback (owner, 2026-11-30).
+One model per run, no fallback (owner, 2026-11-30): Groq openai/gpt-oss-120b since the
+sixth amendment. Step 5 (owner, 2026-12-03) differs from step 4 only in its prompt (v4:
+one more instruction and the none_fit answer field) and in auto-accept (none_fit must be
+false); same model, settings, candidates and ranking.
 """
 
 import argparse
@@ -32,6 +36,7 @@ import statistics
 import time
 from collections import Counter
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -59,13 +64,15 @@ from compliance_mapper.verifier import (
     LABELS,
     PRECISION_TARGET,
     PROMPT_VERSION,
+    PROMPT_VERSION_ABSTAIN,
+    SCHEMAS,
     THRESHOLD_GRID,
     WILSON_Z,
     K,
     build_prompt,
     check_judgements,
     choose_threshold,
-    is_accepted,
+    is_auto_accepted,
     label_map,
     order_by_verdict,
     prompt_template_sha,
@@ -98,38 +105,53 @@ RETRY_JITTER = 0.10  # each wait is randomly 10% shorter or longer
 EXTRA_REQUESTS = 10  # hard cap on requests in one run = max-calls + this
 
 
+@dataclass(frozen=True)
+class Step:
+    """One pre-declared verifier step (docs/ABLATION.md): its prompt and its file names."""
+
+    label: str  # as in the ablation table, e.g. "step 4"
+    prompt_version: str  # verifier.PROMPT_VERSION ("v3") or PROMPT_VERSION_ABSTAIN ("v4")
+    run_prefix: str  # result files: <run_prefix>-<model>_<standard>.json
+    method: str  # the run_config "method"
+
+
+STEP4 = Step("step 4", PROMPT_VERSION, "w2_dev_s4_verify", "hybrid+llm-verifier")
+STEP5 = Step("step 5", PROMPT_VERSION_ABSTAIN, "w2_dev_s5_abstain", "hybrid+llm-verifier+abstain")
+VERIFIER_STEPS = {4: STEP4, 5: STEP5}
+
+
 def model_slug(model: str) -> str:
     """A model id usable in a file name (e.g. 'openai/gpt-oss-120b' -> 'openai-gpt-oss-120b')."""
     return model.replace("/", "-")
 
 
-def run_name(model: str, standard: str) -> str:
-    """Result file name of the step-4 run for one standard."""
-    return f"w2_dev_s4_verify-{model_slug(model)}_{slug_of(standard)}"
+def run_name(model: str, standard: str, step: Step = STEP4) -> str:
+    """Result file name of a verifier step's run for one standard."""
+    return f"{step.run_prefix}-{model_slug(model)}_{slug_of(standard)}"
 
 
-def threshold_file(model: str) -> Path:
+def threshold_file(model: str, step: Step = STEP4) -> Path:
     """Where the combined-DEV confidence-threshold table is written."""
-    return config.RESULTS_DIR / f"w2_dev_s4_verify-{model_slug(model)}_threshold.json"
+    return config.RESULTS_DIR / f"{step.run_prefix}-{model_slug(model)}_threshold.json"
 
 
-def output_files(model: str) -> list[Path]:
+def output_files(model: str, step: Step = STEP4) -> list[Path]:
     """Every file one scoring writes (besides dev-trials.log): 3 results + the threshold."""
-    results = [config.RESULTS_DIR / f"{run_name(model, s)}.json" for s in STANDARDS]
-    return [*results, threshold_file(model)]
+    results = [config.RESULTS_DIR / f"{run_name(model, s, step)}.json" for s in STANDARDS]
+    return [*results, threshold_file(model, step)]
 
 
-def refuse_if_scored(model: str) -> None:
-    """Stop if any step-4 output already exists, so a scoring is never written twice.
+def refuse_if_scored(model: str, step: Step = STEP4) -> None:
+    """Stop if any output of this step already exists, so a scoring is never written twice.
 
     Scoring again would overwrite the result files and append a second set of
     dev-trials.log lines for the same run. Re-scoring is a deliberate act: the owner
     deletes the files first.
     """
-    existing = [path.name for path in output_files(model) if path.exists()]
+    existing = [path.name for path in output_files(model, step) if path.exists()]
     if existing:
         raise SystemExit(
-            f"STOP: step 4 was already scored ({', '.join(existing)} in "
+            f"STOP: {step.label} was already scored ({', '.join(existing)} in "
             f"{config.RESULTS_DIR}). Nothing was called or written. To re-score, delete "
             "these files deliberately first (dev-trials.log keeps the earlier lines)."
         )
@@ -154,7 +176,12 @@ def refuse_blocked_env(environ: Mapping[str, str]) -> None:
 
 
 def make_item(
-    standard: str, row: dict[str, Any], texts: dict[str, str], provider: str, model: str
+    standard: str,
+    row: dict[str, Any],
+    texts: dict[str, str],
+    provider: str,
+    model: str,
+    step: Step = STEP4,
 ) -> dict[str, Any]:
     """One DEV case's work item: prompt, label map, candidate lists and cache file (no call).
 
@@ -165,8 +192,9 @@ def make_item(
     all_ids = [c for c, _ in row["candidates"]]
     shown_ids = all_ids[:K]
     shown_texts = [texts[c] for c in shown_ids]
-    prompt = build_prompt(row["query_text"], shown_texts)
-    key = cache_key(provider, model, prompt_template_sha(), prompt, shown_ids, settings_for(model))
+    prompt = build_prompt(row["query_text"], shown_texts, step.prompt_version)
+    template_sha = prompt_template_sha(step.prompt_version)
+    key = cache_key(provider, model, template_sha, prompt, shown_ids, settings_for(model))
     return {
         "standard": standard,
         "row": row,
@@ -194,11 +222,13 @@ def id_stripping(query: str, texts: list[str]) -> dict[str, Any]:
     return {"removed": removed, "texts_checked": 1 + len(texts), "texts_ok": ok}
 
 
-def build_items(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
+def build_items(
+    standard: str, provider: str, model: str, step: Step = STEP4
+) -> list[dict[str, Any]]:
     """One item per DEV case of one standard (no calls)."""
     texts = topic_texts_for(standard)
     rows = read_jsonl(CANDIDATE_DIR / f"{slug_of(standard)}.jsonl")
-    return [make_item(standard, row, texts, provider, model) for row in rows]
+    return [make_item(standard, row, texts, provider, model, step) for row in rows]
 
 
 def print_plan(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -333,7 +363,11 @@ def failure_summary(failures: list[dict[str, Any]]) -> str:
 
 
 def make_calls(
-    todo: list[dict[str, Any]], provider: str, model: str, args: argparse.Namespace
+    todo: list[dict[str, Any]],
+    provider: str,
+    model: str,
+    args: argparse.Namespace,
+    step: Step = STEP4,
 ) -> int:
     """Get answers for uncached items, at most args.max_calls ANSWERS; cache each at once.
 
@@ -353,7 +387,7 @@ def make_calls(
 
     refuse_blocked_env(os.environ)
     api_key = read_key(KEY_NAMES[provider])
-    call = make_llm_call(provider, model, api_key)
+    call = make_llm_call(provider, model, api_key, SCHEMAS[step.prompt_version])
     rng = random.Random()
     request_cap = args.max_calls + EXTRA_REQUESTS
     made = 0
@@ -417,8 +451,8 @@ def make_calls(
             **response,
             "provider": provider,
             "model": model,
-            "prompt_version": PROMPT_VERSION,
-            "prompt_template_sha256": prompt_template_sha(),
+            "prompt_version": step.prompt_version,
+            "prompt_template_sha256": prompt_template_sha(step.prompt_version),
             "prompt_sha256": sha256_text(item["prompt"]),  # which exact prompt was answered
             "settings": settings_for(model),
             "labels": item["labels"],  # letter -> cre_id; for audit, never sent to the LLM
@@ -446,22 +480,30 @@ def position_scores(order: list[str]) -> list[tuple[str, float]]:
 
 
 def judge_case(item: dict[str, Any]) -> dict[str, Any]:
-    """Final order (with position scores), #1 judgement and failure reason for one case.
+    """Final order (with position scores), #1 judgement, none_fit and failure for one case.
 
     The answer names candidates by letter; item["labels"] turns letters back into ids.
     A malformed answer keeps the retriever order and has no #1 judgement (never accepted).
+    none_fit is the step-5 answer field, None for a step-4 answer or a malformed one. It
+    does not change the order (step 5 ranks exactly like step 4).
     """
     record = read_cached(item["path"])
     if record is None:
         raise SystemExit(f"{item['row']['case_id']} has no cached answer")
     failure = record["parsing_error"] or check_judgements(record["parsed"], list(item["labels"]))
     if failure:  # keeps the retriever order and is never auto-accepted
-        return {"ranked": position_scores(item["all_ids"]), "top": None, "failure": failure}
+        return {
+            "ranked": position_scores(item["all_ids"]),
+            "top": None,
+            "none_fit": None,
+            "failure": failure,
+        }
     judgements = with_cre_ids(record["parsed"]["judgements"], item["labels"])
     order = order_by_verdict(item["all_ids"], judgements)
     return {
         "ranked": position_scores(order),
         "top": top_judgement(order, judgements),
+        "none_fit": record["parsed"].get("none_fit"),
         "failure": None,
     }
 
@@ -470,13 +512,16 @@ def threshold_rows(judged: list[tuple[dict[str, Any], bool]]) -> list[dict[str, 
     """Coverage and precision of auto-accept at every grid threshold (combined DEV).
 
     judged: (case judgement, is the #1 a gold topic) per case, for ALL DEV cases. Accepted:
-    the #1's verdict is "match" AND its confidence >= threshold (malformed answers never).
+    the #1's verdict is "match" AND its confidence >= threshold, and for step 5 also
+    none_fit is not true (verifier.is_auto_accepted; malformed answers never).
     Precision = correct accepted / accepted, with its 95% Wilson score interval
     (verifier.wilson_interval). Coverage = accepted / all DEV cases.
     """
     rows = []
     for threshold in THRESHOLD_GRID:
-        accepted = [ok for j, ok in judged if is_accepted(j["top"], threshold)]
+        accepted = [
+            ok for j, ok in judged if is_auto_accepted(j["top"], j.get("none_fit"), threshold)
+        ]
         n_correct = sum(accepted)
         ci = wilson_interval(n_correct, len(accepted)) if accepted else None
         rows.append(
@@ -493,23 +538,28 @@ def threshold_rows(judged: list[tuple[dict[str, Any], bool]]) -> list[dict[str, 
 
 
 def run_config_for(
-    mine: list[dict[str, Any]], standard: str, provider: str, model: str, n_failed: int
+    mine: list[dict[str, Any]],
+    standard: str,
+    provider: str,
+    model: str,
+    n_failed: int,
+    step: Step = STEP4,
 ) -> dict[str, Any]:
-    """The run_config written into one standard's step-4 result file."""
+    """The run_config written into one standard's step-4 or step-5 result file."""
     prompts_sha = hashlib.sha256("\n\n".join(it["prompt"] for it in mine).encode()).hexdigest()
     return {
         "search": "db",
         "model": config.embed_model_name(),
         "query_text": "title+statement" if standard == "NIST 800-53 v5" else "section",
         "split": split_info(standard),
-        "method": "hybrid+llm-verifier",
+        "method": step.method,
         "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
         "llm_provider": provider,
         "llm_model": model,
         "llm_temperature": sent_temperature(model),  # None: none sent (fixed sampling)
         "llm_fallback": "off",
-        "prompt_version": PROMPT_VERSION,
-        "prompt_template_sha256": prompt_template_sha(),
+        "prompt_version": step.prompt_version,
+        "prompt_template_sha256": prompt_template_sha(step.prompt_version),
         "prompts_sha256": prompts_sha,
         "verifier_k": K,
         "verifier_failures": n_failed,
@@ -522,7 +572,7 @@ def run_config_for(
 
 
 def score_standard(
-    items: list[dict[str, Any]], standard: str, provider: str, model: str
+    items: list[dict[str, Any]], standard: str, provider: str, model: str, step: Step = STEP4
 ) -> tuple[dict[str, Any], list[tuple[dict[str, Any], bool]], list[dict[str, Any]]]:
     """Judge and score one standard's DEV cases; write nothing.
 
@@ -535,6 +585,7 @@ def score_standard(
     failures = []
     for item in mine:
         judged = judge_case(item)
+        judged["gold_in_top10"] = bool(set(item["row"]["gold_cre_ids"]) & set(item["shown_ids"]))
         by_query[item["row"]["query_text"]] = judged["ranked"]
         judged_all.append((judged, judged["ranked"][0][0] in item["row"]["gold_cre_ids"]))
         if judged["failure"]:
@@ -551,35 +602,37 @@ def score_standard(
         )
         for it in mine
     ]
-    run_config = run_config_for(mine, standard, provider, model, len(failures))
-    name = run_name(model, standard)
+    run_config = run_config_for(mine, standard, provider, model, len(failures), step)
+    name = run_name(model, standard, step)
     result = run_eval(cases, lookup_search(by_query), standard, K_MAX, name, run_config)
     return result, judged_all, failures
 
 
-def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> None:
+def score_and_write(
+    items: list[dict[str, Any]], provider: str, model: str, step: Step = STEP4
+) -> None:
     """Score all three standards and the threshold table first; only then write them all.
 
     If any case cannot be scored, nothing is written. If any step-4 output already
     exists, it stops before scoring (refuse_if_scored), so dev-trials.log never gets a
     second set of lines for the same run.
     """
-    refuse_if_scored(model)
+    refuse_if_scored(model, step)
     results = []
     judged_all: list[tuple[dict[str, Any], bool]] = []
     failures: list[dict[str, Any]] = []
     for standard in STANDARDS:
-        result, judged, failed = score_standard(items, standard, provider, model)
+        result, judged, failed = score_standard(items, standard, provider, model, step)
         results.append(result)
         judged_all += judged
         failures += failed
-    report = threshold_report(judged_all, failures, provider, model, token_totals(items))
+    report = threshold_report(judged_all, failures, provider, model, token_totals(items), step)
 
     for result in results:
         write_result(result, config.RESULTS_DIR / f"{result['run_name']}.json")
         log_dev_trial(config.RESULTS_DIR, result)
         print(f"{result['run_name']}: recall@5 {result['metrics']['recall@5']:.4f}")
-    out = threshold_file(model)
+    out = threshold_file(model, step)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("grid", "chosen_threshold")}, indent=2))
@@ -588,26 +641,57 @@ def score_and_write(items: list[dict[str, Any]], provider: str, model: str) -> N
         print(f"NO threshold reaches a precision CI lower bound of {PRECISION_TARGET}.")
 
 
+def none_fit_table(judged_all: list[tuple[dict[str, Any], bool]]) -> dict[str, Any]:
+    """Step 5: how often none_fit is true, split by whether a gold topic was shown.
+
+    "Shown" = a gold topic was among the 10 candidates. A good abstain signal is rarely
+    true when the gold was shown and often true when it was not. Shares come with their
+    95% Wilson CI. Malformed answers (no none_fit) are left out and counted.
+    """
+    out: dict[str, Any] = {}
+    usable = [j for j, _ok in judged_all if j["failure"] is None]
+    for name, shown in (("gold_in_top10", True), ("gold_not_in_top10", False)):
+        group = [j for j in usable if j["gold_in_top10"] == shown]
+        hits = sum(j["none_fit"] is True for j in group)
+        ci = wilson_interval(hits, len(group)) if group else None
+        out[name] = {
+            "cases": len(group),
+            "none_fit_true": hits,
+            "share": round(hits / len(group), 6) if group else None,
+            "share_ci": [round(x, 6) for x in ci] if ci else None,
+        }
+    out["none_fit_true_but_top1_match"] = sum(
+        j["none_fit"] is True and j["top"]["verdict"] == "match" for j in usable
+    )
+    out["malformed_left_out"] = len(judged_all) - len(usable)
+    return out
+
+
 def threshold_report(
     judged_all: list[tuple[dict[str, Any], bool]],
     failures: list[dict[str, Any]],
     provider: str,
     model: str,
     tokens: dict[str, int],
+    step: Step = STEP4,
 ) -> dict[str, Any]:
     """The combined-DEV confidence-threshold report: grid, chosen threshold, failures.
 
     The rule text states the owner's auto-accept definition, so the JSON explains itself.
+    Step 5 adds the none_fit condition to the rule and the none_fit table.
     """
     rows = threshold_rows(judged_all)
-    return {
+    abstain = step.prompt_version == PROMPT_VERSION_ABSTAIN
+    report = {
+        "step": step.label,
         "set": "combined DEV",
         "n_cases": len(judged_all),
         "llm_provider": provider,
         "llm_model": model,
-        "prompt_version": PROMPT_VERSION,
-        "prompt_template_sha256": prompt_template_sha(),
-        "rule": "auto-accept = the #1 after verification has verdict match AND confidence "
+        "prompt_version": step.prompt_version,
+        "prompt_template_sha256": prompt_template_sha(step.prompt_version),
+        "rule": ("auto-accept = none_fit is false AND " if abstain else "auto-accept = ")
+        + "the #1 after verification has verdict match AND confidence "
         ">= threshold; it is correct if it is one of the case's gold topics; a "
         "malformed answer is never accepted. Precision = correct accepted / accepted (95% "
         f"CI: Wilson score interval for a proportion, z = {WILSON_Z}; unlike a bootstrap it "
@@ -623,6 +707,9 @@ def threshold_report(
         "malformed_answers": len(failures),
         "tokens": tokens,
     }
+    if abstain:
+        report["none_fit"] = none_fit_table(judged_all)
+    return report
 
 
 def token_totals(items: list[dict[str, Any]]) -> dict[str, int]:
@@ -662,6 +749,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--pause-seconds", type=float, default=DEFAULT_PAUSE_SECONDS)
     parser.add_argument("--stop-at", default=None, help="local time HH:MM; stop cleanly")
+    parser.add_argument(
+        "--step",
+        type=int,
+        choices=sorted(VERIFIER_STEPS),
+        default=4,
+        help="4: prompt v3 (default); 5: prompt v4, abstain (none_fit)",
+    )
     return parser.parse_args(argv)
 
 
@@ -671,11 +765,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run and args.max_calls is None:
         raise SystemExit("a real run needs --max-calls N (see --dry-run for the count)")
     provider, model = SCORED_PROVIDER, MODELS[SCORED_PROVIDER]
+    step = VERIFIER_STEPS[args.step]
 
-    items = [it for s in STANDARDS for it in build_items(s, provider, model)]
+    items = [it for s in STANDARDS for it in build_items(s, provider, model, step)]
     print(
-        f"provider {provider}, model {model}, prompt {PROMPT_VERSION} (wording+schema "
-        f"sha256 {prompt_template_sha()[:12]}), settings {settings_for(model)}"
+        f"{step.label}: provider {provider}, model {model}, prompt {step.prompt_version} "
+        f"(wording+schema sha256 {prompt_template_sha(step.prompt_version)[:12]}), "
+        f"settings {settings_for(model)}"
     )
     todo = print_plan(items)
     if args.dry_run:
@@ -686,14 +782,14 @@ def main(argv: list[str] | None = None) -> int:
             " call made."
         )
         return 0
-    refuse_if_scored(model)  # before any call: answers for a scored run could not be scored
-    made = make_calls(todo, provider, model, args) if todo and args.max_calls > 0 else 0
+    refuse_if_scored(model, step)  # before any call: answers for a scored run can't be scored
+    made = make_calls(todo, provider, model, args, step) if todo and args.max_calls > 0 else 0
     print(f"API calls made this run: {made}")
     left = sum(1 for it in items if not it["path"].exists())
     if left:
         print(f"{left} DEV cases still have no answer; results NOT written (re-run resumes)")
         return 0
-    score_and_write(items, provider, model)
+    score_and_write(items, provider, model, step)
     return 0
 
 

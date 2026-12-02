@@ -144,7 +144,9 @@ at least 100 expert cases** (at least 200 in total).
   nothing would pass. The Wilson interval stays wide when few cases are accepted.
   Coverage (the share auto-accepted vs sent to review) is always reported next to
   precision. If no threshold reaches 0.70, that is reported as the result; the target is
-  not lowered.
+  not lowered. For step 5 ("abstain", added 2026-12-03), auto-accept also needs the
+  model's `none_fit` answer to be false: when it says no candidate fits, the case always
+  goes to human review.
 - **One model per reported number:** scored runs use one LLM and no fallback (since
   2026-12-02 that LLM is Groq `openai/gpt-oss-120b`; Gemini is not a fallback either). A
   fallback is allowed only in the live API later.
@@ -260,3 +262,12 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   sixth amendment in `docs/ABLATION.md`). The rule itself is unchanged: one model per
   reported number and no fallback in scored runs; Gemini is not used as a fallback. The 2
   cached Gemini answers are kept but not used.
+- 2026-12-03 — owner decision, before any step-5 call (§6): one last pre-declared DEV
+  step before the final TEST run, step 5 "abstain" (declaration in `docs/ABLATION.md`).
+  The verifier's answer gains a required `none_fit` field (prompt `v4`: one added
+  instruction), and **auto-accept needs `none_fit` false** in addition to the step-4
+  rule. The ranking is step 4's. Adoption follows §6 unchanged: step 5 is compared with
+  step 4 on combined-DEV recall@5 and dropped only if the paired CI is entirely below
+  zero. It adds no model and no API call over step 4, so the cost tie-break does not
+  apply. One run only; the TEST half stays locked until the final run, which uses
+  whichever of steps 4 and 5 is adopted.

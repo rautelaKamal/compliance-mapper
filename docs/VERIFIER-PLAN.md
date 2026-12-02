@@ -22,6 +22,14 @@ answers stay cached and are not used. The owner's decisions are in `docs/EVAL-RU
 
 See "Changes from the first plan".
 
+Step 5 ("abstain", owner, 2026-12-03): one last pre-declared DEV step before the final
+TEST run. Prompt `v4` = `v3` plus one instruction (`verifier.NONE_FIT_RULE`), and the answer
+gains a required `none_fit` field. Auto-accept also needs `none_fit` false; the ranking is
+step 4's. Run with `uv run python -m scripts.verify_candidates --step 5 ...`; the
+declaration is in `docs/ABLATION.md`, the rule change in `docs/EVAL-RULES.md` (change log,
+2026-12-03). Step 4's cached answers are untouched: prompt `v3` keeps its hash (a test pins
+it).
+
 ## What it does
 
 The retriever is **step 1b**, the last adopted step (step 3b was kept but not adopted:

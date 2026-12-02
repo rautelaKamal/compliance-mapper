@@ -98,7 +98,7 @@ def test_an_id_left_in_the_prompt_fails_the_id_check(tmp_path: Path, leftover: s
 def only_in_first_standard(item: dict[str, Any]) -> Any:
     """A build_items stand-in: the item for the first standard, nothing for the others."""
 
-    def build(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
+    def build(standard: str, provider: str, model: str, step: Any = None) -> list[dict[str, Any]]:
         """[item] for STANDARDS[0], else []."""
         return [item] if standard == STANDARDS[0] else []
 

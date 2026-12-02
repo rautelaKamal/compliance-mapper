@@ -197,13 +197,52 @@ def test_template_sha_changes_with_wording_version_or_schema(
 ) -> None:
     base = prompt_template_sha()
     assert base == prompt_template_sha()
+    v4 = prompt_template_sha(verifier.PROMPT_VERSION_ABSTAIN)
     monkeypatch.setattr(verifier, "ANSWER_RULES", verifier.ANSWER_RULES + " Be brief.")
     wording = prompt_template_sha()
-    monkeypatch.setattr(verifier, "PROMPT_VERSION", "v-test")
-    version = prompt_template_sha()
     monkeypatch.setattr(verifier.Verification, "model_json_schema", lambda: {"x": 1})
     schema = prompt_template_sha()
-    assert len({base, wording, version, schema}) == 4
+    assert len({base, v4, wording, schema}) == 4
+
+
+def test_v3_template_sha_is_still_the_scored_step_4_value() -> None:
+    """Adding v4 must not change v3: step 4's 254 cached answers are found by this key."""
+    assert prompt_template_sha() == (
+        "c7f7e82e9749548cdeff5cb7c2349bcc4f58028c5b26e2b5919a33b7ba80ec3b"
+    )
+
+
+def test_v4_prompt_is_v3_plus_exactly_the_none_fit_instruction() -> None:
+    texts = ["Topic one\nlinked text", "Topic two"]
+    v3 = build_prompt("Admins need an OTP", texts)
+    v4 = build_prompt("Admins need an OTP", texts, verifier.PROMPT_VERSION_ABSTAIN)
+    assert v4 == v3 + "\n" + verifier.NONE_FIT_RULE
+
+
+def test_v4_schema_adds_only_a_required_none_fit_boolean() -> None:
+    v3 = verifier.Verification.model_json_schema()
+    v4 = verifier.VerificationAbstain.model_json_schema()
+    assert v4["title"] == v3["title"]
+    assert v4["properties"]["none_fit"] == {"title": "None Fit", "type": "boolean"}
+    assert set(v4["properties"]) - set(v3["properties"]) == {"none_fit"}
+    assert set(v4["required"]) == {"judgements", "none_fit"}
+
+
+@pytest.mark.parametrize(
+    ("none_fit", "verdict", "confidence", "accepted"),
+    [
+        (False, "match", 0.9, True),
+        (None, "match", 0.9, True),  # a step-4 answer: the step-4 rule
+        (True, "match", 0.95, False),  # the model says nothing fits: always review
+        (False, "related", 0.95, False),
+        (False, "match", 0.4, False),
+    ],
+)
+def test_step_5_auto_accept_needs_none_fit_false(
+    none_fit: bool | None, verdict: str, confidence: float, accepted: bool
+) -> None:
+    top = {"verdict": verdict, "confidence": confidence}
+    assert verifier.is_auto_accepted(top, none_fit, 0.5) is accepted
 
 
 def row(threshold: float, ci: list[float] | None) -> dict[str, object]:

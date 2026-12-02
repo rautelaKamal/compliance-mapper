@@ -16,6 +16,11 @@ Rules (docs/EVAL-RULES.md section 6, docs/VERIFIER-PLAN.md):
   failure"): the case keeps the retriever order and is never auto-accepted;
 - auto-accept: the #1 after verification has verdict "match" AND confidence >= threshold
   (a confident "no_match" or "related" is never auto-accepted).
+
+Step 5 ("abstain", owner 2026-12-03) is prompt v4: the same prompt plus ONE instruction
+(NONE_FIT_RULE), and the answer schema gains one required field, none_fit (true when no
+candidate fits). The ranking is step 4's; auto-accept also needs none_fit false. v3 is
+kept exactly as it was, so step 4's cached answers keep their cache keys.
 """
 
 import hashlib
@@ -25,14 +30,15 @@ import string
 from collections.abc import Sequence
 from typing import Any, Literal, get_args
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from compliance_mapper.prompt_ids import patterns_fingerprint, strip_ids
 
 K = 10  # candidates judged per query: the retriever's top 10
 LABELS = string.ascii_uppercase[:K]  # "ABCDEFGHIJ": one neutral letter per shown candidate
 # v2: neutral labels instead of topic ids; v3: standards' section/control ids stripped.
-PROMPT_VERSION = "v3"  # bump on any prompt/schema change
+PROMPT_VERSION = "v3"  # step 4; bump on any prompt/schema change
+PROMPT_VERSION_ABSTAIN = "v4"  # step 5: v3 + NONE_FIT_RULE + the none_fit field
 VERDICT_ORDER = {"match": 0, "related": 1, "no_match": 2}
 THRESHOLD_GRID = (0.5, 0.6, 0.7, 0.8, 0.9)
 PRECISION_TARGET = 0.70  # lower bound of the 95% CI must reach this (owner, 2026-11-30)
@@ -72,6 +78,11 @@ ANSWER_RULES = (
     "requirement to this topic.\n"
     "Return each of the {n} labels ({first} to {last}) exactly once, and no other labels."
 )
+# Step 5's only prompt change (prompt v4), added after ANSWER_RULES.
+NONE_FIT_RULE = (
+    "Also return none_fit: true if none of the candidates fits the requirement (an expert "
+    "would link the requirement to none of them), false if at least one does."
+)
 
 
 # WARNING: these two classes ARE part of the prompt. Their docstrings and Field
@@ -95,29 +106,51 @@ class Verification(BaseModel):
     judgements: list[Judgement]
 
 
-def prompt_template_sha() -> str:
+class VerificationAbstain(BaseModel):
+    """The LLM's answer for one query: one judgement per candidate, and whether none fits."""
+
+    # Same schema title as v3, so the only schema difference is the none_fit field (and
+    # this one-line description). WARNING: like Verification, this class IS prompt v4.
+    model_config = ConfigDict(title="Verification")
+
+    judgements: list[Judgement]
+    none_fit: bool
+
+
+# The answer schema of each prompt version.
+SCHEMAS: dict[str, type[BaseModel]] = {
+    PROMPT_VERSION: Verification,
+    PROMPT_VERSION_ABSTAIN: VerificationAbstain,
+}
+
+
+def prompt_template_sha(version: str = PROMPT_VERSION) -> str:
     """sha256 of the fixed prompt wording, the prompt version, the answer schema and the
     id-stripping patterns.
 
     Part of every cache key: editing any wording constant above, the schema (which is
     sent to the model as the structured-output format) or an id pattern changes the key,
     so an old answer is never reused for a new prompt, even if PROMPT_VERSION was not
-    bumped.
+    bumped. For v3 the hashed payload is exactly what it was before v4 existed, so step
+    4's cached answers keep their keys (a test pins the value).
     """
+    wording = [
+        PROMPT_INTRO,
+        REQUIREMENT_HEADER,
+        CANDIDATES_HEADER,
+        CANDIDATE_HEADER,
+        TEXT_OPEN,
+        TEXT_CLOSE,
+        ANSWER_RULES,
+    ]
+    if version == PROMPT_VERSION_ABSTAIN:
+        wording.append(NONE_FIT_RULE)
     payload = json.dumps(
         {
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": version,
             "labels": LABELS,
-            "wording": [
-                PROMPT_INTRO,
-                REQUIREMENT_HEADER,
-                CANDIDATES_HEADER,
-                CANDIDATE_HEADER,
-                TEXT_OPEN,
-                TEXT_CLOSE,
-                ANSWER_RULES,
-            ],
-            "schema": Verification.model_json_schema(),
+            "wording": wording,
+            "schema": SCHEMAS[version].model_json_schema(),
             "id_patterns": patterns_fingerprint(),
         },
         sort_keys=True,
@@ -141,7 +174,7 @@ def label_map(shown_ids: Sequence[str]) -> dict[str, str]:
     return dict(zip(shown_labels(len(shown_ids)), shown_ids, strict=True))
 
 
-def build_prompt(query: str, texts: Sequence[str]) -> str:
+def build_prompt(query: str, texts: Sequence[str], version: str = PROMPT_VERSION) -> str:
     """The full prompt for one query: task, requirement, lettered candidates, answer rules.
 
     texts are the candidates' index texts in the retriever's order (topic name on the
@@ -149,6 +182,7 @@ def build_prompt(query: str, texts: Sequence[str]) -> str:
     text go through strip_ids, so standards' section/control ids never reach the model;
     everything else is shown unchanged. This function never receives a topic id, so it
     cannot put one in the prompt. Text is fenced with <<< >>> so it reads as data.
+    version "v4" (step 5) adds NONE_FIT_RULE after the answer rules; nothing else changes.
     """
     labels = shown_labels(len(texts))
     fill = {"n": len(texts), "first": labels[0], "last": labels[-1]}
@@ -167,6 +201,8 @@ def build_prompt(query: str, texts: Sequence[str]) -> str:
         shown = strip_ids(text)[0]
         lines += [CANDIDATE_HEADER.format(label=label), TEXT_OPEN, shown, TEXT_CLOSE, ""]
     lines.append(ANSWER_RULES.format(**fill))
+    if version == PROMPT_VERSION_ABSTAIN:
+        lines.append(NONE_FIT_RULE)
     return "\n".join(lines)
 
 
@@ -241,6 +277,15 @@ def is_accepted(top: dict[str, Any] | None, threshold: float) -> bool:
     2026-11-30, before any call). top is None for a malformed answer: never accepted.
     """
     return top is not None and top["verdict"] == "match" and top["confidence"] >= threshold
+
+
+def is_auto_accepted(top: dict[str, Any] | None, none_fit: bool | None, threshold: float) -> bool:
+    """Step 5's auto-accept: none_fit is not true AND the step-4 rule (is_accepted) holds.
+
+    none_fit true means the model says no candidate fits: always human review. For a
+    step-4 answer none_fit is None (no such field), so this is exactly is_accepted.
+    """
+    return none_fit is not True and is_accepted(top, threshold)
 
 
 def wilson_interval(successes: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:

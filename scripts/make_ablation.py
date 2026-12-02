@@ -26,6 +26,7 @@ from compliance_mapper.diagnostics import is_policy_case
 from compliance_mapper.pooling import pool_results
 from compliance_mapper.records import read_topics
 from compliance_mapper.splits import section_id_of
+from compliance_mapper.verifier import NONE_FIT_RULE
 from compliance_mapper.week1_report import Parents, count_tree_near_misses, parent_map
 
 NIST, ISO, CWE = "NIST 800-53 v5", "ISO 27001", "CWE"
@@ -303,8 +304,48 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
             CWE: "w2_dev_s4_verify-openai-gpt-oss-120b_cwe",
         },
     ),
+    (
+        "step 5",
+        "2026-12-03",
+        "step 4 + the verifier may answer that no candidate fits (none_fit); auto-accept "
+        "needs none_fit false (pre-declared)",
+        "**Abstain** (owner, 2026-12-03; declared and pushed before any step-5 call). "
+        "Everything is as in step 4: the same candidates (step 1b's top 10), the same model "
+        "(Groq `openai/gpt-oss-120b`), the same settings (temperature 0, sent as 1e-8; output "
+        "cap 4,000 tokens; strict JSON schema; the provider's default reasoning effort), the "
+        "same cache rules, pacing and stop rules, and the same ranking (verdict; confidence "
+        "inside `match` only; then the retriever rank). Only three things change. (1) Prompt "
+        f'`v4` = prompt `v3` plus ONE instruction: "{NONE_FIT_RULE}" (2) The answer schema '
+        "adds one required boolean field, `none_fit` (true when no candidate fits the "
+        "query); the schema keeps its title. (3) Auto-accept = `none_fit` is false AND the "
+        "#1 after verification has verdict `match` AND confidence >= threshold; "
+        "`none_fit` = true always goes to human review. `none_fit` does not change the "
+        "ranking. **Primary question:** does any threshold in {0.5, 0.6, 0.7, 0.8, 0.9} "
+        "reach a 95% Wilson lower bound >= 0.70 for auto-accept precision on combined DEV? "
+        "Coverage is reported next to each threshold, and the target is not lowered. Also "
+        "reported: how often `none_fit` is true when a gold topic was, and was not, among "
+        "the 10 candidates (Wilson CIs), and how often it is true while the #1 is still a "
+        "`match`. **Guard and adoption:** step 5 is compared with step 4, the last adopted "
+        "step, on combined-DEV recall@5. If the paired CI is entirely below zero, step 5 is "
+        "dropped; otherwise it is adopted. It adds no model and no API call over step 4 "
+        "(the same calls, one more answer field), so the cost tie-break of EVAL-RULES §6 "
+        "does not apply. One run only, logged whatever the result; the final TEST run then "
+        "uses whichever of steps 4 and 5 is adopted. "
+        + DEV_OPTIMISM_NOTE
+        + " Same leakage caveat as step 4 (the LLM may have seen OpenCRE in pre-training).",
+        {
+            NIST: "w2_dev_s5_abstain-openai-gpt-oss-120b_nist-800-53-v5",
+            ISO: "w2_dev_s5_abstain-openai-gpt-oss-120b_iso-27001",
+            CWE: "w2_dev_s5_abstain-openai-gpt-oss-120b_cwe",
+        },
+    ),
 ]
-THRESHOLD_FILE = "w2_dev_s4_verify-openai-gpt-oss-120b_threshold.json"
+# The auto-accept threshold file of each LLM-verifier step (written by verify_candidates).
+THRESHOLD_FILES = {
+    "step 4": "w2_dev_s4_verify-openai-gpt-oss-120b_threshold.json",
+    "step 5": "w2_dev_s5_abstain-openai-gpt-oss-120b_threshold.json",
+}
+THRESHOLD_FILE = THRESHOLD_FILES["step 4"]
 
 # Ideas written down for later. NOT declared and NOT run: each would need its own dated
 # declaration in DECLARED (with an exact rule) before anything is run.
@@ -348,6 +389,8 @@ ADDS_COST: dict[str, str] = {
     "step 3": "adds a second model (bge-reranker-base) and its latency",
     "step 3b": "adds a second model (bge-reranker-base) and its latency",
     "step 4": "adds one LLM API call per query",
+    # step 5 is not listed: it makes the same calls as step 4, with the same model and
+    # candidates (one more answer field), so over step 4 it adds no model and no API call.
 }
 NOT_ADOPTED = "kept, no difference; not adopted: equal on combined DEV, costlier"
 
@@ -483,26 +526,61 @@ def chosen_line(report: dict[str, Any]) -> str:
     )
 
 
-def threshold_section() -> list[str]:
-    """Step 4's confidence-threshold table (combined DEV), once its result file exists.
+def none_fit_lines(table: dict[str, Any]) -> list[str]:
+    """Step 5's none_fit table: how often the model said no candidate fits, by gold shown."""
+
+    def cell(group: dict[str, Any]) -> str:
+        """'0.1234 [0.080, 0.190] (12/97)', or '—' for an empty group."""
+        if not group["cases"]:
+            return "— (no cases)"
+        low, high = group["share_ci"]
+        counts = f"{group['none_fit_true']}/{group['cases']}"
+        return f"{group['share']:.4f} [{low:.3f}, {high:.3f}] ({counts})"
+
+    return [
+        "How often `none_fit` was true (95% Wilson CI). A useful abstain signal is rare when a "
+        "gold topic was among the 10 candidates and common when none was:",
+        "",
+        "| cases | none_fit true |",
+        "|---|---|",
+        f"| a gold topic among the 10 candidates | {cell(table['gold_in_top10'])} |",
+        f"| no gold topic among the 10 candidates | {cell(table['gold_not_in_top10'])} |",
+        "",
+        f"`none_fit` true while the #1 is still a `match`: "
+        f"{table['none_fit_true_but_top1_match']} cases. Malformed answers left out: "
+        f"{table['malformed_left_out']}.",
+        "",
+    ]
+
+
+def threshold_sections() -> list[str]:
+    """The threshold table of every LLM-verifier step that has been scored."""
+    return [line for label in THRESHOLD_FILES for line in threshold_section(label)]
+
+
+def threshold_section(label: str = "step 4") -> list[str]:
+    """One step's confidence-threshold table (combined DEV), once its result file exists.
 
     Precision and coverage follow the step-4 declaration. The precision CI is the 95%
     Wilson score interval; the file's optional "precision_ci_method" is shown when present,
     so a file made with another method is visible. The optimism note is repeated because
     the threshold is chosen and measured on the same DEV cases.
     """
-    path = config.RESULTS_DIR / THRESHOLD_FILE
+    path = config.RESULTS_DIR / THRESHOLD_FILES[label]
     if not path.exists():
         return []
     r = json.loads(path.read_text(encoding="utf-8"))
     n = r["n_cases"]
     method = r.get("precision_ci_method")
+    abstain = "none_fit" in r
     lines = [
-        "## Step 4: confidence threshold (combined DEV)",
+        f"## {label.capitalize()}: confidence threshold (combined DEV)",
         "",
         f"Rule: {r['rule']}. From `{path.name}`.",
         "",
-        "Per case, the top-1 after verification is **auto-accepted** if its verdict is "
+        "Per case, the top-1 after verification is **auto-accepted** if "
+        + ("`none_fit` is false AND " if abstain else "")
+        + "its verdict is "
         "`match` AND its confidence >= threshold; everything else goes to human review. "
         "It is **correct** if it is in "
         "that case's gold set. **Precision** = correct auto-accepted cases / auto-accepted "
@@ -535,6 +613,8 @@ def threshold_section() -> list[str]:
         f"**Note:** {DEV_OPTIMISM_NOTE}",
         "",
     ]
+    if abstain:
+        lines += none_fit_lines(r["none_fit"])
     return lines
 
 
@@ -665,7 +745,7 @@ def main() -> int:
         lines.append(f"| {label} | {reference} | {nist_d} | {pool_d} |")
     lines += [
         "",
-        *threshold_section(),
+        *threshold_sections(),
         "## Diagnostics (never the headline)",
         "",
         "Diagnostics explain errors; they are never used to keep, drop or claim a step.",

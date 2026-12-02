@@ -348,7 +348,7 @@ def run_make_calls(
 
     clear_blocked_env(monkeypatch)
     monkeypatch.setattr(env_file, "read_key", lambda name: "secret-123")
-    monkeypatch.setattr(llm_client, "make_llm_call", lambda p, m, k: fake_call)
+    monkeypatch.setattr(llm_client, "make_llm_call", lambda p, m, k, schema: fake_call)
     monkeypatch.setattr(time, "sleep", waits.append)  # the script calls time.sleep
     args = argparse.Namespace(max_calls=max_calls, pause_seconds=0.0, stop_at=None)
     verify_candidates.make_calls(items, "groq", model, args)
@@ -441,7 +441,7 @@ def fake_build_items(tmp_path: Path) -> Any:
     No data/processed file is read (CI has none).
     """
 
-    def build(standard: str, provider: str, model: str) -> list[dict[str, Any]]:
+    def build(standard: str, provider: str, model: str, step: Any = None) -> list[dict[str, Any]]:
         """One fake item for this standard."""
         return [
             {

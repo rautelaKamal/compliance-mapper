@@ -29,7 +29,7 @@ from compliance_mapper.verifier import (
     with_cre_ids,
 )
 from scripts.cache_candidates import STANDARDS
-from scripts.verify_candidates import SCORED_PROVIDER, build_items
+from scripts.verify_candidates import SCORED_PROVIDER, STEP4, VERIFIER_STEPS, Step, build_items
 
 
 def show(item: dict[str, object], record: dict[str, object]) -> None:
@@ -56,6 +56,8 @@ def show(item: dict[str, object], record: dict[str, object]) -> None:
             topic = labels.get(j["label"], "?")
             print(f"  {j['label']} -> {topic}: {j['verdict']}, confidence {j['confidence']}")
     print(f"well-formed: {failure is None}" + (f" ({failure})" if failure else ""))
+    if isinstance(parsed, dict) and "none_fit" in parsed:
+        print(f"none_fit: {parsed['none_fit']}")
     if failure is None and isinstance(parsed, dict):
         all_ids = item["all_ids"]
         assert isinstance(all_ids, list)
@@ -66,8 +68,10 @@ def show(item: dict[str, object], record: dict[str, object]) -> None:
     print(json.dumps(record.get("usage"), sort_keys=True))
 
 
-def smoke_checks(item: dict[str, Any], record: dict[str, Any]) -> list[tuple[str, bool]]:
-    """The owner's four automated checks of one cached answer, each as (check, passed).
+def smoke_checks(
+    item: dict[str, Any], record: dict[str, Any], step: Step = STEP4
+) -> list[tuple[str, bool]]:
+    """The owner's automated checks of one cached answer, each as (check, passed).
 
     1. The prompt rebuilt now has the sha256 stored with the answer (the answer is for
        exactly this prompt).
@@ -75,6 +79,7 @@ def smoke_checks(item: dict[str, Any], record: dict[str, Any]) -> list[tuple[str
     3. All K (10) letters A-J were shown, and each was judged exactly once.
     4. No section or control id is left anywhere in the rendered prompt: the id patterns
        (compliance_mapper.prompt_ids) find nothing in it.
+    5. Step 5 only: the answer has none_fit as true or false.
     """
     prompt = str(item["prompt"])
     shown = sorted(item["labels"])
@@ -82,7 +87,7 @@ def smoke_checks(item: dict[str, Any], record: dict[str, Any]) -> list[tuple[str
     answer = parsed if isinstance(parsed, dict) else None
     judged = sorted(j["label"] for j in answer["judgements"]) if answer else []
     _, ids_left = strip_ids(prompt)
-    return [
+    checks = [
         (
             "prompt sha256 matches the stored one",
             sha256_text(prompt) == record.get("prompt_sha256"),
@@ -94,6 +99,10 @@ def smoke_checks(item: dict[str, Any], record: dict[str, Any]) -> list[tuple[str
         (f"all {K} letters judged exactly once", shown == list(LABELS[:K]) == judged),
         ("no ids in the prompt", ids_left == []),
     ]
+    if step.prompt_version != STEP4.prompt_version:
+        none_fit = answer.get("none_fit") if answer else None
+        checks.append(("none_fit answered (true or false)", isinstance(none_fit, bool)))
+    return checks
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -105,12 +114,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="run the smoke checks; exit 1 unless a case is shown and all checks pass",
     )
+    parser.add_argument("--step", type=int, choices=sorted(VERIFIER_STEPS), default=4)
     args = parser.parse_args(argv)
     model = MODELS[SCORED_PROVIDER]
+    step = VERIFIER_STEPS[args.step]
     shown = 0
     failed = 0
     for standard in STANDARDS:
-        for item in build_items(standard, SCORED_PROVIDER, model):
+        for item in build_items(standard, SCORED_PROVIDER, model, step):
             if args.case is not None and item["row"]["case_id"] != args.case:
                 continue
             record = read_cached(item["path"])
@@ -118,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
                 show(item, record)
                 shown += 1
                 if args.check:
-                    checks = smoke_checks(item, record)
+                    checks = smoke_checks(item, record, step)
                     for check, passed in checks:
                         print(f"check {'PASS' if passed else 'FAIL'}: {check}")
                     failed += not all(passed for _, passed in checks)

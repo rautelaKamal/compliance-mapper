@@ -1,0 +1,76 @@
+{
+  "chosen_threshold": null,
+  "grid": [
+    {
+      "accepted": 189,
+      "coverage": 0.744094,
+      "precision": 0.449735,
+      "precision_ci": [
+        0.380516,
+        0.520957
+      ],
+      "sent_to_review": 65,
+      "threshold": 0.5
+    },
+    {
+      "accepted": 188,
+      "coverage": 0.740157,
+      "precision": 0.452128,
+      "precision_ci": [
+        0.38265,
+        0.523522
+      ],
+      "sent_to_review": 66,
+      "threshold": 0.6
+    },
+    {
+      "accepted": 187,
+      "coverage": 0.73622,
+      "precision": 0.454545,
+      "precision_ci": [
+        0.384809,
+        0.526112
+      ],
+      "sent_to_review": 67,
+      "threshold": 0.7
+    },
+    {
+      "accepted": 180,
+      "coverage": 0.708661,
+      "precision": 0.461111,
+      "precision_ci": [
+        0.38986,
+        0.533987
+      ],
+      "sent_to_review": 74,
+      "threshold": 0.8
+    },
+    {
+      "accepted": 128,
+      "coverage": 0.503937,
+      "precision": 0.5625,
+      "precision_ci": [
+        0.475979,
+        0.645378
+      ],
+      "sent_to_review": 126,
+      "threshold": 0.9
+    }
+  ],
+  "llm_model": "openai/gpt-oss-120b",
+  "llm_provider": "groq",
+  "malformed_answers": 0,
+  "n_cases": 254,
+  "precision_ci_method": "wilson",
+  "precision_target": 0.7,
+  "prompt_template_sha256": "c7f7e82e9749548cdeff5cb7c2349bcc4f58028c5b26e2b5919a33b7ba80ec3b",
+  "prompt_version": "v3",
+  "rule": "auto-accept = the #1 after verification has verdict match AND confidence >= threshold; it is correct if it is one of the case's gold topics; a malformed answer is never accepted. Precision = correct accepted / accepted (95% CI: Wilson score interval for a proportion, z = 1.96; unlike a bootstrap it does not collapse to [1, 1] when a few accepted cases are all correct); coverage = accepted / all 254 DEV cases. Chosen threshold = the lowest in the grid whose precision 95% CI lower bound >= 0.7; coverage always reported; target never lowered",
+  "set": "combined DEV",
+  "tokens": {
+    "input_tokens": 260703,
+    "output_tokens": 195445,
+    "thinking_tokens": 151358
+  },
+  "verifier_failures": []
+}

@@ -25,12 +25,14 @@ One graph invoke is one trace: in `test_the_live_tracer_gets_every_run_of_one_gr
 the graph run, the node run and the model run all carry the same trace id. A trace holds:
 
 - the query: the plain-English rule text, as sent to `POST /map` or `map_control`;
-- the input and output of every node (for the planned workflow: the query, the candidate
-  topics, the verifier's result);
+- the input and output of every node (the query, the candidate topics, the verifier's
+  result, the proposal);
 - the verifier LLM's full prompt (the rule text and the candidate topics' text) and its
   raw answer, with token usage;
-- if the review step is also a graph invoke with the same callbacks: the reviewer's
-  decision, including the reviewer name and note;
+- the reviewer's decision, including the reviewer's name and note: `review()` resumes the
+  paused graph with the same callbacks (`compliance_mapper/workflow.py`), so every review
+  is traced too. A decision saved straight to the store, when a run was not paused
+  (`_save_directly`), is not a graph run and is not traced;
 - runtime details langsmith adds to each run by default (SDK version, platform, Python
   version: `omit_traced_runtime_info` in langsmith 0.16.3 `Client`).
 
@@ -124,5 +126,5 @@ So the free plan needs no card, and without a card it stops at 5,000 traces a mo
 project adds no card (everything free). Not verified: what happens to traces beyond 5,000
 without a card (the pages do not say), the price per trace after that (the pricing page
 gives none), and exactly how LangSmith counts a "trace" for billing. Our own count: one
-graph invoke is one trace (see above), so about one per mapping, plus one per review if
-the review step is traced.
+graph invoke is one trace (see above), so about two per mapping: one for `/map`, one for
+its review.

@@ -130,3 +130,30 @@ def test_refuses_while_langsmith_tracing_is_exported(
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     with pytest.raises(SystemExit, match="LANGSMITH_TRACING"):
         build(ready_url)
+
+
+def test_lazy_embedder_loads_the_model_once_on_first_use() -> None:
+    """A process that only reviews never loads the model (one model at a time, 8 GB)."""
+    from compliance_mapper.live_wiring import LazyEmbedder
+
+    loads: list[int] = []
+
+    def load() -> FakeEmbedder:
+        """Count the loads."""
+        loads.append(1)
+        return FakeEmbedder()
+
+    lazy = LazyEmbedder(load)
+    assert loads == []
+    first = lazy.embed(["admin login"])
+    second = lazy.embed(["admin login"])
+    assert loads == [1]
+    assert first.shape == (1, lazy.dim) and (first == second).all()
+
+
+def test_lazy_embedder_refuses_a_model_of_the_wrong_size() -> None:
+    from compliance_mapper.live_wiring import LazyEmbedder
+
+    lazy = LazyEmbedder(lambda: FakeEmbedder(dim=8))
+    with pytest.raises(ValueError, match="8-dim"):
+        lazy.embed(["x"])

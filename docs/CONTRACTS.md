@@ -178,7 +178,7 @@ and the MCP server all speak them, so each is built and tested on its own with f
 | verify | `live.make_verify(...)` | LLM calls in order (Groq first, Gemini 3.6-flash as the live-only fallback) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
 | topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None |
 | workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
-| HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup` | `POST /map`, `GET /review`, `POST /review/{thread_id}` |
+| HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup` | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}`, `GET /health` |
 | MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |
 | tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |
 
@@ -188,6 +188,14 @@ Rules:
   it saves the top candidate only (`cre_ids = [top]`, reviewer `"auto"`).
 - The workflow's topic check is a plain `Callable[[str], bool]` (`live.make_topic_exists`).
 - The real parts are put together in one place, `live_wiring.build_live_services()`.
+- The store (`mappings` table) is the record of truth. If a mapping is pending but its
+  run is not paused (a save or checkpoint write failed half-way), `review()` saves the
+  checked decision straight to the store, so nothing stays stuck in the queue.
+- `verifier_error` keeps only the error type and HTTP status of a provider error, never
+  its message (it can name the account), because it is stored, returned and traced.
+- Not built yet, waiting for the owner's decision: the roadmap's "one query-rewrite retry"
+  before the human-review pause (CLAUDE.md, week 3). It would add an LLM call per
+  low-confidence query, and it is not measured on DEV.
 - `ReviewDecision`: `accept` confirms ids among the proposal's candidates; `reject` has
   no ids; `correct` names any existing topic ids. The workflow raises
   `InvalidDecisionError`, `UnknownThreadError` or `AlreadyDecidedError`.

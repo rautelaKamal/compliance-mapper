@@ -14,19 +14,24 @@ What it builds, in order:
    checkpointer (it needs dict rows and prepare_threshold=0), and checks the database is
    ready (migrations applied, live index present);
 3. the LLMs: Groq openai/gpt-oss-120b (the scored model), then gemini-3.6-flash as the
-   live-only fallback if GEMINI_API_KEY is in .env;
+   live-only fallback if GEMINI_API_KEY is in .env (read before anything slow, so a missing
+   key fails at once);
 4. the workflow with retrieve (step 1b over the live index), verify (step 4's prompt),
    the auto-accept threshold from config (None: every mapping is reviewed), the topic
    check, the Postgres checkpointer, the decision store and the tracing callbacks.
+The embedding model (about 2 GB) is loaded on the first mapping, not at start-up, so a
+process used only for reviews never loads it (one model at a time on the 8 GB laptop).
 Status lines go to stderr: the MCP server's stdout carries its protocol messages.
 """
 
 import os
 import sys
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
@@ -35,7 +40,7 @@ from psycopg_pool import ConnectionPool
 from compliance_mapper import config, env_file
 from compliance_mapper.db import Connection, applied_migrations
 from compliance_mapper.decisions import PostgresDecisionStore
-from compliance_mapper.embedding import BgeM3Embedder, Embedder
+from compliance_mapper.embedding import EMBED_DIM, BgeM3Embedder, Embedder
 from compliance_mapper.live import (
     NamedLlm,
     make_retrieve,
@@ -118,6 +123,36 @@ def _named(provider: str, api_key: str) -> NamedLlm:
     return f"{provider}/{model}", make_llm_call(provider, model, api_key)
 
 
+class LazyEmbedder:
+    """An Embedder that loads its model on the first embed() call, not when built.
+
+    The HTTP API and the MCP server each build the live services. A process that only
+    serves reviews never embeds, so it never loads the model. The lock makes two first
+    requests load it once.
+    """
+
+    def __init__(self, load: Callable[[], Embedder], dim: int = EMBED_DIM) -> None:
+        """Remember how to load the model; load nothing yet.
+
+        dim is known before loading: the index column is vector(EMBED_DIM).
+        """
+        self._load = load
+        self._model: Embedder | None = None
+        self._lock = threading.Lock()
+        self.dim = dim
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        """Load the model if this is the first call, then embed the texts."""
+        with self._lock:
+            if self._model is None:
+                say("loading the embedding model (first mapping) ...")
+                model = self._load()
+                if model.dim != self.dim:
+                    raise ValueError(f"model gives {model.dim}-dim vectors, index has {self.dim}")
+                self._model = model
+        return self._model.embed(texts)
+
+
 def open_pool(url: str, kwargs: dict[str, Any]) -> ConnectionPool[Any]:
     """Open a small connection pool and wait until it has a connection."""
     pool: ConnectionPool[Any] = ConnectionPool(
@@ -136,13 +171,24 @@ def build_live_services(
 ) -> LiveServices:
     """Build the real services; every argument left as None gets the real default.
 
-    Defaults: the database from config.database_url(), BAAI/bge-m3 (loaded now, so the
-    first request is not slow), Groq + optional Gemini from .env, and the tracing
-    callbacks from .env (an empty list unless LIVE_TRACING=on).
+    Defaults: the database from config.database_url(), BAAI/bge-m3 (a LazyEmbedder:
+    loaded on the first mapping), Groq + optional Gemini from .env, and the tracing
+    callbacks from .env (an empty list unless LIVE_TRACING=on). Keys and tracing settings
+    are read first, so a missing key fails before any pool is opened.
     """
     refuse_blocked_env()
+    llms = list(llms) if llms is not None else live_llms()
+    callbacks = callbacks if callbacks is not None else live_callbacks()
     url = url or config.database_url()
     model_name = model_name or config.embed_model_name()
+    model_id = model_name  # a plain str for the lambda below
+    the_embedder: Embedder = (
+        embedder
+        if embedder is not None
+        else LazyEmbedder(
+            lambda: BgeM3Embedder(model_name=model_id, batch_size=config.embed_batch_size())
+        )
+    )
     pool = open_pool(url, {"autocommit": True})
     checkpoint_pool = open_pool(
         url, {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
@@ -158,15 +204,10 @@ def build_live_services(
             check_database(conn, model_name)
         checkpointer = PostgresSaver(checkpoint_pool)
         checkpointer.setup()
-        if embedder is None:
-            say(f"loading {model_name} ...")
-            embedder = BgeM3Embedder(model_name=model_name, batch_size=config.embed_batch_size())
-        llms = list(llms) if llms is not None else live_llms()
-        callbacks = callbacks if callbacks is not None else live_callbacks()
         say(f"LLMs in order: {[name for name, _call in llms]}; tracing: {bool(callbacks)}")
         say(f"auto-accept threshold: {config.LIVE_AUTO_ACCEPT_THRESHOLD} (None: all reviewed)")
         workflow = LangGraphWorkflow(
-            retrieve=make_retrieve(pool.connection, embedder, model_name),
+            retrieve=make_retrieve(pool.connection, the_embedder, model_name),
             verify=make_verify(make_texts(pool.connection, model_name), llms),
             threshold=config.LIVE_AUTO_ACCEPT_THRESHOLD,
             topic_exists=make_topic_exists(pool.connection),

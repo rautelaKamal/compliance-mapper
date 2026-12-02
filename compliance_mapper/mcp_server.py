@@ -23,6 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from compliance_mapper.live_models import (
+    MAX_QUERY_CHARS,
     Candidate,
     MappingWorkflow,
     PendingReview,
@@ -153,6 +154,8 @@ def map_control_result(workflow: MappingWorkflow, text: str) -> MapControlResult
     """Start one mapping for `text` and describe it; a blank text is the caller's mistake."""
     if not text.strip():
         raise ToolError("text is empty: give one security rule in plain English")
+    if len(text.strip()) > MAX_QUERY_CHARS:
+        raise ToolError(f"text is longer than {MAX_QUERY_CHARS} characters: give one rule")
     outcome = workflow.start(text)
     if isinstance(outcome, SavedDecision):
         return result_from_decision(outcome)

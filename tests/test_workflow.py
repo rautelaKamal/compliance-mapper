@@ -342,14 +342,54 @@ def test_callbacks_see_every_graph_run() -> None:
     assert "save" in recorder.names
 
 
-def test_pending_row_without_paused_run_is_refused() -> None:
-    """If the store and the checkpointer disagree, review refuses instead of guessing."""
+def test_pending_row_without_paused_run_is_saved_directly() -> None:
+    """A queued mapping whose run is not paused (start failed after queueing) still gets
+    its decision: the store is the record of truth, so nothing stays stuck in the queue."""
     store = InMemoryDecisionStore()
     workflow = make_workflow(store=store)
     store.add_pending("orphan", proposal_with_top("match", 0.9))
-    with pytest.raises(RuntimeError, match="not paused"):
+    saved = workflow.review("orphan", accept("222-222"))
+    assert (saved.thread_id, saved.action, saved.cre_ids) == ("orphan", "accept", ["222-222"])
+    assert workflow.pending() == []
+    with pytest.raises(AlreadyDecidedError):
         workflow.review("orphan", accept("222-222"))
-    assert [p.thread_id for p in workflow.pending()] == ["orphan"]
+
+
+class FailsOnceStore(InMemoryDecisionStore):
+    """save_decision fails the first time (e.g. the database dropped the connection)."""
+
+    def __init__(self) -> None:
+        """Not failed yet."""
+        super().__init__()
+        self.failed = False
+
+    def save_decision(self, decision: SavedDecision) -> None:
+        """Raise OSError once, then save normally."""
+        if not self.failed:
+            self.failed = True
+            raise OSError("connection lost")
+        super().save_decision(decision)
+
+
+def test_a_failed_save_does_not_leave_the_mapping_stuck() -> None:
+    """The save node fails after the resume used up the pause; the next review still works."""
+    store = FailsOnceStore()
+    workflow = make_workflow(store=store)
+    pending = start_pending(workflow)
+    with pytest.raises(OSError, match="connection lost"):
+        workflow.review(pending.thread_id, accept("222-222"))
+    assert [p.thread_id for p in workflow.pending()] == [pending.thread_id]
+    saved = workflow.review(pending.thread_id, accept("111-111"))
+    assert saved.cre_ids == ["111-111"]
+    assert workflow.pending() == []
+
+
+def test_start_strips_the_query() -> None:
+    """A leading newline would leave the keyword search's first line empty."""
+    retrieve = FakeRetriever()
+    pending = start_pending(make_workflow(retrieve=retrieve), "\n  " + QUERY + "  \n")
+    assert retrieve.queries == [QUERY]
+    assert pending.proposal.query == QUERY
 
 
 class StaleReadStore(InMemoryDecisionStore):
@@ -375,7 +415,7 @@ def test_review_that_read_too_early_is_already_decided() -> None:
     workflow.review(pending.thread_id, accept("222-222"))  # reviewer 1
 
     store.stale[pending.thread_id] = pending  # what reviewer 2 read a moment earlier
-    with pytest.raises(AlreadyDecidedError, match="another review"):
+    with pytest.raises(AlreadyDecidedError):
         workflow.review(pending.thread_id, accept("111-111"))
     saved = store.get(pending.thread_id)
     assert isinstance(saved, SavedDecision)

@@ -13,8 +13,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from compliance_mapper import api
-from compliance_mapper.api import MAX_QUERY_CHARS, create_app, parse_args
+from compliance_mapper.api import create_app, parse_args
 from compliance_mapper.live_models import (
+    MAX_QUERY_CHARS,
     AlreadyDecidedError,
     Candidate,
     InvalidDecisionError,

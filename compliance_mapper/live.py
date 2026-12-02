@@ -70,7 +70,7 @@ JOIN standard_sections AS s USING (standard_name, section_id)
 WHERE l.cre_id = %s AND l.link_type = %s
 ORDER BY s.standard_name, s.section_id
 """
-ERROR_CHARS = 300  # how much of a provider's error message is kept in verifier_error
+ERROR_CHARS = 300  # how much of a malformed answer's reason is kept in verifier_error
 
 
 def require_live_index(conn: Connection, model_name: str) -> None:
@@ -110,7 +110,7 @@ def topic_names(conn: Connection, cre_ids: Sequence[str]) -> dict[str, str]:
     return {str(cre_id): str(name) for cre_id, name in rows}
 
 
-def live_topic_texts(conn: Connection, cre_ids: Sequence[str], model_name: str) -> dict[str, str]:
+def read_live_texts(conn: Connection, cre_ids: Sequence[str], model_name: str) -> dict[str, str]:
     """cre_id -> the topic's text in the live index (the text the verifier is shown)."""
     rows = conn.execute(TEXTS_SQL, (LIVE_VARIANT, model_name, list(cre_ids))).fetchall()
     return {str(cre_id): str(text) for cre_id, text in rows}
@@ -140,16 +140,36 @@ def make_retrieve(connection: ConnectionSource, embedder: Embedder, model_name: 
     return retrieve
 
 
+def error_summary(error: BaseException) -> str:
+    """The error's type and HTTP status code, never its message.
+
+    A provider's message can name the account (a Groq 429 names the organization id, a
+    Google error the project) or echo request details, and verifier_error is stored,
+    returned to API and MCP clients, and traced. So only the type and the status code
+    (from .status_code or .code, along the __cause__ chain) are kept (cold review,
+    2026-12-03).
+    """
+    current: BaseException | None = error
+    while current is not None:
+        for name in ("status_code", "code"):
+            value = getattr(current, name, None)
+            if isinstance(value, int) and 100 <= value <= 599:
+                return f"{type(error).__name__} (HTTP {value})"
+        current = current.__cause__
+    return type(error).__name__
+
+
 def judge_with(call: LlmCall, prompt: str, labels: Sequence[str]) -> tuple[Any, str | None]:
     """One LLM's judgements (by letter), or None and the reason its answer is unusable.
 
     An API error (rate limit, outage, timeout) is caught here on purpose: in the live
-    service the next LLM is tried instead. The reason is kept, cut to ERROR_CHARS.
+    service the next LLM is tried instead. For an API error only error_summary is kept;
+    for a malformed answer, our own check's reason, cut to ERROR_CHARS.
     """
     try:
         record = call(prompt)
     except Exception as error:  # any provider failure: try the next LLM
-        return None, f"{type(error).__name__}: {str(error)[:ERROR_CHARS]}"
+        return None, error_summary(error)
     failure = record["parsing_error"] or check_judgements(record["parsed"], labels)
     if failure:
         return None, str(failure)[:ERROR_CHARS]
@@ -214,7 +234,7 @@ def make_texts(
     def texts(cre_ids: list[str]) -> dict[str, str]:
         """cre_id -> live-index text, for these ids."""
         with connection() as conn:
-            return live_topic_texts(conn, cre_ids, model_name)
+            return read_live_texts(conn, cre_ids, model_name)
 
     return texts
 

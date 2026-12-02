@@ -16,6 +16,7 @@ Each variant's report is printed and written to results/embed_<variant-slug>.jso
 import argparse
 import json
 import time
+from typing import Any
 
 from compliance_mapper.config import RESULTS_DIR, embed_batch_size, embed_model_name
 from compliance_mapper.db import connect
@@ -56,6 +57,18 @@ def make_embedder(kind: str, batch_size: int) -> tuple[Embedder, str]:
     return BgeM3Embedder(model_name=model_name, batch_size=batch_size), model_name
 
 
+def save_report(report: dict[str, Any], model_load_seconds: float) -> None:
+    """Add the load time, print the report and write it, right after its variant.
+
+    Written at once, not at the end: if a later variant fails, the reports of the
+    variants already stored in the database still match them.
+    """
+    report["model_load_seconds"] = model_load_seconds
+    path = write_report(report, RESULTS_DIR)
+    print(json.dumps(report, sort_keys=True, indent=2))
+    print(f"wrote {path}")
+
+
 def main() -> None:
     """Load the embedder once, then build, embed, store and report each variant."""
     args = parse_args()
@@ -65,14 +78,13 @@ def main() -> None:
     model_load_seconds = round(time.perf_counter() - load_start, 3)
     print(f"embedder {model_name} ready in {model_load_seconds}s (batch size {batch_size})")
     with connect() as conn:
-        reports = [embed_variant(conn, embedder, model_name, s, batch_size) for s in args.exclude]
+        for standard in args.exclude:
+            report = embed_variant(conn, embedder, model_name, standard, batch_size)
+            save_report(report, model_load_seconds)
         if args.live:
-            reports.append(embed_live_variant(conn, embedder, model_name, batch_size))
-        for report in reports:
-            report["model_load_seconds"] = model_load_seconds
-            path = write_report(report, RESULTS_DIR)
-            print(json.dumps(report, sort_keys=True, indent=2))
-            print(f"wrote {path}")
+            save_report(
+                embed_live_variant(conn, embedder, model_name, batch_size), model_load_seconds
+            )
 
 
 if __name__ == "__main__":

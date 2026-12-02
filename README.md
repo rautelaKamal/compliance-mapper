@@ -148,8 +148,10 @@ first:
   optionally a `GEMINI_API_KEY` for the live-only fallback LLM. Keys are read only from
   that file, never from the shell.
 
-Startup builds the live services (database connection, embedding model) before the server
-answers, so the first start can take a while.
+The embedding model (about 2 GB) loads on the first `map_control` call, so that call can
+take a minute or two; later ones take seconds. On an 8 GB machine, map from one process at
+a time: if the HTTP API also serves `POST /map`, it loads its own copy of the model. A
+process that only serves reviews never loads it.
 
 ### Register it with an MCP client
 
@@ -214,7 +216,8 @@ uv sync --extra llm --extra api   # no torch; tests use fakes: no model download
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-Plain `uv sync` removes the extras, and the week-2 and week-3 tests then skip.
+The tests need the `llm` and `api` extras (CI installs them). Plain `uv sync` removes
+them, and the tests that import them then fail at collection instead of skipping.
 
 DB tests need the compose Postgres (`localhost:5433`) and are skipped without it. CI runs
 ruff, mypy and pytest with a Postgres service on every push.

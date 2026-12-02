@@ -269,10 +269,14 @@ class LangGraphWorkflow:
 
         A new random thread id per mapping. durability="sync" makes LangGraph save each
         step before starting the next, so a paused run is on disk when start() returns.
+        Spaces and blank lines around the query are removed first: the keyword search
+        reads the query's first line, and a leading newline would leave it empty.
         """
         thread_id = str(uuid.uuid4())
         self._graph.invoke(
-            {"thread_id": thread_id, "query": query}, self._config(thread_id), durability="sync"
+            {"thread_id": thread_id, "query": query.strip()},
+            self._config(thread_id),
+            durability="sync",
         )
         return self._stored(thread_id)
 
@@ -280,26 +284,41 @@ class LangGraphWorkflow:
         """Every mapping still waiting for a human, oldest first (from the store)."""
         return self._store.pending()
 
-    def _check_paused(self, thread_id: str, config: RunnableConfig) -> None:
-        """Make sure the run is paused at human_review before resuming it.
+    def _is_paused(self, config: RunnableConfig) -> bool:
+        """True if the run is paused at human_review, waiting for a decision."""
+        return bool(self._graph.get_state(config).interrupts)
 
-        Not paused but decided by now: another reviewer finished in the meantime. Not
-        paused and still pending: the store and the checkpointer disagree (e.g. the
-        checkpointer's database was reset), which a person has to look at.
+    def _save_directly(self, current: PendingReview, decision: ReviewDecision) -> None:
+        """Save an already-checked decision straight to the store, without the graph.
+
+        Used when the store says "pending" but the run is not paused at human_review: an
+        earlier save or checkpoint write failed half-way (the pause is then used up), or
+        start() failed after queueing the mapping. The store is the record of truth (it
+        is what reviewers see), so the decision goes there; the store still refuses a
+        second decision (AlreadyDecidedError). Without this, such a mapping would stay in
+        the queue for good and every review of it would fail (cold review, 2026-12-03).
         """
-        if self._graph.get_state(config).interrupts:
-            return
-        if isinstance(self._store.get(thread_id), SavedDecision):
-            raise AlreadyDecidedError(f"mapping {thread_id} was decided by another review")
-        raise RuntimeError(f"mapping {thread_id} is pending but its run is not paused")
+        self._store.save_decision(
+            SavedDecision(
+                thread_id=current.thread_id,
+                query=current.proposal.query,
+                action=decision.action,
+                cre_ids=decision.cre_ids,
+                reviewer=decision.reviewer,
+                note=decision.note,
+                proposal=current.proposal,
+                decided_at=datetime.now(UTC),
+            )
+        )
 
     def review(self, thread_id: str, decision: ReviewDecision) -> SavedDecision:
         """Check the decision, resume the paused run with it, return what was saved.
 
         All checks run before the resume, so a refused decision leaves the run paused and
-        a valid decision can still be given afterwards. If two reviews of one mapping
-        race, the store's write accepts only the first; the second gets
-        AlreadyDecidedError (raised in the save node, it comes out of invoke unchanged).
+        a valid decision can still be given afterwards. If the run is not paused (see
+        _save_directly), the decision is saved straight to the store instead. If two
+        reviews of one mapping race, the store's write accepts only the first; the second
+        gets AlreadyDecidedError (raised in the save node, it comes out of invoke unchanged).
         """
         current = self._store.get(thread_id)
         if current is None:
@@ -308,10 +327,12 @@ class LangGraphWorkflow:
             raise AlreadyDecidedError(f"mapping {thread_id} was already decided ({current.action})")
         check_decision(current.proposal, decision, self._topic_exists)
         config = self._config(thread_id)
-        self._check_paused(thread_id, config)
-        self._graph.invoke(
-            Command(resume=decision.model_dump(mode="json")), config, durability="sync"
-        )
+        if self._is_paused(config):
+            self._graph.invoke(
+                Command(resume=decision.model_dump(mode="json")), config, durability="sync"
+            )
+        else:
+            self._save_directly(current, decision)
         saved = self._stored(thread_id)
         if not isinstance(saved, SavedDecision):
             raise RuntimeError(f"mapping {thread_id} is still pending after its review")

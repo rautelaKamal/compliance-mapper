@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StringConstraints
 
 from compliance_mapper.live_models import (
+    MAX_QUERY_CHARS,
     AlreadyDecidedError,
     InvalidDecisionError,
     MappingWorkflow,
@@ -38,13 +39,6 @@ from compliance_mapper.live_models import (
     TopicLookup,
     UnknownThreadError,
 )
-
-# Longest query accepted, in characters (after stripping spaces at both ends). A security
-# rule is a sentence or a short paragraph, so this leaves plenty of room. The cap bounds the
-# work one request can cause: the whole query goes into the LLM verifier's prompt, which
-# costs tokens on a free tier, while the embedder reads only its first max_seq_length tokens
-# (embedding.py), so a longer text would not even help retrieval.
-MAX_QUERY_CHARS = 4000
 
 # Largest request body accepted, in bytes; FastAPI answers 413 above it before parsing the
 # JSON. A 4000-character query fits easily: each character takes at most 12 bytes in JSON

@@ -11,6 +11,7 @@ from compliance_mapper.embed_topics import embed_live_variant, embed_variant, li
 from compliance_mapper.embedding import FakeEmbedder
 from compliance_mapper.live import (
     ERROR_CHARS,
+    error_summary,
     fetch_topic,
     judge_with,
     make_retrieve,
@@ -22,7 +23,7 @@ from compliance_mapper.live import (
 )
 from compliance_mapper.live_models import Candidate
 from compliance_mapper.records import Section, Topic
-from compliance_mapper.topic_text import LIVE_VARIANT, variant_name
+from compliance_mapper.topic_text import LIVE_VARIANT
 from compliance_mapper.verifier import order_by_verdict
 
 FAKE = "fake"
@@ -47,9 +48,15 @@ def texts_for(ids: list[str]) -> dict[str, str]:
     return {cre_id: f"text of {cre_id}" for cre_id in ids}
 
 
+class ProviderError(Exception):
+    """Like an SDK error: an HTTP status code and a message naming the account."""
+
+    status_code = 503
+
+
 def failing(prompt: str) -> dict[str, Any]:
-    """An LLM call that fails like a provider outage."""
-    raise RuntimeError("503 UNAVAILABLE " + "x" * 1000)
+    """An LLM call that fails like a provider outage, with a private value in its message."""
+    raise ProviderError("UNAVAILABLE for organization org_SECRET123 " + "x" * 1000)
 
 
 GOOD = answer([("no_match", 0.9), ("related", 0.6), ("match", 0.8)])
@@ -93,8 +100,8 @@ def test_verify_keeps_retriever_order_when_every_llm_fails() -> None:
     assert [c.cre_id for c in result.candidates] == ["t1", "t2", "t3"]
     assert all(c.verdict is None for c in result.candidates)
     assert result.verifier_error is not None
-    assert result.verifier_error.startswith("groq/m: RuntimeError: 503 UNAVAILABLE")
-    assert "gemini/m: bad json" in result.verifier_error
+    assert result.verifier_error == "groq/m: ProviderError (HTTP 503); gemini/m: bad json"
+    assert "org_SECRET123" not in result.verifier_error
 
 
 def test_verify_prompt_shows_texts_and_letters_never_ids() -> None:
@@ -113,10 +120,29 @@ def test_verify_prompt_shows_texts_and_letters_never_ids() -> None:
     assert "t1" not in seen[0]
 
 
-def test_judge_with_cuts_long_errors() -> None:
+def test_judge_with_keeps_only_type_and_status_of_an_api_error() -> None:
     judgements, reason = judge_with(failing, "p", ["A"])
-    assert judgements is None
-    assert reason is not None and len(reason) <= len("RuntimeError: ") + ERROR_CHARS
+    assert (judgements, reason) == (None, "ProviderError (HTTP 503)")
+
+
+def test_error_summary_reads_the_cause_chain_and_never_the_message() -> None:
+    try:
+        try:
+            raise ProviderError("org_SECRET123")
+        except ProviderError as inner:
+            raise RuntimeError("wrapped org_SECRET123") from inner
+    except RuntimeError as outer:
+        assert error_summary(outer) == "RuntimeError (HTTP 503)"
+    assert error_summary(ValueError("org_SECRET123")) == "ValueError"
+
+
+def test_judge_with_cuts_a_long_malformed_reason() -> None:
+    def malformed(prompt: str) -> dict[str, Any]:
+        """A parse failure with a very long reason."""
+        return {"parsed": None, "parsing_error": "y" * 1000}
+
+    judgements, reason = judge_with(malformed, "p", ["A"])
+    assert judgements is None and reason == "y" * ERROR_CHARS
 
 
 def test_ordered_candidates_matches_order_by_verdict() -> None:
@@ -130,8 +156,8 @@ def test_ordered_candidates_matches_order_by_verdict() -> None:
 
 
 def test_live_variant_can_never_be_an_eval_variant() -> None:
+    """Eval code only reads variant_name(X) = "exclude:<X>"; the live label never matches."""
     assert not LIVE_VARIANT.startswith("exclude:")
-    assert variant_name("live:all-standards") != LIVE_VARIANT
 
 
 def test_live_topic_texts_include_every_standard(
@@ -208,3 +234,14 @@ def test_topic_lookup_lists_expert_linked_sections_only(loaded_db: Connection) -
 def test_topic_exists(loaded_db: Connection) -> None:
     exists = make_topic_exists(fixed(loaded_db))
     assert exists("100-001") and not exists("999-999")
+
+
+def test_reviewer_name_cannot_be_blank() -> None:
+    """A reviewer of only spaces is refused; spaces around a name are removed."""
+    from pydantic import ValidationError
+
+    from compliance_mapper.live_models import ReviewDecision
+
+    with pytest.raises(ValidationError):
+        ReviewDecision(action="reject", reviewer="   ")
+    assert ReviewDecision(action="reject", reviewer="  ana ").reviewer == "ana"

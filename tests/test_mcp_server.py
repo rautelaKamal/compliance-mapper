@@ -255,6 +255,16 @@ def test_map_control_rejects_blank_text_without_starting_a_mapping(client_mode: 
     assert workflow.queries == []
 
 
+def test_map_control_rejects_a_text_over_the_api_limit(client_mode: str) -> None:
+    """The same 4000-character cap as the HTTP API: a long text never reaches the LLM."""
+    workflow = pending_workflow()
+    server = mcp_server.create_server(workflow, fake_topic_lookup)
+    result = call_tool(server, client_mode, "map_control", {"text": "x" * 4001})
+    assert result.is_error
+    assert "longer than 4000" in text_of(result)
+    assert workflow.queries == []
+
+
 def test_get_topic_returns_the_topic_and_its_linked_sections(client_mode: str) -> None:
     """The topic comes back whole: name, parents and every linked section."""
     server = mcp_server.create_server(pending_workflow(), fake_topic_lookup)

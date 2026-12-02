@@ -1,0 +1,210 @@
+"""The live service's building blocks (compliance_mapper/live.py) and the live index."""
+
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from typing import Any
+
+import pytest
+
+from compliance_mapper.db import Connection
+from compliance_mapper.embed_topics import embed_live_variant, embed_variant, live_topic_texts
+from compliance_mapper.embedding import FakeEmbedder
+from compliance_mapper.live import (
+    ERROR_CHARS,
+    fetch_topic,
+    judge_with,
+    make_retrieve,
+    make_texts,
+    make_topic_exists,
+    make_topic_lookup,
+    make_verify,
+    ordered_candidates,
+)
+from compliance_mapper.live_models import Candidate
+from compliance_mapper.records import Section, Topic
+from compliance_mapper.topic_text import LIVE_VARIANT, variant_name
+from compliance_mapper.verifier import order_by_verdict
+
+FAKE = "fake"
+
+
+def candidates(n: int) -> list[Candidate]:
+    """n candidates t1..tn in retriever order."""
+    return [Candidate(cre_id=f"t{i}", name=f"topic {i}", retriever_rank=i) for i in range(1, n + 1)]
+
+
+def answer(verdicts: list[tuple[str, float]]) -> dict[str, Any]:
+    """A well-formed LLM record judging letters A, B, ... with these verdicts."""
+    judgements = [
+        {"label": "ABCDEFGHIJ"[i], "verdict": v, "confidence": c}
+        for i, (v, c) in enumerate(verdicts)
+    ]
+    return {"parsed": {"judgements": judgements}, "parsing_error": None}
+
+
+def texts_for(ids: list[str]) -> dict[str, str]:
+    """Fake live-index texts: the topic id as its text."""
+    return {cre_id: f"text of {cre_id}" for cre_id in ids}
+
+
+def failing(prompt: str) -> dict[str, Any]:
+    """An LLM call that fails like a provider outage."""
+    raise RuntimeError("503 UNAVAILABLE " + "x" * 1000)
+
+
+GOOD = answer([("no_match", 0.9), ("related", 0.6), ("match", 0.8)])
+
+
+def test_verify_uses_the_first_llm_and_step_4_order() -> None:
+    verify = make_verify(texts_for, [("groq/m", lambda p: GOOD), ("gemini/m", failing)])
+    result = verify("q", candidates(3))
+    assert result.verifier == "groq/m"
+    assert result.verifier_error is None
+    assert [c.cre_id for c in result.candidates] == ["t3", "t2", "t1"]
+    assert [(c.verdict, c.confidence) for c in result.candidates] == [
+        ("match", 0.8),
+        ("related", 0.6),
+        ("no_match", 0.9),
+    ]
+    assert [c.retriever_rank for c in result.candidates] == [3, 2, 1]
+
+
+def test_verify_falls_back_when_the_first_llm_fails() -> None:
+    result = make_verify(texts_for, [("groq/m", failing), ("gemini/m", lambda p: GOOD)])(
+        "q", candidates(3)
+    )
+    assert result.verifier == "gemini/m"
+
+
+def test_verify_falls_back_on_a_malformed_answer() -> None:
+    missing_c = answer([("match", 0.9), ("related", 0.5)])
+    result = make_verify(
+        texts_for, [("groq/m", lambda p: missing_c), ("gemini/m", lambda p: GOOD)]
+    )("q", candidates(3))
+    assert result.verifier == "gemini/m"
+
+
+def test_verify_keeps_retriever_order_when_every_llm_fails() -> None:
+    malformed = {"parsed": None, "parsing_error": "bad json"}
+    result = make_verify(texts_for, [("groq/m", failing), ("gemini/m", lambda p: malformed)])(
+        "q", candidates(3)
+    )
+    assert result.verifier is None
+    assert [c.cre_id for c in result.candidates] == ["t1", "t2", "t3"]
+    assert all(c.verdict is None for c in result.candidates)
+    assert result.verifier_error is not None
+    assert result.verifier_error.startswith("groq/m: RuntimeError: 503 UNAVAILABLE")
+    assert "gemini/m: bad json" in result.verifier_error
+
+
+def test_verify_prompt_shows_texts_and_letters_never_ids() -> None:
+    seen: list[str] = []
+
+    def record(prompt: str) -> dict[str, Any]:
+        """Keep the prompt, answer well."""
+        seen.append(prompt)
+        return GOOD
+
+    make_verify(lambda ids: {i: f"words about {i[-1]}" for i in ids}, [("x", record)])(
+        "Admins need an OTP", candidates(3)
+    )
+    assert "Admins need an OTP" in seen[0]
+    assert "Candidate C:" in seen[0] and "words about 3" in seen[0]
+    assert "t1" not in seen[0]
+
+
+def test_judge_with_cuts_long_errors() -> None:
+    judgements, reason = judge_with(failing, "p", ["A"])
+    assert judgements is None
+    assert reason is not None and len(reason) <= len("RuntimeError: ") + ERROR_CHARS
+
+
+def test_ordered_candidates_matches_order_by_verdict() -> None:
+    judged = [
+        {"cre_id": "t1", "verdict": "related", "confidence": 0.9},
+        {"cre_id": "t2", "verdict": "match", "confidence": 0.7},
+        {"cre_id": "t3", "verdict": "match", "confidence": 0.95},
+    ]
+    got = [c.cre_id for c in ordered_candidates(candidates(3), judged)]
+    assert got == order_by_verdict(["t1", "t2", "t3"], judged) == ["t3", "t2", "t1"]
+
+
+def test_live_variant_can_never_be_an_eval_variant() -> None:
+    assert not LIVE_VARIANT.startswith("exclude:")
+    assert variant_name("live:all-standards") != LIVE_VARIANT
+
+
+def test_live_topic_texts_include_every_standard(
+    tiny_topics: list[Topic], tiny_sections: list[Section]
+) -> None:
+    texts = dict(live_topic_texts(tiny_topics, tiny_sections))
+    assert "regulated private data is stored encrypted" in texts["200-002"]  # ASVS
+    assert "SC-28 PROTECTION OF INFORMATION AT REST" in texts["200-002"]  # NIST
+    assert "Missing Encrypt" in texts["200-002"]  # CWE (expert link)
+
+
+# ---- database ---------------------------------------------------------------------------
+
+
+def fixed(conn: Connection) -> "Any":
+    """A ConnectionSource that always hands out the same test connection."""
+
+    @contextmanager
+    def source() -> Iterator[Connection]:
+        """Yield the test connection (never closed here)."""
+        yield conn
+
+    def make() -> AbstractContextManager[Connection]:
+        """One context manager per use, like pool.connection()."""
+        return source()
+
+    return make
+
+
+@pytest.mark.db
+def test_embed_live_variant_stores_every_topic_with_all_standards(loaded_db: Connection) -> None:
+    report = embed_live_variant(loaded_db, FakeEmbedder(), FAKE, batch_size=2)
+    assert (report["variant"], report["n_texts"], report["exclude_standard"]) == (
+        LIVE_VARIANT,
+        5,
+        None,
+    )
+    texts = make_texts(fixed(loaded_db), FAKE)(["200-002"])
+    assert "SC-28" in texts["200-002"] and "regulated private data" in texts["200-002"]
+
+
+@pytest.mark.db
+def test_retrieve_reads_the_live_index_and_fails_loudly_without_it(loaded_db: Connection) -> None:
+    retrieve = make_retrieve(fixed(loaded_db), FakeEmbedder(), FAKE)
+    embed_variant(loaded_db, FakeEmbedder(), FAKE, "ASVS", batch_size=2)  # an eval variant only
+    with pytest.raises(RuntimeError, match="no live index"):
+        retrieve("one-time password for administrative logins")
+    embed_live_variant(loaded_db, FakeEmbedder(), FAKE, batch_size=2)
+    got = retrieve("one-time password for administrative logins")
+    assert len(got) == 5  # the tiny fixture has 5 topics
+    assert [c.retriever_rank for c in got] == [1, 2, 3, 4, 5]
+    assert got[0].cre_id == "100-002"  # only the live index has the ASVS OTP text
+    assert got[0].name == "Multi-factor authentication"
+
+
+@pytest.mark.db
+def test_topic_lookup_lists_expert_linked_sections_only(loaded_db: Connection) -> None:
+    topic = fetch_topic(loaded_db, "200-002")
+    assert topic is not None
+    assert topic.parent_cre_ids == ["200-001"]
+    assert [(s.standard_name, s.section_id) for s in topic.linked_sections] == [
+        ("ASVS", "V6.1.1"),
+        ("ASVS", "V7.1.1"),
+        ("CWE", "311"),
+        ("NIST 800-53 v5", "SC-28 PROTECTION OF INFORMATION AT REST"),
+    ]
+    assert make_topic_lookup(fixed(loaded_db))("999-999") is None
+    multi = make_topic_lookup(fixed(loaded_db))("100-002")
+    assert multi is not None
+    assert "CWE" not in {s.standard_name for s in multi.linked_sections}  # machine link only
+
+
+@pytest.mark.db
+def test_topic_exists(loaded_db: Connection) -> None:
+    exists = make_topic_exists(fixed(loaded_db))
+    assert exists("100-001") and not exists("999-999")

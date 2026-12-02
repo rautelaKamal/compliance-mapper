@@ -95,12 +95,126 @@ OpenCRE's data changes over time, so a fresh crawl can give slightly different c
   from the cached answers (`data/processed/llm_cache/`), which a re-run of the same
   settings reuses.
 
+## Live service (week 3)
+
+One rule in, the top 10 OpenCRE topics out, each judged by the LLM verifier, then a human
+decides. It reuses what week 2 measured: step 1b retrieval (over a live index that holds
+every standard's text) and step 4's verifier prompt. Auto-accept stays off until a scored
+step finds a threshold, so **every mapping waits for human review**.
+
+| piece | where | docs |
+|---|---|---|
+| HTTP API: `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}` | `compliance_mapper/api.py` | [`docs/API.md`](docs/API.md) |
+| workflow: retrieve → verify → human-review pause → save (LangGraph, state in Postgres) | `compliance_mapper/workflow.py`, `decisions.py` | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) §7 |
+| LangSmith tracing, live service only, opt-in in `.env` | `compliance_mapper/tracing.py` | [`docs/TRACING.md`](docs/TRACING.md) |
+| MCP server (`map_control`, `get_topic`) | `compliance_mapper/mcp_server.py` | below |
+| 30 company-policy rules waiting for hand labels | `policy_rules/` | [`policy_rules/README.md`](policy_rules/README.md) |
+
+The LLM is Groq `openai/gpt-oss-120b` (the scored model), with `gemini-3.6-flash` as a
+fallback in the live service only. Scored runs never use the fallback, the tracing or the
+live index.
+
+## MCP server
+
+`compliance_mapper/mcp_server.py` lets an MCP client (Claude Desktop, Claude Code, …) use
+the live service through two tools:
+
+| tool | input | output |
+|---|---|---|
+| `map_control` | `text`: one security rule in plain English | `thread_id`, `status`, a review note, and the candidate topics in their final order (`cre_id`, `name`, the LLM verifier's `verdict` and `confidence`, the search's `retriever_rank`), plus which verifier answered or why none did |
+| `get_topic` | `cre_id`, e.g. `616-305` | the topic's name, its parent topics, and the sections of other standards that OpenCRE's experts linked to it; an unknown id is a tool error |
+
+**Every mapping is an unreviewed suggestion until a human decides.** Auto-accept is off
+(week 2 found no confidence threshold that reaches the precision target, see above), so
+`map_control` only proposes. A human must accept, reject or correct the mapping through
+the HTTP API, `POST /review/{thread_id}` ([`docs/CONTRACTS.md`](docs/CONTRACTS.md)
+section 7), before it counts. The MCP server cannot review. Its tool descriptions and
+every result say this to the client. Each `map_control` call adds an item to the review
+queue and makes LLM calls.
+
+### What it needs
+
+It runs only on your machine, from a clone of this repo, and needs the full local setup
+first:
+
+- the data in Docker Postgres: the setup steps in [Reproduce week 1](#reproduce-week-1)
+  (`docker compose`, fetch, migrate, load);
+- the mappings table: `uv run python -m scripts.migrate`;
+- the live index (topic text with every standard's expert links):
+  `uv run python -m scripts.embed_topics --live` (loads the embedding model once);
+- the embedding model and the extras the live service uses:
+  `uv sync --extra embed --extra llm --extra api` (`mcp` is in the `api` extra);
+- a Groq API key as `GROQ_API_KEY` in this repo's `.env` (copy `.env.example`), and
+  optionally a `GEMINI_API_KEY` for the live-only fallback LLM. Keys are read only from
+  that file, never from the shell.
+
+Startup builds the live services (database connection, embedding model) before the server
+answers, so the first start can take a while.
+
+### Register it with an MCP client
+
+In the examples, `/path/to/compliance-mapper` is the absolute path of your clone. The
+client starts the server as a local process and talks to it over stdio:
+
+```bash
+uv --directory /path/to/compliance-mapper run python -m compliance_mapper.mcp_server
+```
+
+**Claude Desktop**: open Settings… from the Claude menu, then Developer → Edit Config.
+This opens `claude_desktop_config.json` (macOS:
+`~/Library/Application Support/Claude/claude_desktop_config.json`, Windows:
+`%APPDATA%\Claude\claude_desktop_config.json`). Add the server under `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "compliance-mapper": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/path/to/compliance-mapper",
+        "run",
+        "python",
+        "-m",
+        "compliance_mapper.mcp_server"
+      ]
+    }
+  }
+}
+```
+
+Then quit Claude Desktop completely and start it again. If `uv` is not found, put its full
+path (from `which uv`) in `command`. The server's log (its stderr) is in
+`~/Library/Logs/Claude/mcp-server-compliance-mapper.log` on macOS.
+
+**Claude Code**: Claude's own options go before the server name, the server command after
+`--`:
+
+```bash
+claude mcp add --transport stdio compliance-mapper \
+  -- uv --directory /path/to/compliance-mapper run python -m compliance_mapper.mcp_server
+```
+
+This registers it for you in the current project (scope `local`). Add `--scope user`
+before the name to have it in every project. Check it with `claude mcp list`, or `/mcp`
+inside Claude Code. If the first start is too slow for the client, raise the startup
+timeout (milliseconds), e.g. `MCP_TIMEOUT=60000 claude`.
+
+Sources: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers),
+[Build an MCP server](https://modelcontextprotocol.io/docs/develop/build-server)
+(the `uv --directory` form), [Claude Code MCP docs](https://code.claude.com/docs/en/mcp).
+
+**Not published yet:** the server is not on PyPI or any MCP registry. Publishing needs the
+project owner's decision.
+
 ## Development
 
 ```bash
-uv sync                     # no torch; tests use a fake embedder and never download a model
+uv sync --extra llm --extra api   # no torch; tests use fakes: no model download, no LLM call
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
+
+Plain `uv sync` removes the extras, and the week-2 and week-3 tests then skip.
 
 DB tests need the compose Postgres (`localhost:5433`) and are skipped without it. CI runs
 ruff, mypy and pytest with a Postgres service on every push.

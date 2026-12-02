@@ -33,6 +33,18 @@ llm = [
     # requests one call makes, so it is pinned too (cold review, 2026-11-30).
     "google-genai==3.6.1",
 ]
+# Week 3: the live service (FastAPI, the LangGraph review workflow with its Postgres
+# checkpointer, LangSmith tracing for the live API only, the MCP server). Pinned exactly,
+# like the llm extra. httpx is what FastAPI's TestClient uses in the tests.
+api = [
+    "fastapi==0.165.0",
+    "httpx==0.29.0",
+    "langgraph==1.2.25",
+    "langgraph-checkpoint-postgres==3.2.1",
+    "langsmith==0.16.3",
+    "mcp==2.3.0",
+    "uvicorn==0.55.0",
+]
 
 [dependency-groups]
 dev = [

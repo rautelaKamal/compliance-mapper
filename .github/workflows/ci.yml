@@ -28,8 +28,10 @@ jobs:
       # No --extra embed: CI never installs torch or downloads model weights. The
       # `tokenizer` extra (transformers, no torch) lets the real reranker-tokenizer test
       # run; it downloads tokenizer files only. The `llm` extra (LangChain, Pydantic) is
-      # for the verifier tests, which use fakes and make no network call.
-      - run: uv sync --locked --extra tokenizer --extra llm
+      # for the verifier tests, which use fakes and make no network call. The `api` extra
+      # (FastAPI, LangGraph, LangSmith, MCP) is for the week-3 live-service tests, which use
+      # fakes too: no LLM call, no LangSmith upload.
+      - run: uv sync --locked --extra tokenizer --extra llm --extra api
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

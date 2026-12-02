@@ -1,0 +1,13 @@
+{
+  "batch_size": 16,
+  "embed_seconds": 177.169,
+  "exclude_standard": null,
+  "model": "BAAI/bge-m3",
+  "model_load_seconds": 89.46,
+  "mps_allocated_mb": 2152.625,
+  "n_texts": 522,
+  "peak_rss_mb": 913.8,
+  "texts_per_sec": 2.95,
+  "total_seconds": 178.857,
+  "variant": "live:all-standards"
+}

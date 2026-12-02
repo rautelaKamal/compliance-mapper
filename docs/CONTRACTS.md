@@ -1,4 +1,4 @@
-# Contracts (week 1)
+# Contracts (weeks 1-3)
 
 These formats are shared by ingestion, database, eval and leakage code. Change them only
 deliberately and update every user. Field names below for OpenCRE come from real API
@@ -101,6 +101,12 @@ CREATE INDEX standard_sections_fts ON standard_sections USING gin (text_search);
 Migrations are plain SQL files applied in filename order and recorded in a
 `schema_migrations(filename text primary key, applied_at timestamptz)` table.
 
+Week 3 adds `migrations/002_mappings.sql`: one `mappings` row per live mapping (the review
+queue and the saved decisions; written only by `compliance_mapper/decisions.py`). The
+LangGraph checkpointer's own tables (`checkpoints`, `checkpoint_blobs`,
+`checkpoint_writes`, `checkpoint_migrations`) are created in the same database by
+`PostgresSaver.setup()` when the live service starts, not by our migrations.
+
 ## 3. Eval case (`compliance_mapper/eval_cases.py`, JSON/JSONL)
 
 ```json
@@ -159,3 +165,30 @@ de-duplicated, ordered by (`standard_name`, `section_id`), joined by newlines, c
   over cases, 1,000 resamples, fixed seed (`compliance_mapper/bootstrap.py`). Two runs on the
   same cases are compared with `scripts/compare_runs.py` (paired bootstrap of per-case
   differences).
+
+## 7. Live service (week 3)
+
+Shared types: `compliance_mapper/live_models.py` (Pydantic). The workflow, the HTTP API
+and the MCP server all speak them, so each is built and tested on its own with fakes.
+
+| piece | module | gets (injected) | gives |
+|---|---|---|---|
+| live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"` | — | topic text with **every** standard's expert-linked sections; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
+| retrieve | `live.make_retrieve(...)` | DB connection, embedder | `RetrieveFn`: query → top 10 `Candidate`s (step 1b over the live variant) |
+| verify | `live.make_verify(...)` | LLM calls in order (Groq first, Gemini 3.6-flash as the live-only fallback) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
+| topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None |
+| workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
+| HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup` | `POST /map`, `GET /review`, `POST /review/{thread_id}` |
+| MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |
+| tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |
+
+Rules:
+- `config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None` (step 4 reached no threshold), so every
+  mapping is a `PendingReview`. `SavedDecision.action == "auto_accept"` exists for later:
+  it saves the top candidate only (`cre_ids = [top]`, reviewer `"auto"`).
+- The workflow's topic check is a plain `Callable[[str], bool]` (`live.make_topic_exists`).
+- The real parts are put together in one place, `live_wiring.build_live_services()`.
+- `ReviewDecision`: `accept` confirms ids among the proposal's candidates; `reject` has
+  no ids; `correct` names any existing topic ids. The workflow raises
+  `InvalidDecisionError`, `UnknownThreadError` or `AlreadyDecidedError`.
+- Scored runs never use the live service: no fallback, no tracing, no live variant.

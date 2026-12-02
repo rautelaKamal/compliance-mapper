@@ -1,0 +1,132 @@
+"""The real live wiring end to end: Postgres, the live index, the workflow and the HTTP API.
+
+Only the embedder and the LLM are fakes (no model, no network); everything else is the
+code the live service runs: both migrations, PostgresSaver, PostgresDecisionStore, step 1b
+over the live index and step 4's prompt and order.
+"""
+
+import re
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("langgraph.checkpoint.postgres")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from compliance_mapper.api import create_app  # noqa: E402
+from compliance_mapper.db import apply_migrations, connect  # noqa: E402
+from compliance_mapper.embed_topics import embed_live_variant  # noqa: E402
+from compliance_mapper.embedding import FakeEmbedder  # noqa: E402
+from compliance_mapper.live_wiring import LiveServices, build_live_services  # noqa: E402
+from compliance_mapper.loader import load_records  # noqa: E402
+from compliance_mapper.records import Section, Topic  # noqa: E402
+
+pytestmark = pytest.mark.db
+FAKE = "fake"
+QUERY = "Administrative logins require a one-time password"
+
+
+def fake_llm(prompt: str) -> dict[str, Any]:
+    """Judge every shown letter: A is a match (0.9), every other one no_match."""
+    letters = re.findall(r"^Candidate ([A-J]):$", prompt, flags=re.MULTILINE)
+    judgements = [
+        {"label": letter, "verdict": "match" if letter == "A" else "no_match", "confidence": 0.9}
+        for letter in letters
+    ]
+    return {"parsed": {"judgements": judgements}, "parsing_error": None}
+
+
+@pytest.fixture
+def ready_url(empty_db_url: str, tiny_topics: list[Topic], tiny_sections: list[Section]) -> str:
+    """A throwaway database with both migrations, the tiny data and its live index."""
+    with connect(empty_db_url) as conn:
+        apply_migrations(conn)
+        load_records(conn, tiny_topics, tiny_sections)
+        embed_live_variant(conn, FakeEmbedder(), FAKE, batch_size=4)
+    return empty_db_url
+
+
+def build(url: str) -> LiveServices:
+    """The real wiring with a fake embedder, a fake LLM and no tracing."""
+    return build_live_services(
+        url=url,
+        embedder=FakeEmbedder(),
+        model_name=FAKE,
+        llms=[("fake/llm", fake_llm)],
+        callbacks=[],
+    )
+
+
+@pytest.fixture
+def services(ready_url: str) -> Iterator[LiveServices]:
+    """Built services, closed after the test."""
+    built = build(ready_url)
+    yield built
+    built.close()
+
+
+def test_map_review_and_topic_through_the_api(services: LiveServices) -> None:
+    client = TestClient(create_app(services.workflow, services.topic_lookup))
+    mapped = client.post("/map", json={"query": QUERY}).json()
+    assert mapped["status"] == "pending_review"
+    proposal = mapped["pending"]["proposal"]
+    assert proposal["verifier"] == "fake/llm"
+    assert proposal["auto_accepted"] is False  # no threshold: every mapping is reviewed
+    top = proposal["candidates"][0]
+    assert (top["cre_id"], top["verdict"], top["retriever_rank"]) == ("100-002", "match", 1)
+
+    thread_id = mapped["pending"]["thread_id"]
+    assert [p["thread_id"] for p in client.get("/review").json()] == [thread_id]
+    decision = {"action": "accept", "cre_ids": ["100-002"], "reviewer": "tester"}
+    saved = client.post(f"/review/{thread_id}", json=decision).json()
+    assert (saved["action"], saved["cre_ids"]) == ("accept", ["100-002"])
+    assert client.get("/review").json() == []
+    assert client.post(f"/review/{thread_id}", json=decision).status_code == 409
+
+    topic = client.get("/topics/100-002").json()
+    assert topic["name"] == "Multi-factor authentication"
+    assert client.get("/topics/999-999").status_code == 404
+
+
+def test_a_pending_review_survives_a_restart(ready_url: str) -> None:
+    first = build(ready_url)
+    pending = first.workflow.start(QUERY)
+    first.close()
+
+    second = build(ready_url)
+    try:
+        assert [p.thread_id for p in second.workflow.pending()] == [pending.thread_id]
+        from compliance_mapper.live_models import ReviewDecision
+
+        saved = second.workflow.review(
+            pending.thread_id, ReviewDecision(action="correct", cre_ids=["100-001"], reviewer="t")
+        )
+        assert (saved.action, saved.cre_ids) == ("correct", ["100-001"])
+    finally:
+        second.close()
+
+
+def test_refuses_without_the_live_index(
+    empty_db_url: str, tiny_topics: list[Topic], tiny_sections: list[Section]
+) -> None:
+    with connect(empty_db_url) as conn:
+        apply_migrations(conn)
+        load_records(conn, tiny_topics, tiny_sections)
+    with pytest.raises(RuntimeError, match="no live index"):
+        build(empty_db_url)
+
+
+def test_refuses_without_the_migrations(empty_db_url: str) -> None:
+    with pytest.raises(SystemExit, match="002_mappings.sql"):
+        build(empty_db_url)
+
+
+def test_refuses_while_langsmith_tracing_is_exported(
+    ready_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    with pytest.raises(SystemExit, match="LANGSMITH_TRACING"):
+        build(ready_url)

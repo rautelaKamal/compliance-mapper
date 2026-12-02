@@ -3,6 +3,10 @@
 Usage:
   uv run python -m scripts.embed_topics --exclude ASVS [--exclude "NIST 800-53 v5"]
       [--embedder bge-m3|fake]
+  uv run python -m scripts.embed_topics --live     # the live service's index (week 3)
+
+--live builds topic_text.LIVE_VARIANT, which holds every standard's text. It is only for
+the live service; no eval reads it.
 
 The real model needs `uv sync --extra embed`. Batch size comes from EMBED_BATCH_SIZE
 (default 16), the model id from EMBED_MODEL (default BAAI/bge-m3).
@@ -15,24 +19,30 @@ import time
 
 from compliance_mapper.config import RESULTS_DIR, embed_batch_size, embed_model_name
 from compliance_mapper.db import connect
-from compliance_mapper.embed_topics import embed_variant, write_report
+from compliance_mapper.embed_topics import embed_live_variant, embed_variant, write_report
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
 
 FAKE_MODEL_NAME = "fake"
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the standards to exclude (repeatable) and which embedder to use."""
+    """Read the standards to exclude (repeatable), --live, and which embedder to use."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--exclude",
         action="append",
-        required=True,
+        default=[],
         metavar="STANDARD",
         help="standard name to hold out; repeat for several variants",
     )
+    parser.add_argument(
+        "--live", action="store_true", help="also build the live service's index (all standards)"
+    )
     parser.add_argument("--embedder", choices=["bge-m3", "fake"], default="bge-m3")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.exclude and not args.live:
+        parser.error("give at least one --exclude STANDARD, or --live")
+    return args
 
 
 def make_embedder(kind: str, batch_size: int) -> tuple[Embedder, str]:
@@ -55,8 +65,10 @@ def main() -> None:
     model_load_seconds = round(time.perf_counter() - load_start, 3)
     print(f"embedder {model_name} ready in {model_load_seconds}s (batch size {batch_size})")
     with connect() as conn:
-        for standard in args.exclude:
-            report = embed_variant(conn, embedder, model_name, standard, batch_size)
+        reports = [embed_variant(conn, embedder, model_name, s, batch_size) for s in args.exclude]
+        if args.live:
+            reports.append(embed_live_variant(conn, embedder, model_name, batch_size))
+        for report in reports:
             report["model_load_seconds"] = model_load_seconds
             path = write_report(report, RESULTS_DIR)
             print(json.dumps(report, sort_keys=True, indent=2))

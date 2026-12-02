@@ -12,6 +12,12 @@ from compliance_mapper.records import Section, Topic
 
 DEFAULT_MAX_CHARS = 2000
 
+# The live service's index (week 3). It holds EVERY standard's linked text, because a live
+# query is a company's own rule, not a section of a standard, so there is nothing to hold
+# out. No eval ever reads it: eval code only reads variant_name(X) = "exclude:<X>", which
+# can never equal this label (it does not start with "exclude:").
+LIVE_VARIANT = "live:all-standards"
+
 
 def variant_name(exclude_standard: str) -> str:
     """Return the database variant label for an index that excludes one standard.
@@ -66,3 +72,14 @@ def build_topic_text(
             parts.append(text)
             seen.add(text)
     return "\n".join(parts)[:max_chars]
+
+
+def build_live_topic_text(
+    topic: Topic, linked_sections: Iterable[Section], max_chars: int = DEFAULT_MAX_CHARS
+) -> str:
+    """Topic text for the live index: name + every standard's expert-linked section texts.
+
+    It is build_topic_text with nothing held out (no standard is named ""), so the text
+    rule still lives in one function only. Never use it for an eval index.
+    """
+    return build_topic_text(topic, linked_sections, exclude_standard="", max_chars=max_chars)

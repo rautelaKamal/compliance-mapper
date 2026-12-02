@@ -18,10 +18,12 @@ def table_names(url: str) -> set[str]:
 
 def test_migrations_create_schema_and_are_idempotent(empty_db_url: str) -> None:
     with connect(empty_db_url) as conn:
-        assert apply_migrations(conn) == ["001_core.sql"]
+        assert apply_migrations(conn) == ["001_core.sql", "002_mappings.sql"]
         assert apply_migrations(conn) == []
-        recorded = conn.execute("SELECT filename FROM schema_migrations").fetchall()
-        assert recorded == [("001_core.sql",)]
+        recorded = conn.execute(
+            "SELECT filename FROM schema_migrations ORDER BY filename"
+        ).fetchall()
+        assert recorded == [("001_core.sql",), ("002_mappings.sql",)]
         dims = conn.execute(
             "SELECT atttypmod FROM pg_attribute "
             "WHERE attrelid = 'topic_embeddings'::regclass AND attname = 'embedding'"
@@ -41,6 +43,7 @@ def test_migrations_create_schema_and_are_idempotent(empty_db_url: str) -> None:
         "standard_sections",
         "section_topic_links",
         "topic_embeddings",
+        "mappings",
     }
 
 

@@ -1,0 +1,258 @@
+"""The live service's building blocks: retrieve, verify, and look up a topic.
+
+Each make_* function takes its real dependencies (a database connection source, an
+embedder, LLM calls) and returns the plain function the workflow needs (RetrieveFn,
+VerifyFn, TopicLookup in live_models.py). Tests pass fakes; compliance_mapper/live_wiring.py
+passes the real ones.
+
+What is the same as in the scored runs (week 2):
+- retrieve = step 1b, the adopted retriever: dense top 50 + full-text top 50 on the
+  query's first line, fused with RRF (k = 60), top 10 kept;
+- verify = step 4: the same prompt (v3: letters instead of ids, ids stripped), the same
+  answer check and the same final order (verdict, then confidence inside "match", then
+  retriever rank).
+What is different, on purpose:
+- the index is the live variant (topic_text.LIVE_VARIANT): every standard's text is in
+  it, because a live query is not a section of any standard;
+- the verifier may fall back to a second LLM when the first one fails (the owner allows
+  a fallback in the live service only; scored runs never have one);
+- nothing is cached: every live query is answered fresh.
+"""
+
+import threading
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from typing import Any
+
+from compliance_mapper.db import Connection, vector_literal
+from compliance_mapper.embedding import Embedder
+from compliance_mapper.fulltext import DEFAULT_NORMALIZATION, rank_by_keywords
+from compliance_mapper.hybrid import DEFAULT_DEPTH, first_line, ids_only
+from compliance_mapper.live_models import (
+    Candidate,
+    LinkedSection,
+    RetrieveFn,
+    TopicDetail,
+    TopicLookup,
+    VerifierResult,
+    VerifyFn,
+)
+from compliance_mapper.llm_client import LlmCall
+from compliance_mapper.records import EXPERT_LINK
+from compliance_mapper.rrf import DEFAULT_RRF_K, rrf_fuse
+from compliance_mapper.search import count_variant_rows, rank_topics
+from compliance_mapper.topic_text import LIVE_VARIANT
+from compliance_mapper.verifier import (
+    K,
+    build_prompt,
+    check_judgements,
+    label_map,
+    order_by_verdict,
+    with_cre_ids,
+)
+
+# Where a function gets a database connection: pool.connection in the live service (one
+# connection per request thread), a fixed test connection in tests.
+ConnectionSource = Callable[[], AbstractContextManager[Connection]]
+# (name shown to users, e.g. "groq/openai/gpt-oss-120b", the call itself)
+NamedLlm = tuple[str, LlmCall]
+
+NAMES_SQL = "SELECT cre_id, name FROM topics WHERE cre_id = ANY(%s)"
+TEXTS_SQL = """
+SELECT cre_id, topic_text FROM topic_embeddings
+WHERE variant = %s AND model = %s AND cre_id = ANY(%s)
+"""
+TOPIC_SQL = "SELECT cre_id, name, parent_cre_ids FROM topics WHERE cre_id = %s"
+LINKED_SECTIONS_SQL = """
+SELECT s.standard_name, s.section_id, s.section_text, s.hyperlink
+FROM section_topic_links AS l
+JOIN standard_sections AS s USING (standard_name, section_id)
+WHERE l.cre_id = %s AND l.link_type = %s
+ORDER BY s.standard_name, s.section_id
+"""
+ERROR_CHARS = 300  # how much of a provider's error message is kept in verifier_error
+
+
+def require_live_index(conn: Connection, model_name: str) -> None:
+    """Stop if the live index has no rows for this model (never fall back to another one).
+
+    The other variants each leave a standard out; using one silently would give worse
+    answers with no warning. Build it with: python -m scripts.embed_topics --live.
+    """
+    if count_variant_rows(conn, LIVE_VARIANT, model_name) == 0:
+        raise RuntimeError(
+            f"no live index for model {model_name!r}; "
+            "build it with: uv run python -m scripts.embed_topics --live"
+        )
+
+
+def live_ranking(
+    conn: Connection, query_vector: str, query: str, model_name: str, k: int = K
+) -> list[str]:
+    """Step 1b over the live index: the top k topic ids for one query, best first.
+
+    Dense (cosine) top DEFAULT_DEPTH and full-text top DEFAULT_DEPTH on the query's first
+    line, fused with RRF (k = DEFAULT_RRF_K): the settings of the adopted retriever.
+    query_vector is the query's embedding as a pgvector literal.
+    """
+    dense = ids_only(rank_topics(conn, query_vector, LIVE_VARIANT, model_name, DEFAULT_DEPTH))
+    keywords = ids_only(
+        rank_by_keywords(
+            conn, first_line(query), LIVE_VARIANT, model_name, DEFAULT_DEPTH, DEFAULT_NORMALIZATION
+        )
+    )
+    return [cre_id for cre_id, _score in rrf_fuse([dense, keywords], top_n=k, k=DEFAULT_RRF_K)]
+
+
+def topic_names(conn: Connection, cre_ids: Sequence[str]) -> dict[str, str]:
+    """cre_id -> topic name for the given ids."""
+    rows = conn.execute(NAMES_SQL, (list(cre_ids),)).fetchall()
+    return {str(cre_id): str(name) for cre_id, name in rows}
+
+
+def live_topic_texts(conn: Connection, cre_ids: Sequence[str], model_name: str) -> dict[str, str]:
+    """cre_id -> the topic's text in the live index (the text the verifier is shown)."""
+    rows = conn.execute(TEXTS_SQL, (LIVE_VARIANT, model_name, list(cre_ids))).fetchall()
+    return {str(cre_id): str(text) for cre_id, text in rows}
+
+
+def make_retrieve(connection: ConnectionSource, embedder: Embedder, model_name: str) -> RetrieveFn:
+    """A RetrieveFn: query -> the top 10 candidates of the live index, in retriever order.
+
+    One lock around the embedder: the API answers requests on several threads, and one
+    model instance should embed one query at a time.
+    """
+    lock = threading.Lock()
+
+    def retrieve(query: str) -> list[Candidate]:
+        """The retriever's top 10 for query, with names, no verdicts yet."""
+        with lock:
+            vector = vector_literal(embedder.embed([query])[0])
+        with connection() as conn:
+            require_live_index(conn, model_name)
+            ids = live_ranking(conn, vector, query, model_name)
+            names = topic_names(conn, ids)
+        return [
+            Candidate(cre_id=cre_id, name=names[cre_id], retriever_rank=rank)
+            for rank, cre_id in enumerate(ids, start=1)
+        ]
+
+    return retrieve
+
+
+def judge_with(call: LlmCall, prompt: str, labels: Sequence[str]) -> tuple[Any, str | None]:
+    """One LLM's judgements (by letter), or None and the reason its answer is unusable.
+
+    An API error (rate limit, outage, timeout) is caught here on purpose: in the live
+    service the next LLM is tried instead. The reason is kept, cut to ERROR_CHARS.
+    """
+    try:
+        record = call(prompt)
+    except Exception as error:  # any provider failure: try the next LLM
+        return None, f"{type(error).__name__}: {str(error)[:ERROR_CHARS]}"
+    failure = record["parsing_error"] or check_judgements(record["parsed"], labels)
+    if failure:
+        return None, str(failure)[:ERROR_CHARS]
+    return record["parsed"]["judgements"], None
+
+
+def ordered_candidates(
+    candidates: Sequence[Candidate], judgements: Sequence[dict[str, Any]]
+) -> list[Candidate]:
+    """The candidates in step 4's final order, each with its verdict and confidence."""
+    by_id = {c.cre_id: c for c in candidates}
+    judged = {j["cre_id"]: j for j in judgements}
+    order = order_by_verdict([c.cre_id for c in candidates], judgements)
+    return [
+        by_id[cre_id].model_copy(
+            update={
+                "verdict": judged[cre_id]["verdict"],
+                "confidence": judged[cre_id]["confidence"],
+            }
+        )
+        for cre_id in order
+    ]
+
+
+def make_verify(texts: Callable[[list[str]], dict[str, str]], llms: Sequence[NamedLlm]) -> VerifyFn:
+    """A VerifyFn: judge the candidates with the first LLM that gives a usable answer.
+
+    texts gives the topics' live-index texts. llms are tried in order (Groq first, then
+    the live-only Gemini fallback). If none answers usably, the candidates keep the
+    retriever's order without verdicts and verifier_error lists every LLM's reason.
+    """
+
+    def verify(query: str, candidates: list[Candidate]) -> VerifierResult:
+        """Build step 4's prompt for these candidates, ask the LLMs, return the result."""
+        ids = [c.cre_id for c in candidates]
+        found = texts(ids)
+        prompt = build_prompt(query, [found[cre_id] for cre_id in ids])
+        labels = label_map(ids)
+        reasons = []
+        for name, call in llms:
+            judgements, reason = judge_with(call, prompt, list(labels))
+            if judgements is not None:
+                judged = with_cre_ids(judgements, labels)
+                return VerifierResult(
+                    candidates=ordered_candidates(candidates, judged),
+                    verifier=name,
+                    verifier_error=None,
+                )
+            reasons.append(f"{name}: {reason}")
+        return VerifierResult(
+            candidates=list(candidates), verifier=None, verifier_error="; ".join(reasons)
+        )
+
+    return verify
+
+
+def make_texts(
+    connection: ConnectionSource, model_name: str
+) -> Callable[[list[str]], dict[str, str]]:
+    """The live-index texts lookup make_verify needs, reading from the database."""
+
+    def texts(cre_ids: list[str]) -> dict[str, str]:
+        """cre_id -> live-index text, for these ids."""
+        with connection() as conn:
+            return live_topic_texts(conn, cre_ids, model_name)
+
+    return texts
+
+
+def fetch_topic(conn: Connection, cre_id: str) -> TopicDetail | None:
+    """One topic with the sections experts linked to it ("Linked To" only), or None."""
+    row = conn.execute(TOPIC_SQL, (cre_id,)).fetchone()
+    if row is None:
+        return None
+    sections = conn.execute(LINKED_SECTIONS_SQL, (cre_id, EXPERT_LINK)).fetchall()
+    return TopicDetail(
+        cre_id=str(row[0]),
+        name=str(row[1]),
+        parent_cre_ids=[str(p) for p in row[2]],
+        linked_sections=[
+            LinkedSection(standard_name=s[0], section_id=s[1], section_text=s[2], hyperlink=s[3])
+            for s in sections
+        ],
+    )
+
+
+def make_topic_lookup(connection: ConnectionSource) -> TopicLookup:
+    """A TopicLookup: cre_id -> TopicDetail, or None if there is no such topic."""
+
+    def lookup(cre_id: str) -> TopicDetail | None:
+        """Read one topic and its expert-linked sections."""
+        with connection() as conn:
+            return fetch_topic(conn, cre_id)
+
+    return lookup
+
+
+def make_topic_exists(connection: ConnectionSource) -> Callable[[str], bool]:
+    """cre_id -> True if the topic exists (the workflow checks "correct" decisions with it)."""
+
+    def exists(cre_id: str) -> bool:
+        """True if there is a topic with this id."""
+        with connection() as conn:
+            return conn.execute(TOPIC_SQL, (cre_id,)).fetchone() is not None
+
+    return exists

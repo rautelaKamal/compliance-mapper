@@ -3,6 +3,9 @@
 A variant 'exclude:<X>' is a full copy of the topic index built WITHOUT standard X
 (see compliance_mapper/topic_text.py). Search for X's sections reads only that variant,
 so the index can never contain the text we are testing with.
+
+The live service (week 3) has its own variant, topic_text.LIVE_VARIANT, built with every
+standard's text by embed_live_variant. No eval reads it.
 """
 
 import json
@@ -18,7 +21,13 @@ from compliance_mapper.embedding import EMBED_DIM, Embedder
 from compliance_mapper.loader import fetch_sections, fetch_standard_names, fetch_topics
 from compliance_mapper.memory import mps_allocated_mb, peak_rss_mb
 from compliance_mapper.records import Section, Topic
-from compliance_mapper.topic_text import build_topic_text, sections_by_topic, variant_name
+from compliance_mapper.topic_text import (
+    LIVE_VARIANT,
+    build_live_topic_text,
+    build_topic_text,
+    sections_by_topic,
+    variant_name,
+)
 
 DELETE_VARIANT = "DELETE FROM topic_embeddings WHERE variant = %s AND model = %s"
 
@@ -119,10 +128,51 @@ def embed_variant(
     """
     start = time.perf_counter()
     require_known_standard(exclude_standard, fetch_standard_names(conn))
-    variant = variant_name(exclude_standard)
     rows = topic_texts(fetch_topics(conn), fetch_sections(conn), exclude_standard)
-    texts = [text for _, text in rows]
+    report = embed_and_store(
+        conn, embedder, model_name, variant_name(exclude_standard), rows, batch_size
+    )
+    report["exclude_standard"] = exclude_standard
+    report["total_seconds"] = round(time.perf_counter() - start, 3)
+    return report
 
+
+def live_topic_texts(topics: list[Topic], sections: list[Section]) -> list[tuple[str, str]]:
+    """Return (cre_id, live topic text) for every topic: every standard's text included.
+
+    Only for the live service's index (topic_text.LIVE_VARIANT), never for an eval.
+    """
+    linked = sections_by_topic(sections)
+    return [(t.cre_id, build_live_topic_text(t, linked.get(t.cre_id, []))) for t in topics]
+
+
+def embed_live_variant(
+    conn: Connection, embedder: Embedder, model_name: str, batch_size: int
+) -> dict[str, Any]:
+    """Build, embed and store the live index (LIVE_VARIANT) from the database; return a report."""
+    start = time.perf_counter()
+    rows = live_topic_texts(fetch_topics(conn), fetch_sections(conn))
+    report = embed_and_store(conn, embedder, model_name, LIVE_VARIANT, rows, batch_size)
+    report["exclude_standard"] = None
+    report["total_seconds"] = round(time.perf_counter() - start, 3)
+    return report
+
+
+def embed_and_store(
+    conn: Connection,
+    embedder: Embedder,
+    model_name: str,
+    variant: str,
+    rows: list[tuple[str, str]],
+    batch_size: int,
+) -> dict[str, Any]:
+    """Embed the (cre_id, text) rows, replace the stored (variant, model) rows, report.
+
+    Shared by the eval variants and the live variant, so both are embedded and stored the
+    same way. The report has the counts, timings and peak memory we publish for every
+    model run.
+    """
+    texts = [text for _, text in rows]
     embed_start = time.perf_counter()
     vectors = embed_in_batches(embedder, texts, batch_size)
     embed_seconds = time.perf_counter() - embed_start
@@ -130,13 +180,11 @@ def embed_variant(
     replace_variant(conn, variant, model_name, rows, vectors)
     return {
         "variant": variant,
-        "exclude_standard": exclude_standard,
         "model": model_name,
         "batch_size": batch_size,
         "n_texts": len(texts),
         "embed_seconds": round(embed_seconds, 3),
         "texts_per_sec": round(len(texts) / embed_seconds, 2) if embed_seconds > 0 else None,
-        "total_seconds": round(time.perf_counter() - start, 3),
         "peak_rss_mb": round(peak_rss_mb(), 1),
         "mps_allocated_mb": mps_allocated_mb(),
     }

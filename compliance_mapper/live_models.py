@@ -1,0 +1,168 @@
+"""Shared data shapes of the live service (week 3), in one place.
+
+The workflow (compliance_mapper/workflow.py), the HTTP API (compliance_mapper/api.py) and
+the MCP server (compliance_mapper/mcp_server.py) all speak these types, so each can be
+built and tested on its own with fakes. The contract is described in docs/CONTRACTS.md
+section 7.
+
+One mapping, in plain words:
+1. retrieve: the adopted retriever (step 1b) proposes the top 10 topics (Candidate, in
+   retriever order, no verdict yet);
+2. verify: the LLM verifier (step 4) judges them; the candidates come back in the final
+   order with a verdict and a confidence each (VerifierResult);
+3. the proposal (MappingProposal) waits for a human (PendingReview), unless it is
+   auto-accepted. Auto-accept needs a threshold, and step 4 found none
+   (config.LIVE_AUTO_ACCEPT_THRESHOLD is None), so for now every mapping is reviewed;
+4. the reviewer accepts, rejects or corrects it (ReviewDecision) and the decision is
+   saved (SavedDecision).
+"""
+
+from collections.abc import Callable
+from datetime import datetime
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, Field, model_validator
+
+Verdict = Literal["match", "related", "no_match"]
+ReviewAction = Literal["accept", "reject", "correct"]
+
+
+class Candidate(BaseModel):
+    """One topic proposed for a query."""
+
+    cre_id: str
+    name: str
+    retriever_rank: int = Field(ge=1, description="1 = the retriever's best")
+    verdict: Verdict | None = Field(
+        default=None, description="None: not judged (retrieval only, or no usable answer)"
+    )
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class VerifierResult(BaseModel):
+    """What the verify step returns: the candidates in their final order, and who judged.
+
+    verifier is "<provider>/<model>" of the LLM that answered, or None when no LLM gave a
+    usable answer; then the candidates keep the retriever's order without verdicts and
+    verifier_error says why.
+    """
+
+    candidates: list[Candidate]
+    verifier: str | None
+    verifier_error: str | None
+
+
+class MappingProposal(BaseModel):
+    """What the system proposes for one query, before any human decision."""
+
+    query: str
+    candidates: list[Candidate] = Field(description="final order: the verifier's, if any")
+    verifier: str | None
+    verifier_error: str | None
+    auto_accept_threshold: float | None = Field(description="None: never auto-accept")
+    auto_accepted: bool
+
+
+class ReviewDecision(BaseModel):
+    """A reviewer's decision on one proposal.
+
+    - accept: the reviewer confirms cre_ids, which must be among the proposal's
+      candidates (checked by the workflow, which knows the proposal);
+    - reject: none of the candidates fits and the reviewer names no topic;
+    - correct: the reviewer names the right topic(s) themselves; any existing topic id
+      (checked by the workflow).
+    """
+
+    action: ReviewAction
+    cre_ids: list[str] = Field(default_factory=list)
+    reviewer: str = Field(min_length=1)
+    note: str | None = None
+
+    @model_validator(mode="after")
+    def check_cre_ids(self) -> "ReviewDecision":
+        """reject has no topics; accept and correct have at least one; no duplicates."""
+        if self.action == "reject" and self.cre_ids:
+            raise ValueError("reject takes no cre_ids")
+        if self.action != "reject" and not self.cre_ids:
+            raise ValueError(f"{self.action} needs at least one cre_id")
+        if len(set(self.cre_ids)) != len(self.cre_ids):
+            raise ValueError("cre_ids has duplicates")
+        return self
+
+
+class PendingReview(BaseModel):
+    """A proposal waiting for a human, identified by its workflow thread id."""
+
+    thread_id: str
+    proposal: MappingProposal
+    created_at: datetime
+
+
+class SavedDecision(BaseModel):
+    """The final decision on one query, as stored.
+
+    action "auto_accept" (reviewer "auto") is only possible once a threshold is set.
+    """
+
+    thread_id: str
+    query: str
+    action: ReviewAction | Literal["auto_accept"]
+    cre_ids: list[str]
+    reviewer: str
+    note: str | None
+    proposal: MappingProposal
+    decided_at: datetime
+
+
+class LinkedSection(BaseModel):
+    """A section of a standard that experts linked to a topic ("Linked To" links only)."""
+
+    standard_name: str
+    section_id: str
+    section_text: str
+    hyperlink: str | None
+
+
+class TopicDetail(BaseModel):
+    """One OpenCRE topic and the sections of standards experts linked to it."""
+
+    cre_id: str
+    name: str
+    parent_cre_ids: list[str]
+    linked_sections: list[LinkedSection] = Field(description="sorted by standard, section")
+
+
+class UnknownThreadError(KeyError):
+    """No mapping with this thread id."""
+
+
+class AlreadyDecidedError(ValueError):
+    """The mapping was already decided (reviewed or auto-accepted)."""
+
+
+class InvalidDecisionError(ValueError):
+    """The decision does not fit the proposal (e.g. accepts a topic that was not proposed)."""
+
+
+RetrieveFn = Callable[[str], list[Candidate]]
+VerifyFn = Callable[[str, list[Candidate]], VerifierResult]
+TopicLookup = Callable[[str], TopicDetail | None]
+
+
+class MappingWorkflow(Protocol):
+    """What the API and the MCP server call. compliance_mapper.workflow implements it."""
+
+    def start(self, query: str) -> PendingReview | SavedDecision:
+        """Retrieve and verify; return the pending review (or the decision, if auto-accepted)."""
+        ...
+
+    def pending(self) -> list[PendingReview]:
+        """Every mapping still waiting for a human, oldest first."""
+        ...
+
+    def review(self, thread_id: str, decision: ReviewDecision) -> SavedDecision:
+        """Apply a human decision and save it.
+
+        Raises UnknownThreadError, AlreadyDecidedError or InvalidDecisionError.
+        """
+        ...

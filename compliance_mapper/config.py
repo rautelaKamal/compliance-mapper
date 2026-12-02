@@ -34,3 +34,10 @@ def embed_model_name() -> str:
 def embed_batch_size() -> int:
     """Return the embedding batch size from EMBED_BATCH_SIZE (default 16, small for 8 GB RAM)."""
     return int(os.environ.get("EMBED_BATCH_SIZE", "16"))
+
+
+# Live service (week 3). Step 4 found no confidence threshold whose auto-accept precision
+# reaches the 0.70 target (docs/ABLATION.md, docs/verifier-diagnosis.md), so the live
+# workflow auto-accepts nothing: every mapping goes to human review. Set a number here
+# only after a scored DEV step chooses one.
+LIVE_AUTO_ACCEPT_THRESHOLD: float | None = None

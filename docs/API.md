@@ -20,9 +20,9 @@ Owner decision D2 (2026-12-03, `docs/DEPLOY.md` section 5): one shared bearer to
 - **Which endpoints**: `POST /map`, `GET /review`, `POST /review/{thread_id}` and
   `GET /topics/{cre_id}`. No token is needed for `GET /health` (a container healthcheck
   calls it), nor for FastAPI's schema pages `GET /docs`, `GET /redoc` and
-  `GET /openapi.json`: they describe the code, which is public, and read no data. The
-  schema marks the four endpoints as needing an HTTP bearer token, so `/docs` has an
-  "Authorize" button.
+  `GET /openapi.json`: they describe the code, which is public, and read no data (owner
+  approved, 2026-12-03). The schema marks the four endpoints as needing an HTTP bearer
+  token, so `/docs` has an "Authorize" button.
 - **Refused**: no `Authorization` header, another scheme (e.g. `Basic`), no token after
   `Bearer`, or a wrong token. All four get the same answer, so it does not say which part
   was wrong, and it never contains a token:
@@ -38,7 +38,7 @@ Owner decision D2 (2026-12-03, `docs/DEPLOY.md` section 5): one shared bearer to
   workflow (no LLM call, no decision saved) and gets a 401 even if its body is invalid.
   Two refusals come before the token check because they happen while the body is read: a
   body over 64 KiB (413) and a body that is not JSON at all (422). Neither reaches the
-  workflow either.
+  workflow either. This order was approved by the owner on 2026-12-03.
 - **Where the token comes from**: `MAPPER_API_TOKEN` in this repo's `.env`, read with
   `compliance_mapper.env_file.read_key` like the LLM keys, **never** from the process
   environment. `python -m compliance_mapper.api` refuses to start, on any `--host`, when

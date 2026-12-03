@@ -157,17 +157,18 @@ written by `build-fixture`. Sources and terms checked on 2026-12-03:
 | OpenCRE topic names and links | repository licensed CC0 1.0 (<https://github.com/OWASP/OpenCRE/blob/main/LICENSE>). CC0 covers OpenCRE's own work, not the standards' texts it quotes. |
 | NIST SP 800-53 titles, OSCAL statements, other NIST SPs | works of NIST employees are not subject to copyright in the US; foreign rights reserved, with a worldwide royalty-free right to reprint granted; NIST asks for attribution (<https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications>). OSCAL content: public domain / CC0 (`docs/opencre-data.md`). |
 | CWE | free to use; copies must reproduce MITRE's copyright designation and the licence (<https://cwe.mitre.org/about/termsofuse.html>). |
-| OWASP ASVS | CC BY-SA 4.0: attribution, licence notice, indicate changes, share alike (<https://github.com/OWASP/ASVS/blob/master/LICENSE.md>). |
+| OWASP ASVS 4.0.3 | CC BY-SA 3.0: attribution, licence notice, share alike (the v4.0.3 frontispiece and <https://github.com/OWASP/ASVS/blob/v4.0.3/LICENSE.md>; the master branch, a later version, is CC BY-SA 4.0). |
 | ISO/IEC 27001 control titles | **left out.** ISO: "All ISO publications are also protected by copyright ... Any unauthorized use such as copying, scanning or distribution is prohibited" (<https://www.iso.org/copyright.html>). |
 | Cloud Controls Matrix, ETSI | **left out**: not cleared for redistribution. |
 
 Owner decision (2026-12-03): commit the fixture without ISO 27001, Cloud Controls Matrix
-and ETSI (`compliance_mapper/restricted.py`). Not checked: ENISA, BIML, MITRE ATLAS and the
-other OWASP projects whose titles are also in the fixture.
+and ETSI (`compliance_mapper/restricted.py`). The other sources in the fixture (ENISA,
+BIML, MITRE ATLAS, NIST AI 100-2 and the other OWASP projects) were checked on 2026-12-03:
+none forbids reuse; licences, credit lines and open questions are in `NOTICE.md`.
 
 Attribution for the committed text: CWE™ content © The MITRE Corporation, used under the
 CWE Terms of Use (<https://cwe.mitre.org/about/termsofuse.html>). OWASP ASVS text © the OWASP
-ASVS project, licensed CC BY-SA 4.0 (<https://creativecommons.org/licenses/by-sa/4.0/>);
+ASVS project, version 4.0.3 licensed CC BY-SA 3.0 (<https://creativecommons.org/licenses/by-sa/3.0/>);
 the fixture keeps only expert-linked requirements of the DEV half, unchanged. NIST text:
 National Institute of Standards and Technology, republished courtesy of NIST. Topic names
 and links: OWASP OpenCRE (<https://opencre.org>), CC0 1.0.

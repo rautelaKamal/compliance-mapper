@@ -51,10 +51,13 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
   MPS, so it matches the CI runner. Tests never download weights.
 - Licence (owner, 2026-12-03): no section text of ISO 27001, Cloud Controls Matrix or ETSI
   in any tracked file (`compliance_mapper/restricted.py`). Generated docs and fixtures
-  print `[text omitted: licence]` instead. Known exception, waiting for the owner's
-  decision: two ISO 27001 ids of the form `5.10 <title>` (OpenCRE gives two sections the
-  id 5.10, so ingest appends the title) are case ids in the locked
+  print `[text omitted: licence]` instead. Known exception, accepted by the owner
+  (2026-12-03): two ISO 27001 ids of the form `5.10 <title>` (OpenCRE gives two sections
+  the id 5.10, so ingest appends the title) are case ids in the locked
   `splits/pool-iso-27001-cwe.json`, and every ISO run copies case ids into `results/`.
+  Commits before `2807ac5` still hold some of those titles; the owner decided (2026-12-03)
+  not to rewrite history. Every other source's licence and credit line: `NOTICE.md`; a
+  new source gets a row there.
 
 ## Leakage rules (most important)
 

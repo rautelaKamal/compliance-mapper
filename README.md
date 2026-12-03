@@ -114,6 +114,7 @@ step finds a threshold, so **every mapping waits for human review**.
 | Docker image of the API (week 4): `docker compose --profile api up -d --wait`; a plain `docker compose up -d --wait` still starts only Postgres | `Dockerfile`, `docker-compose.yml` | [`docs/DOCKER.md`](docs/DOCKER.md) |
 | deploy plan (week 4): demo video + laptop behind a Cloudflare Quick Tunnel; no cloud host | — | [`docs/RUNBOOK.md`](docs/RUNBOOK.md), background: [`docs/DEPLOY.md`](docs/DEPLOY.md) |
 | CI eval gate: step-1b recall@5 on 82 fixed DEV cases (no API calls, no TEST-half data, no ISO 27001 / CCM / ETSI text) | `compliance_mapper/eval_gate.py`, `eval_gate/` | [`docs/EVAL-GATE.md`](docs/EVAL-GATE.md) |
+| third-party text: the licence and credit line of each quoted standard | `compliance_mapper/restricted.py` | [`NOTICE.md`](NOTICE.md) |
 
 The LLM is Groq `openai/gpt-oss-120b` (the scored model), with `gemini-3.6-flash` as a
 fallback in the live service only. Scored runs never use the fallback, the tracing or the

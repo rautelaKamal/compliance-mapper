@@ -274,7 +274,8 @@ Groq quota like a live session, so the 2.1 checks apply. Rehearse with few mappi
 2. UI, Map a control: type `All admin logins need an OTP`, press map.
 3. The candidates in final order: name, topic id, verdict, confidence, retriever rank, the
    verifier used, and the "unreviewed suggestion" note.
-4. Optional: "Show" one candidate's linked sections (read open decision 1 first).
+4. Optional: "Show" one candidate's linked sections; point at NIST 800-53 or CWE ones
+   (decision 1: ISO 27001 titles on screen are acceptable; other standards: item 8).
 5. The review form: reviewer name `demo-reviewer`, accept one candidate (or correct with a
    topic id), a short note, save.
 6. The saved decision; then the Review queue page without that item.
@@ -304,13 +305,14 @@ Groq quota like a live session, so the 2.1 checks apply. Rehearse with few mappi
 - [ ] Reviewer name is a role, not a person; only the sample rule or public rules.
 - [ ] Watch the whole recording before sharing it.
 
-## 7. Owner decisions still open
+## 7. Owner decisions
 
-1. **Licensed standards on screen.** The UI's topic pages and `GET /topics/{cre_id}` show
-   linked sections of ISO 27001, Cloud Controls Matrix and ETSI (their titles). The owner
-   decided those texts may not be committed to the public repo
-   (`compliance_mapper/restricted.py`). A published video or a live session that shows them
-   may raise the same licence question. Not decided here.
+Item 1 was decided on 2026-12-03; items 2 to 8 are still open.
+
+1. **Licensed standards on screen: decided for ISO 27001 (owner, 2026-12-03).** Use NIST
+   800-53 and CWE examples in the video and in live sessions. ISO 27001 titles that appear
+   on screen are acceptable. Their text is still never committed to the repo
+   (`compliance_mapper/restricted.py`, `NOTICE.md`). Other standards on screen: item 8.
 2. **Gemini fallback and tracing in live sessions.** `docs/DEPLOY.md` D4 and D5 propose
    both off for a hosted copy. With a `GEMINI_API_KEY` or `LIVE_TRACING=on` in `.env`,
    participants' rules can go to Google's unpaid tier or to LangSmith.
@@ -319,8 +321,12 @@ Groq quota like a live session, so the 2.1 checks apply. Rehearse with few mappi
 4. **One shared token = full access**, including `POST /review/{id}` (saving decisions).
    Whether participants may review, or only map and watch.
 5. **Participants' data** stays in the local `mappings` table: keep, export or delete.
-6. **Where the video is published** (public or unlisted), given items 1 and 5.
+6. **Where the video is published** (public or unlisted), given item 5.
 7. **Quota per session**, while the final TEST run (scored once, at the end) needs Groq.
+8. **Other standards' text on screen.** The UI's topic pages and `GET /topics/{cre_id}`
+   also show Cloud Controls Matrix and ETSI titles and PCI DSS requirement text
+   (`docs/DEPLOY.md` D8). Decision 1 names ISO 27001 only, and PCI DSS's terms were not
+   checked (`NOTICE.md`). Not decided.
 
 ## 8. Sources (all read on 2026-12-03)
 
@@ -347,14 +353,23 @@ Groq quota like a live session, so the 2.1 checks apply. Rehearse with few mappi
   `ui/README.md`, `README.md`, `docker-compose.yml`, `compliance_mapper/live_wiring.py`,
   `compliance_mapper/restricted.py`, the installed `ui/node_modules/next/dist/bin/next`.
 
-## 9. Not verified
+## 9. What was checked, and what is not verified
 
-- Nothing in this runbook was run: not `cloudflared`, not the image, not the UI build.
-- The token itself (D2) is implemented and tested (`tests/test_api.py`, `ui/tests/`) and
-  was checked in the container on 2026-12-03 with a throwaway token: `/health` 200; data
-  endpoints 401 without, with a wrong or a non-Bearer token, 200 with it. `/docs`,
-  `/redoc` and `/openapi.json` stay public (they describe the code and read no data;
-  `docs/API.md`).
+Checked on 2026-12-03:
+
+- Building the image and step 2.2 (start, `/health`, the token check). The token (D2) is
+  implemented and tested (`tests/test_api.py`, `ui/tests/`). In the container, with a
+  throwaway token: `/health` 200; data endpoints 401 without a token, with a wrong one or
+  with a non-Bearer scheme, 200 with the right one. Again with the owner's real token from
+  `.env`, both as the container and as `uv run python -m compliance_mapper.api`: the same
+  answers, and the token was in neither log nor in `docker inspect`. A script read both
+  files with the repo's own `.env` parser and printed only yes or no: the token in
+  `ui/.env.local` is the same.
+- `/docs`, `/redoc` and `/openapi.json` stay public (they describe the code and read no
+  data; approved by the owner on 2026-12-03, `docs/API.md`).
+
+Not run: `cloudflared`, the UI build, a whole session. Not verified:
+
 - The exact text `cloudflared` prints around the URL; how long the URL takes to answer.
 - Whether Cloudflare's 125-second Proxy Read Timeout (error 524) applies to Quick Tunnels,
   and whether the API still finishes and queues a mapping after a 524.

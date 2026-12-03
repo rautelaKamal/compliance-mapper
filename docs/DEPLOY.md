@@ -10,10 +10,10 @@ Neon, UI on Vercel, keys as platform secrets, no credit card.
 > - **D1: no cloud host.** The baseline is a recorded demo video plus the laptop behind a
 >   Cloudflare Quick Tunnel for short live sessions; the steps are in
 >   [RUNBOOK.md](RUNBOOK.md). Sections 4.1 to 4.5 (Neon, Space, Vercel) are kept as
->   background only and are not to be run. Whether a hosted bge-m3 for query embeddings
->   could make a free host possible is being researched (no code); any build needs the
->   owner's proof first (100 DEV queries: cosine >= 0.99 to the local embeddings and the
->   same top 10 for >= 98% of them).
+>   background only and are not to be run. A hosted bge-m3 for query embeddings, which
+>   could make a free host possible, was researched and is **parked**: researched, not
+>   built (section 9). Any build needs the owner's proof first (100 DEV queries: cosine
+>   >= 0.99 to the local embeddings and the same top 10 for >= 98% of them).
 > - **D2: yes.** The API requires `Authorization: Bearer <MAPPER_API_TOKEN>` on every
 >   endpoint except `GET /health`, tunnel included (docs/API.md).
 > - **D3: no.** Keys and the token reach the container only through the mounted `.env`;
@@ -486,7 +486,9 @@ opencre.org serves. In 21 of the 24 standards the section texts are short titles
 (average under 60 characters), but **PCI DSS** (350 sections, average 490 characters),
 **ASVS** (277, average 172) and **NIST SSDF** (44, average 156) carry fuller requirement
 text (printed by `uv run python -m scripts.db_sizes`, section 3). OpenCRE's repository is
-CC0 1.0; the third-party standards' own terms are not verified. Proposal: an attribution
+CC0 1.0. The standards whose text is committed to this repo were checked on 2026-12-03
+(`NOTICE.md`); PCI DSS, CAPEC and Secure Headers, served here but not committed, were
+not checked, and neither were ISO 27001, CCM and ETSI for display. Proposal: an attribution
 line in the UI and README ("Topic data: OWASP OpenCRE, CC0 1.0; section texts belong to
 their standards' owners; links go to the sources"). The NIST OSCAL statements are not in
 the database (query text only), so they are not served. The source code is visible to
@@ -543,10 +545,86 @@ rule is part of D3.
 - Groq: the organization's exact limits page (needs login); whether inputs are used for
   training; whether the free plan needs a card; whether a second organization is allowed.
 - Gemini: current free-tier limits.
-- OpenCRE: separate data terms; whether CC0 covers quoted standards' text; each standard's
-  own licence.
+- OpenCRE: separate data terms; whether CC0 covers quoted standards' text. Each quoted
+  standard's own licence was checked on 2026-12-03: `NOTICE.md`.
 - Cloudflare Quick Tunnel cost.
 - Which `BAAI/bge-m3` revision built the local live index; whether `preload_from_hub`
   would be found with the Dockerfile's `HF_HOME`.
 - Not measured: image size, model load time on 2 vCPU, download time, live tokens per
   mapping, storage growth per mapping.
+- The parked hosted-embedding idea has its own list at the end of section 9.
+
+## 9. Hosted query embeddings: researched, not built
+
+Owner decision (2026-12-03): **parked.** One research pass on 2026-12-03 (no code, no
+account made, no call sent). Any build still needs the owner's proof first: on 100 DEV
+queries, cosine similarity to the local embeddings >= 0.99 and the same top 10 for >= 98%
+of the queries.
+
+**The idea.** The live API needs torch only to embed the query (the topic vectors are
+already in Postgres). If a hosted `BAAI/bge-m3` embedded the query, a torch-free API might
+fit a free host that needs no international card and can reach Neon on port 5432.
+
+**The path that looked possible on paper** (provider pages as read on 2026-12-03):
+
+| piece | candidate | free allowance and limits | source |
+|---|---|---|---|
+| query embedding | Cloudflare Workers AI `@cf/baai/bge-m3` | 10,000 neurons a day (Free and Paid plans); bge-m3 costs 1,075 neurons per million input tokens; text embeddings limited to 3,000 requests a minute; over the daily allowance calls "fail with an error"; whether sign-up needs a card: Cloudflare's marketing line "no credit card required" was seen only in a search excerpt, **not verified** | [model](https://developers.cloudflare.com/workers-ai/models/bge-m3/), [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [limits](https://developers.cloudflare.com/workers-ai/platform/limits/) |
+| API host | Render Free | 512 MB, 0.1 CPU, 750 instance-hours a month; spins down after 15 minutes without inbound traffic, about 1 minute to wake; outbound only ports 25, 465 and 587 blocked | [render.com/docs/free](https://render.com/docs/free) |
+| API host (other) | Vercel Hobby (Python functions) | 2 GB, 1 vCPU, 300 s maximum duration; per month 4 active-CPU hours, 360 GB-hours of memory, 1M calls | [limitations](https://vercel.com/docs/functions/limitations), [Hobby](https://vercel.com/docs/plans/hobby) |
+| database | Neon Free | no card; 100 CU-hours per project a month; 1 GB storage per project; scales to zero after 5 minutes (cannot be turned off on Free); port 5432 | [plans](https://neon.com/docs/introduction/plans) |
+
+Ruled out by the research:
+- Hugging Face Spaces: Docker Spaces "require a paid plan", and outbound only ports 80,
+  443 and 8080, so not Neon's 5432
+  ([spaces overview](https://huggingface.co/docs/hub/spaces-overview); section 2 above).
+- PythonAnywhere Free: outbound through a proxy allowlist
+  ([help page](https://help.pythonanywhere.com/pages/403ForbiddenError/)).
+- A card is required: [Koyeb](https://koyeb.com/docs/faqs/pricing),
+  [Fly.io](https://docs.fly.io/about/pricing), [Northflank](https://northflank.com/pricing),
+  [Google Cloud Run](https://docs.cloud.google.com/free).
+- NVIDIA's API catalog: production use needs an NVIDIA AI Enterprise licence
+  ([model page](https://build.nvidia.com/baai/bge-m3.md)).
+- Paid credits only: [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/pricing),
+  [DeepInfra](https://deepinfra.com/pricing), [OpenRouter](https://openrouter.ai/baai/bge-m3).
+- SiliconFlow: no bge-m3 in its embeddings API
+  ([API reference](https://docs.siliconflow.com/en/api-reference/embeddings/create-embeddings)). A second source for cross-checking the
+proof: OVHcloud AI Endpoints `bge-m3`, usable without an account at 2 requests a minute
+per IP ([catalog](https://www.ovhcloud.com/en-in/public-cloud/ai-endpoints/catalog/bge-m3/)).
+
+**Open risks** (why the proof comes first):
+
+1. **Pooling.** Cloudflare's response has a `pooling` field (`"mean"` or `"cls"`), and its
+   docs do not say which is used. The field, and the `text` input that returns vectors,
+   are in the full schema (type `Ai_Cf_Baai_Bge_M3_Output_Embedding` in the npm package
+   `@cloudflare/workers-types`), not in the model page's parameter table. The local model uses CLS pooling (`1_Pooling/config.json`
+   of `BAAI/bge-m3`).
+2. **Input limit.** The model page says a 60,000-token context window; Cloudflare's
+   [AI Search supported models](https://developers.cloudflare.com/ai-search/configuration/models/supported-models/)
+   table says 512 input tokens; `truncate_inputs` defaults to `false`, so an over-long
+   input errors. The local embedder cuts at 512 tokens (`compliance_mapper/embedding.py`).
+3. **Weights and revision.** No provider names a revision. Locally, only the CI eval
+   gate pins one (`5617a9f`, `compliance_mapper/eval_gate.py`); the live embedder loads
+   `BAAI/bge-m3` without a revision, and which revision built the live index is not
+   verified (section 4.4).
+4. **Precision.** The provider may run fp16 or int8. That can swap ranks 10 and 11 even
+   with cosine >= 0.99, so "same top 10" is the harder half of the proof.
+5. **Normalization** is not stated by any provider (harmless for cosine; normalize on our
+   side anyway). **Output shape**: check for dense vectors of shape `[n, 1024]`, and send
+   `text`, not `query` + `contexts` (that mode returns scores, not vectors).
+6. **Hosts.** Render users report card checks in Render's community forum (not linked,
+   **not verified**) although Render's docs ask for none; a
+   sleeping Render service takes about a minute to answer; Neon's 100 CU-hours run out if
+   the app keeps the database awake all month.
+7. **Not measured:** the API's memory without torch.
+
+**What the proof would need:** a free Cloudflare account, its account id and an API token
+with "Workers AI - Read" and "Workers AI - Edit", stored in `.env` only. 100 queries of at
+most 512 tokens use at most 100 x 512 x 1,075 / 1,000,000 = 55.04 neurons. Run it on the DEV
+split with the `exclude:<X>` variant, never TEST, and compare both the dense top 10 and the
+live hybrid top 10 (the dense list feeds the RRF fusion).
+
+**Not verified:** Cloudflare's revision, pooling, normalization, precision and real input
+limit, and whether sign-up asks for a card in India; Render card checks for new accounts
+(forum reports only); Vercel outbound TCP to 5432; whether idle pooled connections stop
+Neon from scaling to zero.

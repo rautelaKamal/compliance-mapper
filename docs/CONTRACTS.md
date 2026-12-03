@@ -175,8 +175,8 @@ and the MCP server all speak them, so each is built and tested on its own with f
 |---|---|---|---|
 | live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"` | — | topic text with **every** standard's expert-linked sections; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
 | retrieve | `live.make_retrieve(...)` | DB connection, embedder | `RetrieveFn`: query → top 10 `Candidate`s (step 1b over the live variant) |
-| verify | `live.make_verify(...)` | LLM calls in order (Groq first, Gemini 3.6-flash as the live-only fallback) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
-| topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None |
+| verify | `live.make_verify(...)` | LLM calls in order (Groq; Gemini 3.6-flash follows only if `.env` says `LIVE_GEMINI_FALLBACK=on`) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
+| topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None; each section's text passes through `restricted.shown_text` (full text only for allow-listed standards; `docs/API.md`) |
 | workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
 | HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup`, the API token (`MAPPER_API_TOKEN` from the repo `.env`, at least 32 characters) | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}` (each needs `Authorization: Bearer <token>`, else 401), `GET /health` (no token) |
 | MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |

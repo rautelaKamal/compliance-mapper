@@ -22,7 +22,8 @@ from compliance_mapper.live import (
     ordered_candidates,
 )
 from compliance_mapper.live_models import Candidate
-from compliance_mapper.records import Section, Topic
+from compliance_mapper.records import EXPERT_LINK, Section, Topic
+from compliance_mapper.restricted import OMITTED
 from compliance_mapper.topic_text import LIVE_VARIANT
 from compliance_mapper.verifier import order_by_verdict
 
@@ -228,6 +229,41 @@ def test_topic_lookup_lists_expert_linked_sections_only(loaded_db: Connection) -
     multi = make_topic_lookup(fixed(loaded_db))("100-002")
     assert multi is not None
     assert "CWE" not in {s.standard_name for s in multi.linked_sections}  # machine link only
+
+
+@pytest.mark.db
+def test_topic_lookup_hides_full_text_outside_the_allow_list(loaded_db: Connection) -> None:
+    """ISO 27001 shows its title, PCI DSS only its id, ASVS its full text (made-up texts).
+
+    Owner decision 2026-12-03 (compliance_mapper/restricted.py, shown_text).
+    """
+    pci_text = "A made-up requirement standing in for a full PCI DSS text."
+    long_iso_text = "Made-up ISO text longer than a title. " * 4
+    made_up = [
+        ("ISO 27001", "9.9", "Made-up control title"),
+        ("PCI DSS", "9.9.9", pci_text),
+        ("PCI DSS", f"9.9.8 {pci_text}", pci_text),  # a collided id repeats the text
+        ("ISO 27001", f"9.8 {long_iso_text}", long_iso_text),
+    ]
+    for standard, section_id, text in made_up:
+        loaded_db.execute(
+            "INSERT INTO standard_sections (standard_name, section_id, section_text, hyperlink)"
+            " VALUES (%s, %s, %s, NULL)",
+            (standard, section_id, text),
+        )
+        loaded_db.execute(
+            "INSERT INTO section_topic_links (standard_name, section_id, cre_id, link_type)"
+            " VALUES (%s, %s, %s, %s)",
+            (standard, section_id, "200-002", EXPERT_LINK),
+        )
+    topic = fetch_topic(loaded_db, "200-002")
+    assert topic is not None
+    shown = {(s.standard_name, s.section_id): s.section_text for s in topic.linked_sections}
+    assert shown[("ISO 27001", "9.9")] == "Made-up control title"
+    assert shown[("PCI DSS", "9.9.9")] == OMITTED
+    assert shown[("PCI DSS", "9.9.8")] == OMITTED  # the text is cut out of the id too
+    assert shown[("ISO 27001", "9.8")] == OMITTED  # too long to be a title
+    assert shown[("ASVS", "V6.1.1")] not in ("", OMITTED)
 
 
 @pytest.mark.db

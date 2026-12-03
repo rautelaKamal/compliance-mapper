@@ -74,7 +74,7 @@ All but `GET /health` need `Authorization: Bearer <token>` (section "Authenticat
 | `POST /map` | `{"query": "<rule>"}` | `{"status": "pending_review", "pending": PendingReview}`, or `{"status": "decided", "decision": SavedDecision}` once auto-accept exists |
 | `GET /review` | none | `list[PendingReview]`, oldest first |
 | `POST /review/{thread_id}` | `ReviewDecision` | `SavedDecision` |
-| `GET /topics/{cre_id}` | none | `TopicDetail` |
+| `GET /topics/{cre_id}` | none | `TopicDetail`; which section texts it shows: see "Section text shown by `GET /topics`" below |
 
 `query`: spaces at both ends are removed; then it must be 1 to 4000 characters
 (`MAX_QUERY_CHARS`). A rule is a sentence or a short paragraph; the cap bounds the LLM
@@ -95,6 +95,24 @@ workflow runs):
 - `correct`: `cre_ids` = the right topic(s), any existing topic id (the workflow checks
   they exist);
 - `reviewer`: required, non-empty; `note`: optional; `cre_ids` may not repeat an id.
+
+### Section text shown by `GET /topics`
+
+`TopicDetail.linked_sections` lists the sections experts linked to the topic. Each
+section's `section_text` is filtered on the server (owner, 2026-12-03;
+`compliance_mapper/restricted.py`, `shown_text`), so the UI and both MCP clients get the
+same answer:
+
+- the full text, only for the standards on a small allow-list (`FULL_TEXT_STANDARDS`: the
+  standards whose licences were checked, listed in `NOTICE.md`);
+- the title, for ISO 27001, Cloud Controls Matrix and ETSI, whose OpenCRE section text is
+  the section's title (a text longer than `MAX_TITLE_CHARS` is treated as full text);
+- `[text omitted: licence]` for any other standard, PCI DSS included, so the section
+  appears as its id alone. OpenCRE gives PCI DSS no title, only full requirement text.
+
+`section_id` and `hyperlink` are always returned. PCI DSS, CAPEC and DSOMM have no expert
+links (`docs/opencre-data.md`), so today no topic lists their sections at all; the filter
+also covers a standard added later.
 
 FastAPI also serves `GET /docs` (interactive Swagger UI; the browser loads its scripts from
 cdn.jsdelivr.net) and `GET /openapi.json` (the schema of every model above).
@@ -179,7 +197,9 @@ The API first reads `MAPPER_API_TOKEN` from this repo's `.env` and stops if it i
 or unusable (section "Authentication"), before anything else is built. The real services
 are built by `compliance_mapper.live_wiring.build_live_services()`. It needs Postgres with
 both migrations applied and the live index built, and a `GROQ_API_KEY` in this repo's
-`.env` (a `GEMINI_API_KEY` there adds the live-only fallback LLM). It refuses to start
+`.env`. It uses Groq only; the live-only Gemini fallback is added only when `.env` also
+says `LIVE_GEMINI_FALLBACK=on` (with a `GEMINI_API_KEY`), and the start-up line
+`[live] LLM providers active: ...` names the providers in use. It refuses to start
 while a shell variable could redirect the prompts or switch on LangSmith's global tracing;
 live tracing is switched on in `.env` (`docs/TRACING.md`).
 

@@ -15,9 +15,9 @@
 set -eu
 
 ENV_FILE=/app/.env
-# Names that must never reach the app from the environment: the API token, the LLM keys
-# and the LangSmith settings of .env.example.
-KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT"
+# Names that must never reach the app from the environment: the API token, the LLM keys,
+# the Gemini fallback switch and the LangSmith settings of .env.example.
+KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_GEMINI_FALLBACK LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT"
 
 say() {
     # A status line on stderr, like the app's own "[live] ..." lines.

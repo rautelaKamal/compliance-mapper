@@ -168,7 +168,8 @@ note: accepted by the machine, not reviewed by a human.
 
 Each `map_control` call adds an item to the deployed service's review queue and makes LLM
 calls there (the verifier judges the top 10 topics). They run on the service's free-tier
-LLM keys ([`docs/API.md`](API.md): Groq, with Gemini as an optional fallback), shared by
+LLM keys ([`docs/API.md`](API.md): Groq only, unless the service's owner switched on the
+Gemini fallback), shared by
 everyone who uses that service. So do not call it twice for the same rule, and do not
 loop over it in bulk. `get_topic` makes no LLM call; it only reads the database.
 

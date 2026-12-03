@@ -87,6 +87,10 @@ exploring and are not repeated by the scripts.
 - Section fields **beyond** the contract's list: `version` (CAPEC, PCI DSS), `subsection`
   (DSOMM, OWASP Top10 for LLM) and `description` (DSOMM only; text like
   `Description:None\n Risk:...\n Measure:...`). The contract does not use them.
+- **PCI DSS** has no title field: its sections carry only `doctype`, `id`, `links`,
+  `name`, `section`, `sectionID`, `tags` and `version`, and `section` holds the whole
+  requirement text (checked in the cached pages `data/raw/standard/pci-dss/`,
+  2026-12-03).
 - Section fields sometimes **absent**: `sectionID` (e.g. all of NIST 800-53 v5 and OWASP
   Cheat Sheets), `hyperlink` (→ `null`), and `links` (e.g. many CWE docs have no `links`
   key → `[]`). No section has empty `section` text.

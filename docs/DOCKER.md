@@ -93,8 +93,8 @@ an empty `/app/.env` (owned by the app user, mode 600). `.dockerignore` keeps th
 - **Never from environment variables** (owner, 2026-12-03: D3 "no"). The entrypoint
   copies nothing into `/app/.env`. It removes these names from the app's environment,
   naming each one that was set (never its value): `MAPPER_API_TOKEN`, `GROQ_API_KEY`,
-  `GEMINI_API_KEY`, `LIVE_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`,
-  `LANGSMITH_ENDPOINT`. Every other variable is left alone.
+  `GEMINI_API_KEY`, `LIVE_GEMINI_FALLBACK`, `LIVE_TRACING`, `LANGSMITH_API_KEY`,
+  `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`. Every other variable is left alone.
 - **No `.env` mounted**: `/app/.env` stays empty and the API refuses to start, because it
   has no `MAPPER_API_TOKEN` (docs/API.md). Commands that do not start the API (the CI
   checks, `id -u`) still run.

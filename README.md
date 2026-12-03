@@ -116,9 +116,10 @@ step finds a threshold, so **every mapping waits for human review**.
 | CI eval gate: step-1b recall@5 on 82 fixed DEV cases (no API calls, no TEST-half data, no ISO 27001 / CCM / ETSI text) | `compliance_mapper/eval_gate.py`, `eval_gate/` | [`docs/EVAL-GATE.md`](docs/EVAL-GATE.md) |
 | third-party text: the licence and credit line of each quoted standard | `compliance_mapper/restricted.py` | [`NOTICE.md`](NOTICE.md) |
 
-The LLM is Groq `openai/gpt-oss-120b` (the scored model), with `gemini-3.6-flash` as a
-fallback in the live service only. Scored runs never use the fallback, the tracing or the
-live index.
+The LLM is Groq `openai/gpt-oss-120b` (the scored model). The live service uses Groq only;
+`gemini-3.6-flash` is a live-only fallback that stays off unless `.env` says
+`LIVE_GEMINI_FALLBACK=on` (for local testing), and the start-up log names the active
+providers. Scored runs never use the fallback, the tracing or the live index.
 
 ### Future work
 
@@ -162,8 +163,8 @@ first:
 - the embedding model and the extras the live service uses:
   `uv sync --extra embed --extra llm --extra api` (`mcp` is in the `api` extra);
 - a Groq API key as `GROQ_API_KEY` in this repo's `.env` (copy `.env.example`), and
-  optionally a `GEMINI_API_KEY` for the live-only fallback LLM. Keys are read only from
-  that file, never from the shell.
+  optionally a `GEMINI_API_KEY` plus `LIVE_GEMINI_FALLBACK=on` for the live-only fallback
+  LLM (off by default). Keys are read only from that file, never from the shell.
 
 The embedding model (about 2 GB) loads on the first `map_control` call, so that call can
 take a minute or two; later ones take seconds. On an 8 GB machine, map from one process at
@@ -241,3 +242,10 @@ ruff, mypy and pytest with a Postgres service on every push.
 
 New to the ideas here (embeddings, cosine, recall@5, MRR, leakage)? Read
 [`docs/STEP-01-EXPLAINED.md`](docs/STEP-01-EXPLAINED.md).
+
+## Licence
+
+The project's own code is under the MIT licence ([`LICENSE`](LICENSE)). That licence does
+not cover the third-party standards' text quoted in this repo (section ids, titles and
+requirement text from NIST, MITRE, OWASP and others): each keeps its own licence, listed
+in [`NOTICE.md`](NOTICE.md).

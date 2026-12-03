@@ -73,7 +73,9 @@ Input: cre_id, e.g. "616-305" (as returned by map_control).
 Output: the topic's cre_id, name, parent_cre_ids, and linked_sections: the sections of \
 other standards (e.g. ASVS, NIST 800-53 v5, ISO 27001) that OpenCRE's experts linked to \
 the topic ("Linked To" links only), each with standard_name, section_id, section_text and \
-hyperlink (null when unknown), sorted by standard and section.
+hyperlink (null when unknown), sorted by standard and section. section_text is the full \
+text only for standards whose licences allow it; ISO 27001, Cloud Controls Matrix and \
+ETSI give the title only, and any other standard gives "[text omitted: licence]".
 
 This is OpenCRE's own data about the topic. It does not confirm that the topic fits a \
 control: only a human review of a map_control suggestion (POST /review/{thread_id}) does.

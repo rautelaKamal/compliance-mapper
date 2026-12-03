@@ -5,7 +5,8 @@ and, for a few standards, requirement text, as OWASP OpenCRE (<https://opencre.o
 exports them. The NIST 800-53 statements used as query text come from NIST's OSCAL
 content instead (`usnistgov/oscal-content` at commit `5006f18`, recorded in
 `eval_gate/manifest.json`). Each excerpt stays under its own source's licence, listed
-below. This file covers only that quoted text, not the project's own code.
+below. This file covers only that quoted text. The project's own code is under the MIT
+licence (`LICENSE`), which does not cover the text listed here.
 
 Checked on 2026-12-03 by reading each source's own licence statement at the link given.
 This is a light check, not legal advice. Owner rule (2026-12-03): text whose licence
@@ -85,9 +86,16 @@ them; generated reports may shorten them, and topic texts join them with other e
 - Git history: commits before `2807ac5` still hold some of those titles (in generated docs
   and in a test fixture); `2807ac5` removed them from the current files. The owner decided
   on 2026-12-03 not to rewrite history, since only titles were found.
-- Served by the local API but not committed, and their licences not checked: PCI DSS,
-  CAPEC and Secure Headers (the API's topic pages show every linked standard's text, as
-  opencre.org does).
+- PCI DSS, CAPEC and Secure Headers: none of their text is committed, and their licences
+  were not checked. For PCI DSS, every current file and every past commit was searched on
+  2026-12-03: the first 40 characters of each PCI DSS text in
+  `data/processed/sections.jsonl`, matched with `git grep -F` against each commit of
+  `git rev-list --all`. No match.
+- What the running service shows (owner, 2026-12-03): `GET /topics/{cre_id}`, used by the
+  UI and the MCP clients, returns full section text only for the standards in the table
+  above; ISO 27001, Cloud Controls Matrix and ETSI show their section id and title; any
+  other standard, PCI DSS included, shows its section id and `[text omitted: licence]`
+  (`compliance_mapper/restricted.py`, `shown_text`).
 
 ## Open questions (not settled by this check)
 
@@ -101,5 +109,3 @@ them; generated reports may shorten them, and topic texts join them with other e
 4. **MITRE ATLAS.** The atlas.mitre.org site needs JavaScript, so its own terms page was
    not read; the licence above is the one of its data repository. Apache 2.0 asks that
    recipients get a copy of the licence; this file links to it and does not copy it.
-5. **This repository has no licence file of its own**, so this file says nothing about the
-   project's code.

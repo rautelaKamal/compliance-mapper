@@ -14,8 +14,9 @@ What is the same as in the scored runs (week 2):
 What is different, on purpose:
 - the index is the live variant (topic_text.LIVE_VARIANT): every standard's text is in
   it, because a live query is not a section of any standard;
-- the verifier may fall back to a second LLM when the first one fails (the owner allows
-  a fallback in the live service only; scored runs never have one);
+- the verifier may fall back to a second LLM when the first one fails, but only if .env
+  says LIVE_GEMINI_FALLBACK=on (off by default, owner 2026-12-03: live sessions use Groq
+  only; scored runs never have a fallback);
 - nothing is cached: every live query is answered fresh.
 """
 
@@ -39,6 +40,7 @@ from compliance_mapper.live_models import (
 )
 from compliance_mapper.llm_client import LlmCall
 from compliance_mapper.records import EXPERT_LINK
+from compliance_mapper.restricted import shown_id, shown_text
 from compliance_mapper.rrf import DEFAULT_RRF_K, rrf_fuse
 from compliance_mapper.search import count_variant_rows, rank_topics
 from compliance_mapper.topic_text import LIVE_VARIANT
@@ -197,8 +199,8 @@ def ordered_candidates(
 def make_verify(texts: Callable[[list[str]], dict[str, str]], llms: Sequence[NamedLlm]) -> VerifyFn:
     """A VerifyFn: judge the candidates with the first LLM that gives a usable answer.
 
-    texts gives the topics' live-index texts. llms are tried in order (Groq first, then
-    the live-only Gemini fallback). If none answers usably, the candidates keep the
+    texts gives the topics' live-index texts. llms are tried in order (Groq, then the
+    Gemini fallback only if .env switched it on). If none answers usably, the candidates keep the
     retriever's order without verdicts and verifier_error lists every LLM's reason.
     """
 
@@ -240,7 +242,13 @@ def make_texts(
 
 
 def fetch_topic(conn: Connection, cre_id: str) -> TopicDetail | None:
-    """One topic with the sections experts linked to it ("Linked To" only), or None."""
+    """One topic with the sections experts linked to it ("Linked To" only), or None.
+
+    Each section's text passes through restricted.shown_text: full text only for the
+    allow-listed standards, the title for ISO 27001, Cloud Controls Matrix and ETSI, and
+    the "[text omitted: licence]" marker for any other standard (owner, 2026-12-03).
+    restricted.shown_id cuts a hidden text out of an id that repeats it.
+    """
     row = conn.execute(TOPIC_SQL, (cre_id,)).fetchone()
     if row is None:
         return None
@@ -250,7 +258,12 @@ def fetch_topic(conn: Connection, cre_id: str) -> TopicDetail | None:
         name=str(row[1]),
         parent_cre_ids=[str(p) for p in row[2]],
         linked_sections=[
-            LinkedSection(standard_name=s[0], section_id=s[1], section_text=s[2], hyperlink=s[3])
+            LinkedSection(
+                standard_name=s[0],
+                section_id=shown_id(s[0], s[1], s[2]),
+                section_text=shown_text(s[0], s[2]),
+                hyperlink=s[3],
+            )
             for s in sections
         ],
     )

@@ -13,9 +13,10 @@ What it builds, in order:
 2. two connection pools: one for our own SQL (tuple rows), one for LangGraph's
    checkpointer (it needs dict rows and prepare_threshold=0), and checks the database is
    ready (migrations applied, live index present);
-3. the LLMs: Groq openai/gpt-oss-120b (the scored model), then gemini-3.6-flash as the
-   live-only fallback if GEMINI_API_KEY is in .env (read before anything slow, so a missing
-   key fails at once);
+3. the LLMs: Groq openai/gpt-oss-120b (the scored model) only, unless .env says
+   LIVE_GEMINI_FALLBACK=on: then gemini-3.6-flash follows as the live-only fallback (read
+   before anything slow, so a missing key fails at once). The start-up line names the
+   active providers;
 4. the workflow with retrieve (step 1b over the live index), verify (step 4's prompt),
    the auto-accept threshold from config (None: every mapping is reviewed), the topic
    check, the Postgres checkpointer, the decision store and the tracing callbacks.
@@ -27,8 +28,9 @@ Status lines go to stderr: the MCP server's stdout carries its protocol messages
 import os
 import sys
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -57,6 +59,12 @@ from compliance_mapper.workflow import LangGraphWorkflow
 
 REQUIRED_MIGRATIONS = ("001_core.sql", "002_mappings.sql")
 POOL_MAX_SIZE = 4  # a few concurrent requests; the 8 GB laptop is the real limit
+
+# The Gemini fallback's switch, read from the repo's .env only (owner, 2026-12-03: live
+# sessions use Groq only; the fallback is for the owner's local testing). Off unless it
+# is "on"; a GEMINI_API_KEY alone does not switch it on.
+GEMINI_FALLBACK_NAME = "LIVE_GEMINI_FALLBACK"
+SWITCH_VALUES = {"on": True, "off": False, "": False}
 
 
 @dataclass
@@ -101,20 +109,50 @@ def check_database(conn: Connection, model_name: str) -> None:
     require_live_index(conn, model_name)
 
 
-def live_llms() -> list[NamedLlm]:
-    """Groq (the scored model) first, then Gemini as the live-only fallback if its key is set.
+def gemini_fallback_on(values: Mapping[str, str]) -> bool:
+    """True only if the .env values say LIVE_GEMINI_FALLBACK=on.
 
-    Keys come only from the repo's .env. The Groq key is required; without a Gemini key
-    the service runs with no fallback, and says so.
+    Missing, empty or "off" means off. Any other value raises, so a typo like "yes" is
+    noticed instead of silently meaning off (the same rule as LIVE_TRACING in tracing.py).
+    Pure, so it is tested with a plain dict.
     """
-    llms = [_named("groq", env_file.read_key(KEY_NAMES["groq"]))]
-    values = env_file.parse_env_text(env_file.ENV_FILE.read_text(encoding="utf-8"))
+    value = values.get(GEMINI_FALLBACK_NAME, "")
+    if value not in SWITCH_VALUES:
+        raise ValueError(f"{GEMINI_FALLBACK_NAME} in .env must be 'on' or 'off', got {value!r}")
+    return SWITCH_VALUES[value]
+
+
+def live_llms(env_path: Path = env_file.ENV_FILE) -> list[NamedLlm]:
+    """Groq (the scored model), then Gemini only if .env says LIVE_GEMINI_FALLBACK=on.
+
+    Keys and the switch come only from the repo's .env. The Groq key is required. A
+    GEMINI_API_KEY alone does not switch the fallback on. With the switch on, the Gemini
+    key is required too: the fallback was asked for, so a missing key stops the start
+    instead of quietly running without it.
+    """
+    llms = [_named("groq", env_file.read_key(KEY_NAMES["groq"], env_path))]
+    values = env_file.parse_env_text(env_path.read_text(encoding="utf-8"))
+    if not gemini_fallback_on(values):
+        say(f"Gemini fallback: off ({GEMINI_FALLBACK_NAME} is not 'on' in .env)")
+        return llms
     gemini_key = values.get(KEY_NAMES["gemini"], "")
-    if gemini_key:
-        llms.append(_named("gemini", gemini_key))
-    else:
-        say(f"{KEY_NAMES['gemini']} not in .env: no fallback LLM")
+    if not gemini_key:
+        raise SystemExit(
+            f"{GEMINI_FALLBACK_NAME}=on but {KEY_NAMES['gemini']} is missing or empty in .env"
+        )
+    say(f"Gemini fallback: on ({GEMINI_FALLBACK_NAME}=on in .env)")
+    llms.append(_named("gemini", gemini_key))
     return llms
+
+
+def llm_status_line(llm_names: Sequence[str], tracing: bool) -> str:
+    """The start-up line naming the active LLM providers and their models, in the order tried.
+
+    A name is "<provider>/<model>"; the provider is the part before the first "/".
+    """
+    providers = ", ".join(name.split("/", 1)[0] for name in llm_names)
+    models = list(llm_names)
+    return f"LLM providers active: {providers}; models in order: {models}; tracing: {tracing}"
 
 
 def _named(provider: str, api_key: str) -> NamedLlm:
@@ -172,7 +210,8 @@ def build_live_services(
     """Build the real services; every argument left as None gets the real default.
 
     Defaults: the database from config.database_url(), BAAI/bge-m3 (a LazyEmbedder:
-    loaded on the first mapping), Groq + optional Gemini from .env, and the tracing
+    loaded on the first mapping), Groq (plus Gemini only if .env says
+    LIVE_GEMINI_FALLBACK=on), and the tracing
     callbacks from .env (an empty list unless LIVE_TRACING=on). Keys and tracing settings
     are read first, so a missing key fails before any pool is opened.
     """
@@ -204,7 +243,7 @@ def build_live_services(
             check_database(conn, model_name)
         checkpointer = PostgresSaver(checkpoint_pool)
         checkpointer.setup()
-        say(f"LLMs in order: {[name for name, _call in llms]}; tracing: {bool(callbacks)}")
+        say(llm_status_line([name for name, _call in llms], bool(callbacks)))
         say(f"auto-accept threshold: {config.LIVE_AUTO_ACCEPT_THRESHOLD} (None: all reviewed)")
         workflow = LangGraphWorkflow(
             retrieve=make_retrieve(pool.connection, the_embedder, model_name),

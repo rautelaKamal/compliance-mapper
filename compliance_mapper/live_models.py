@@ -125,11 +125,21 @@ class SavedDecision(BaseModel):
 
 
 class LinkedSection(BaseModel):
-    """A section of a standard that experts linked to a topic ("Linked To" links only)."""
+    """A section of a standard that experts linked to a topic ("Linked To" links only).
+
+    section_text is what the service may show (restricted.shown_text): the full text for
+    allow-listed standards, the title for ISO 27001 / CCM / ETSI, else the marker
+    "[text omitted: licence]".
+    """
 
     standard_name: str
     section_id: str
-    section_text: str
+    section_text: str = Field(
+        description=(
+            "full text for allow-listed standards; the title for ISO 27001, Cloud Controls "
+            "Matrix and ETSI; '[text omitted: licence]' for any other standard"
+        )
+    )
     hyperlink: str | None
 
 

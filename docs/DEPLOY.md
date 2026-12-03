@@ -18,6 +18,11 @@ Neon, UI on Vercel, keys as platform secrets, no credit card.
 >   endpoint except `GET /health`, tunnel included (docs/API.md).
 > - **D3: no.** Keys and the token reach the container only through the mounted `.env`;
 >   `docker/entrypoint.sh` copies nothing from environment variables (docs/DOCKER.md).
+> - **D4: Groq only in live sessions.** The Gemini fallback is off unless `.env` says
+>   `LIVE_GEMINI_FALLBACK=on` (local testing); the start-up log names the active
+>   providers.
+> - **D8: what `GET /topics` shows.** Full section text only for allow-listed
+>   standards; ISO 27001, CCM and ETSI: id and title; PCI DSS and any other: id only.
 
 Every provider fact below was read on the provider's own page on **2026-12-03** (IST),
 with the URL next to it. Pages were fetched with web tools that convert or summarise a
@@ -53,7 +58,7 @@ solved.
 | UI (Next.js, `ui/`) | Vercel Hobby | the API, only from its server-side routes (`ui/lib/server/forward.ts`), at the server-only `MAPPER_API_URL` |
 | API (FastAPI, `compliance_mapper/api.py`) | a container (spec: HF Space, Docker, CPU Basic) | Neon (Postgres protocol, port 5432), Groq (HTTPS), Hugging Face Hub (model download, HTTPS) |
 | database | Neon Free, Postgres 17 + `vector` | — |
-| LLM verifier | Groq `openai/gpt-oss-120b` (Gemini fallback only if a key is set) | — |
+| LLM verifier | Groq `openai/gpt-oss-120b` only (the Gemini fallback needs `LIVE_GEMINI_FALLBACK=on` in `.env`; off by default, D4) | — |
 | MCP thin client (`compliance_mapper/mcp_remote.py`) | the user's machine | the API, over HTTPS, with the bearer token from `COMPLIANCE_MAPPER_API_TOKEN` (the API requires it, D2) |
 
 What the API needs at start (`compliance_mapper/live_wiring.py`): Postgres with
@@ -149,7 +154,7 @@ measured.
 | 8K tokens/min | 4 per minute; a 5th in the same minute will likely get a 429 |
 | 1K requests/day, 30/min | not the binding limits |
 
-When Groq answers 429, the live service does not fail: with no fallback key, the
+When Groq answers 429, the live service does not fail: with the fallback off (D4), the
 proposal keeps the retriever's order and `verifier_error` names the 429
 (`compliance_mapper/live.py`, `make_verify`). The mapping is still queued for review.
 
@@ -339,6 +344,7 @@ Secrets on the Space (Settings, "Secrets", never "Variables": variables are publ
 | `GROQ_API_KEY` | a Groq key made for this deployment | same organization = same limits, but it can be revoked alone |
 | `MAPPER_API_TOKEN` | a long random string | required (D2 is done; `docs/API.md`) |
 | `GEMINI_API_KEY` | leave unset | see D4 |
+| `LIVE_GEMINI_FALLBACK` | leave unset (off) | see D4 |
 
 Never set any name in `llm_client.BLOCKED_ENV_VARS` (e.g. `LANGSMITH_TRACING`,
 `LANGCHAIN_TRACING_V2`, `GROQ_BASE_URL`): the API refuses to start with one. Also do not
@@ -348,8 +354,9 @@ come from the environment (D3).
 
 Checks, in order:
 
-1. Space logs show `[live] LLMs in order: ['groq/openai/gpt-oss-120b']; tracing: False`
-   and `auto-accept threshold: None`. With the port problem, start-up fails here with a
+1. Space logs show `[live] Gemini fallback: off (...)`,
+   `[live] LLM providers active: groq; models in order: ['groq/openai/gpt-oss-120b'];
+   tracing: False` and `auto-accept threshold: None`. With the port problem, start-up fails here with a
    connection timeout to Neon instead.
 2. `curl -s https://<api-host>/health` gives `{"status":"ok"}`.
 3. `curl -s -H "Authorization: Bearer $TOKEN" https://<api-host>/topics/616-305` gives the topic (database read, no model); without the header it is a 401.
@@ -448,11 +455,14 @@ if D4 changes). The reason for the rule (foreign keys exported in the owner's sh
 not exist in a container, but the rule's words do, so the owner must accept it. Never use
 a build-time secret to write `.env`: it would end up in an image layer.
 
-**D4. Gemini fallback in production: off.** Google's terms for the unpaid tier say
+**D4. Gemini fallback in production: off.** (Done 2026-12-03, owner: live sessions use
+Groq only. The fallback is off unless `.env` says `LIVE_GEMINI_FALLBACK=on`, meant
+for the owner's local testing; a `GEMINI_API_KEY` alone does not switch it on, and
+the start-up log names the active providers.) Google's terms for the unpaid tier say
 prompts are used to improve its products, may be read by human reviewers, and "Do not
 submit sensitive, confidential, or personal information". Users may paste company policy
-text. Leave `GEMINI_API_KEY` unset; the service then runs Groq only, and a Groq 429
-returns the retriever order with `verifier_error`.
+text. With the fallback off, a Groq 429 returns the retriever order with
+`verifier_error`.
 
 **D5. LangSmith tracing: off in production.** It is off unless `.env` has
 `LIVE_TRACING=on` and a key (`docs/TRACING.md`); when on, every rule text, prompt, answer,
@@ -481,14 +491,19 @@ run is going. A separate Groq organization would separate the quota; whether Gro
 terms allow that: not verified.
 
 **D8. Data made public.** `GET /topics/{cre_id}` serves topic names and the
-expert-linked sections of 24 standards, with each section's hyperlink: the same text
-opencre.org serves. In 21 of the 24 standards the section texts are short titles
+expert-linked sections, with each section's hyperlink. The database holds 24
+standards; PCI DSS, CAPEC and DSOMM have no expert links and Secure Headers has no
+links (`docs/opencre-data.md`), so no topic lists their sections. Owner decision
+(2026-12-03): the API returns full section text only for an allow-list of standards
+whose licences were checked (`NOTICE.md`); ISO 27001, Cloud Controls Matrix and ETSI
+show their section id and title; any other standard, PCI DSS included, only its id
+(`docs/API.md`, "Section text shown by `GET /topics`"). In 21 of the 24 standards the section texts are short titles
 (average under 60 characters), but **PCI DSS** (350 sections, average 490 characters),
 **ASVS** (277, average 172) and **NIST SSDF** (44, average 156) carry fuller requirement
 text (printed by `uv run python -m scripts.db_sizes`, section 3). OpenCRE's repository is
 CC0 1.0. The standards whose text is committed to this repo were checked on 2026-12-03
-(`NOTICE.md`); PCI DSS, CAPEC and Secure Headers, served here but not committed, were
-not checked, and neither were ISO 27001, CCM and ETSI for display. Proposal: an attribution
+(`NOTICE.md`); PCI DSS, CAPEC and Secure Headers were not checked, and the service
+shows none of their text. Proposal: an attribution
 line in the UI and README ("Topic data: OWASP OpenCRE, CC0 1.0; section texts belong to
 their standards' owners; links go to the sources"). The NIST OSCAL statements are not in
 the database (query text only), so they are not served. The source code is visible to
@@ -524,7 +539,9 @@ rule is part of D3.
 - [ ] D2 decided; if a token: the API change merged and tested; token generated; the UI
       sends it; Vercel Authentication on.
 - [x] D3 decided "no" (2026-12-03): keys only through the mounted `.env`.
-- [ ] D4: `GEMINI_API_KEY` not set in production. D5: no tracing names set.
+- [x] D4 done (2026-12-03): the Gemini fallback is off unless `LIVE_GEMINI_FALLBACK=on`;
+      leave it unset in production.
+- [ ] D5: no tracing names set.
 - [ ] The pool `check` change merged (D6); the UI shows a waking-up message.
 - [ ] The image builds and answers `/health` on port 7860 locally (lead's check, not run
       here).

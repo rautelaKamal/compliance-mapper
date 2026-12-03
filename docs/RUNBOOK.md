@@ -111,10 +111,13 @@ Expect `{"status":"ok"}` (`docs/API.md`). Then check the start-up log:
 docker compose --profile api logs api | grep '\[live\]'
 ```
 
-Expect `LLMs in order: ['groq/openai/gpt-oss-120b']; tracing: False` and
-`auto-accept threshold: None (None: all reviewed)` (`compliance_mapper/live_wiring.py`).
-If Gemini is in the list or tracing is `True`, participants' rules would also go to
-Google's free tier or to LangSmith (`docs/DEPLOY.md` D4, D5): see open decision 2.
+Expect `[live] Gemini fallback: off (LIVE_GEMINI_FALLBACK is not 'on' in .env)` and
+`[live] LLM providers active: groq; models in order: ['groq/openai/gpt-oss-120b'];
+tracing: False` and `auto-accept threshold: None (None: all reviewed)`
+(`compliance_mapper/live_wiring.py`). If `gemini` is among the active providers or
+tracing is `True`, participants' rules would also go to Google's free tier or to
+LangSmith (`docs/DEPLOY.md` D4, D5): stop, set `LIVE_GEMINI_FALLBACK` and
+`LIVE_TRACING` to off (or empty) in `.env`, and restart (decision 2).
 
 Check the token (`read -rs` keeps it off the screen and out of shell history, as in
 `docs/DEPLOY.md` 4.1):
@@ -307,15 +310,18 @@ Groq quota like a live session, so the 2.1 checks apply. Rehearse with few mappi
 
 ## 7. Owner decisions
 
-Item 1 was decided on 2026-12-03; items 2 to 8 are still open.
+Items 1, 2 and 8 were decided on 2026-12-03; items 3 to 7 are still open.
 
 1. **Licensed standards on screen: decided for ISO 27001 (owner, 2026-12-03).** Use NIST
    800-53 and CWE examples in the video and in live sessions. ISO 27001 titles that appear
    on screen are acceptable. Their text is still never committed to the repo
    (`compliance_mapper/restricted.py`, `NOTICE.md`). Other standards on screen: item 8.
-2. **Gemini fallback and tracing in live sessions.** `docs/DEPLOY.md` D4 and D5 propose
-   both off for a hosted copy. With a `GEMINI_API_KEY` or `LIVE_TRACING=on` in `.env`,
-   participants' rules can go to Google's unpaid tier or to LangSmith.
+2. **Gemini fallback and tracing in live sessions: decided (owner, 2026-12-03).** Live
+   sessions use Groq only. The Gemini fallback is off unless `.env` says
+   `LIVE_GEMINI_FALLBACK=on`, which is meant for the owner's local testing; a
+   `GEMINI_API_KEY` alone does not switch it on. Tracing is off unless
+   `LIVE_TRACING=on`. The start-up log names the active providers, and step 2.2
+   checks both.
 3. **"For testing and development."** Whether a portfolio live session fits Cloudflare's
    description of Quick Tunnels.
 4. **One shared token = full access**, including `POST /review/{id}` (saving decisions).
@@ -323,10 +329,11 @@ Item 1 was decided on 2026-12-03; items 2 to 8 are still open.
 5. **Participants' data** stays in the local `mappings` table: keep, export or delete.
 6. **Where the video is published** (public or unlisted), given item 5.
 7. **Quota per session**, while the final TEST run (scored once, at the end) needs Groq.
-8. **Other standards' text on screen.** The UI's topic pages and `GET /topics/{cre_id}`
-   also show Cloud Controls Matrix and ETSI titles and PCI DSS requirement text
-   (`docs/DEPLOY.md` D8). Decision 1 names ISO 27001 only, and PCI DSS's terms were not
-   checked (`NOTICE.md`). Not decided.
+8. **Other standards' text on screen: decided (owner, 2026-12-03).** For ISO 27001,
+   Cloud Controls Matrix, ETSI and PCI DSS the service shows only the section id and
+   title, never full text; full text only for a small allow-list of standards whose
+   licences were checked. OpenCRE gives PCI DSS no title, so its sections show the id
+   alone (`docs/API.md`, "Section text shown by `GET /topics`").
 
 ## 8. Sources (all read on 2026-12-03)
 

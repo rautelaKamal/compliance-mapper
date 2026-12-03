@@ -3,7 +3,8 @@
 // The FastAPI app has no CORS settings, so a browser page on another origin cannot call it.
 // Instead the browser calls this Next.js app (same origin), and these functions, which run
 // only on the server, send the request on to the API and hand its answer back unchanged.
-// "server-only" makes the build fail if a browser component ever imports this file.
+// They add the API token (MAPPER_API_TOKEN) to every forwarded request; the browser never
+// sees it. "server-only" makes the build fail if a browser component ever imports this file.
 import "server-only";
 
 // Where the API listens when MAPPER_API_URL is not set: the default of
@@ -23,6 +24,22 @@ export function apiBaseUrl(): string {
 }
 
 /**
+ * The mapping API's bearer token, or null when it is not set (missing or blank).
+ *
+ * It comes from the server-only environment variable MAPPER_API_TOKEN (ui/.env.local) and
+ * must equal the API's MAPPER_API_TOKEN (docs/API.md, "Authentication"). Like
+ * MAPPER_API_URL it has no NEXT_PUBLIC_ prefix, so Next.js never puts it into browser code,
+ * and it is read on every request. It is never logged and never put in an answer.
+ */
+export function apiToken(): string | null {
+  const token = process.env.MAPPER_API_TOKEN?.trim() ?? "";
+  return token === "" ? null : token;
+}
+
+// What the browser is told when this server has no token: where to set it, never a value.
+export const NO_TOKEN_DETAIL = "the UI server has no MAPPER_API_TOKEN (set it in ui/.env.local)";
+
+/**
  * An API path made of a fixed prefix and one id, encoded so the id stays one path segment;
  * null for the ids "." and "..".
  *
@@ -35,6 +52,28 @@ export function apiPath(prefix: "/review/" | "/topics/", id: string): string | n
     return null;
   }
   return `${prefix}${encodeURIComponent(id)}`;
+}
+
+// The host names this UI answers to. It listens on 127.0.0.1 only (the dev and start
+// scripts in package.json), so a browser reaches it as 127.0.0.1, localhost or [::1]. A
+// request naming any other host comes from a page that pointed its own domain at this
+// machine (DNS rebinding): the browser treats that page as same-origin, so Sec-Fetch-Site
+// does not stop it, and without this check it could map, read the queue and save
+// decisions through these routes, which add the API token.
+const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** The host name of a Host header, lower case and without its port ("" if there is none). */
+export function hostnameOf(host: string | null): string {
+  return (host ?? "").trim().toLowerCase().replace(/:\d+$/, "");
+}
+
+/** A 421 answer if the request names a host other than this machine, else null. */
+export function foreignHostAnswer(request: Request): Response | null {
+  if (LOCAL_HOSTNAMES.has(hostnameOf(request.headers.get("host")))) {
+    return null;
+  }
+  const detail = "this UI answers only on 127.0.0.1, localhost or [::1]";
+  return Response.json({ detail }, { status: 421 });
 }
 
 /** The 404 a route gives for an id that cannot be one path segment (see apiPath). */
@@ -86,22 +125,31 @@ export async function readJsonPost(
 }
 
 /**
- * Send one request to the mapping API and return its answer: same status, same body, same
- * content type, so the browser sees the API's own error details (404, 409, 422, ...).
+ * Send one request to the mapping API, with the API token, and return its answer: same
+ * status, same body, same content type, so the browser sees the API's own error details
+ * (401, 404, 409, 422, ...).
  *
- * If the API cannot be reached at all, the answer is a 502 with a JSON detail. The API's
- * address goes to the server log only, not to the browser.
+ * Without a token (MAPPER_API_TOKEN not set) the API is not called: the answer is a 500
+ * that says where to set it, and the server log gets one line without any value. If the
+ * API cannot be reached at all, the answer is a 502 with a JSON detail. The API's address
+ * goes to the server log only, not to the browser. The token goes only to the API.
  */
 export async function forwardToApi(
   method: "GET" | "POST",
   path: string,
   body?: string,
 ): Promise<Response> {
+  const token = apiToken();
+  if (token === null) {
+    console.error("MAPPER_API_TOKEN is not set: the UI server did not call the mapping API");
+    return Response.json({ detail: NO_TOKEN_DETAIL }, { status: 500 });
+  }
   const url = `${apiBaseUrl()}${path}`;
-  const init: RequestInit = { method, cache: "no-store" };
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  const init: RequestInit = { method, cache: "no-store", headers };
   if (body !== undefined) {
     init.body = body;
-    init.headers = { "content-type": "application/json" };
+    headers["content-type"] = "application/json";
   }
   let answer: Response;
   try {

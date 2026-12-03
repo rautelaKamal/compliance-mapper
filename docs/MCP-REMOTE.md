@@ -21,8 +21,10 @@ decision, once the API is deployed.
 ## What you need
 
 - [`uv`](https://docs.astral.sh/uv/) and a clone of this repo;
-- the base URL of the deployed API, e.g. `https://<your-space>.hf.space` (the address
-  where `/map` and `/topics/...` live).
+- the base URL of the API, e.g. `https://<api-host>`: during a live session, the
+  `https://<random-words>.trycloudflare.com` address the owner sends you
+  (`docs/RUNBOOK.md`), where `/map` and `/topics/...` live;
+- the API token, sent to you separately.
 
 You do **not** need Docker, Postgres, the embedding model or any LLM key. The commands
 below run the server with `uv run --extra api`: the `api` extra holds the `mcp` SDK. Its
@@ -42,7 +44,7 @@ uv --directory /path/to/compliance-mapper run --extra api \
 | setting | flag | environment variable | default |
 |---|---|---|---|
 | API base URL (**required**) | `--api-url` | `COMPLIANCE_MAPPER_API_URL` | none |
-| bearer token (optional) | none, environment only | `COMPLIANCE_MAPPER_API_TOKEN` | none: no `Authorization` header |
+| bearer token (the API needs it) | none, environment only | `COMPLIANCE_MAPPER_API_TOKEN` | none: no `Authorization` header, so the API answers 401 |
 | review UI URL (optional) | `--ui-url` | `COMPLIANCE_MAPPER_UI_URL` | none |
 | time limit for `map_control` (`POST /map`) | `--map-timeout` | none | 180 s |
 | time limit for `get_topic` (`GET /topics/{cre_id}`) | `--topic-timeout` | none | 30 s |
@@ -51,11 +53,15 @@ uv --directory /path/to/compliance-mapper run --extra api \
 - The URLs must use `https://`. Plain `http://` is accepted only for `localhost`,
   `127.0.0.1` and `[::1]` (an API running on your own machine). A user name or password
   in the URL, a `?query` or a `#fragment` are refused. A trailing `/` is dropped.
-- The token is read only from the environment, so it never appears in a command line.
-  When it is set, every request carries `Authorization: Bearer <token>`. It is never
+- The token is read only from the environment, never from a command-line flag. (Setting
+  that environment variable can still put it in a command line, such as `claude mcp add
+  -e ...`; see below for how to keep it out of shell history.) When it is set, every request carries `Authorization: Bearer <token>`. It is never
   printed or logged: the one start-up line on stderr says only `token set` or
-  `token not set`. The API has no login today ([`docs/API.md`](API.md)), so leave it
-  unset unless whoever runs the deployed service gives you a token.
+  `token not set`. The API requires it: every endpoint the tools call (`POST /map`,
+  `GET /topics/{cre_id}`) answers 401 without the right token ([`docs/API.md`](API.md),
+  "Authentication"). Ask whoever runs the deployed service for it; it is that service's
+  `MAPPER_API_TOKEN`. This client still starts without one (its code treats the token as
+  optional), but then every tool call fails with the 401 error below.
 - With a review UI URL set, each mapping's `review_note` also points to the UI.
 
 If the URL is missing or not allowed, the server stops at once with a message on stderr,
@@ -64,7 +70,7 @@ e.g. `no API URL: pass --api-url or set COMPLIANCE_MAPPER_API_URL`.
 ## Register it with an MCP client
 
 In the examples, `/path/to/compliance-mapper` is the absolute path of your clone and
-`https://<your-space>.hf.space` stands for the deployed API's URL. The client starts the
+`https://<api-host>` stands for the deployed API's URL. The client starts the
 server as a local process and talks to it over stdio. The server writes only MCP messages
 to stdout (a test checks this over real stdio).
 
@@ -88,15 +94,16 @@ settings in `env`:
         "compliance_mapper.mcp_remote"
       ],
       "env": {
-        "COMPLIANCE_MAPPER_API_URL": "https://<your-space>.hf.space"
+        "COMPLIANCE_MAPPER_API_URL": "https://<api-host>",
+        "COMPLIANCE_MAPPER_API_TOKEN": "<the token you were given>"
       }
     }
   }
 }
 ```
 
-Add `"COMPLIANCE_MAPPER_API_TOKEN": "..."` to `env` only if you were given a token. That
-file stores it in plain text, so treat it like a password. Then quit Claude Desktop
+The API needs the token. That file stores it in plain text, so treat it like a password;
+when the service's token is rotated, put the new one there. Then quit Claude Desktop
 completely and start it again. If `uv` is not found, put its full path (from `which uv`)
 in `command`. If you also run the in-process server, give each entry its own name.
 
@@ -105,12 +112,16 @@ and the server command after `--`:
 
 ```bash
 claude mcp add --transport stdio compliance-mapper \
-  -e COMPLIANCE_MAPPER_API_URL=https://<your-space>.hf.space \
+  -e COMPLIANCE_MAPPER_API_URL=https://<api-host> \
+  -e COMPLIANCE_MAPPER_API_TOKEN="$TOKEN" \
   -- uv --directory /path/to/compliance-mapper run --extra api \
   python -m compliance_mapper.mcp_remote
 ```
 
-Add `-e COMPLIANCE_MAPPER_API_TOKEN=...` only if you were given a token. Add
+The API needs the `-e COMPLIANCE_MAPPER_API_TOKEN=...` line. Read the token first with
+`read -rs TOKEN` (it is then neither shown nor written to shell history) and `unset TOKEN`
+afterwards; never type the token itself into the command. Claude Code stores the value in
+its MCP configuration: treat that like a password. Add
 `--scope user` before the name to have the server in every project. Check it with
 `claude mcp list`, or `/mcp` inside Claude Code.
 
@@ -145,7 +156,7 @@ pending mapping says so (the in-process wording, word for word) and adds where t
 
 ```text
 UNREVIEWED SUGGESTIONS, not a decision: ... Review it on the deployed API:
-POST https://<your-space>.hf.space/review/<thread_id>.
+POST https://<api-host>/review/<thread_id>.
 ```
 
 With a UI URL set, the note names the review UI first. The body of `POST /review/...` is
@@ -184,7 +195,7 @@ Every failure comes back as a tool error the model can read, never a Python trac
 |---|---|
 | nothing answers (refused connection, unknown host, TLS failure) | `Could not reach the compliance-mapper API for GET https://.../topics/... (connection refused). Check --api-url or COMPLIANCE_MAPPER_API_URL, and that the service is running.` |
 | no answer within the time limit | `The compliance-mapper API did not answer POST https://.../map within 180 seconds. ...` (plus the review-queue hint for `map_control`) |
-| 401 or 403 | `refused access (HTTP 401: <detail>). Check COMPLIANCE_MAPPER_API_TOKEN.` (never the token) |
+| 401 or 403 | `refused access (HTTP 401: <detail>). Check COMPLIANCE_MAPPER_API_TOKEN.` (never the token). The API's 401 detail is `missing or invalid API token`: the token is unset, wrong, or was rotated |
 | 404 on `/map`, or a 404 on `/topics/...` that is not the API's "no topic with id" | `has no such endpoint (HTTP 404: Not Found). Check that COMPLIANCE_MAPPER_API_URL is the API's base URL.` |
 | other 4xx, e.g. 422 | `rejected the request (HTTP 422: body.query: String should have at least 1 character)`: a 422 list becomes `where: message` items, without the rejected input |
 | 5xx | `failed (HTTP 500: internal server error). Try again later.` |
@@ -200,10 +211,13 @@ another host, and would turn a `POST /map` redirected with 301, 302 or 303 into 
 ## Try it against a local API
 
 Run the API on your own machine ([`docs/API.md`](API.md), "How to run"), then point the
-remote server at it (plain http is allowed for localhost):
+remote server at it (plain http is allowed for localhost). Give it the `MAPPER_API_TOKEN`
+from this repo's `.env` as `COMPLIANCE_MAPPER_API_TOKEN`; without it every tool call gets
+the 401 error above.
 
 ```bash
-uv run --extra api python -m compliance_mapper.mcp_remote --api-url http://127.0.0.1:8000
+COMPLIANCE_MAPPER_API_TOKEN="$(sed -n 's/^MAPPER_API_TOKEN=//p' .env)" \
+  uv run --extra api python -m compliance_mapper.mcp_remote --api-url http://127.0.0.1:8000
 ```
 
 ## Tests

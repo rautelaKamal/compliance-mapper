@@ -1,5 +1,6 @@
 // Turns an API failure (status + detail) into text a reviewer can read. The codes and their
-// meaning are the ones docs/API.md lists, plus 502 from this app's own forwarding.
+// meaning are the ones docs/API.md lists, plus 502 (and 500 without a token) from this
+// app's own forwarding.
 
 import type { ErrorDetail, ValidationIssue } from "./api-types";
 
@@ -22,6 +23,10 @@ export function describeApiError(status: number, detail: ErrorDetail): ErrorText
 export function errorTitle(status: number, detail: ErrorDetail): string {
   if (status === 0) {
     return "No answer";
+  }
+  if (status === 401) {
+    // The API checks the token the UI server sends; the browser never has one.
+    return "The API refused the UI's token (401)";
   }
   if (status === 404) {
     return "Not found (404)";

@@ -14,11 +14,13 @@ reproduce the step-3 top 10. Without them it is reported as "> 10 (not saved)".
 """
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from compliance_mapper import config
-from compliance_mapper.records import read_jsonl, read_sections, read_topics
+from compliance_mapper.records import Section, read_jsonl, read_sections, read_topics
 from compliance_mapper.rerank import reranker_ranking
+from compliance_mapper.restricted import OMITTED, public_id, public_text
 from compliance_mapper.topic_text import build_topic_text, sections_by_topic
 
 POOL = {
@@ -98,6 +100,15 @@ def short(text: str, n: int = TEXT_CHARS) -> str:
     return flat if len(flat) <= n else flat[:n] + " …"
 
 
+def public_sections(sections: list[Section]) -> list[Section]:
+    """The same sections, with each restricted standard's text replaced by OMITTED.
+
+    Topic texts built from these can be printed in a committed doc (restricted.py); the
+    character counts in the doc still come from the real texts.
+    """
+    return [replace(s, section_text=public_text(s.standard_name, s.section_text)) for s in sections]
+
+
 def short_share(ids: list[str], texts: dict[str, str]) -> str:
     """Share of the given topics whose index text is at most SHORT_CHARS characters."""
     n_short = sum(1 for c in ids if len(texts[c]) <= SHORT_CHARS)
@@ -147,6 +158,10 @@ def main() -> int:
     for standard, (run_1b, run_3) in POOL.items():
         before, after = load_cases(run_1b), load_cases(run_3)
         texts = {t.cre_id: build_topic_text(t, grouped.get(t.cre_id, []), standard) for t in topics}
+        shown_texts = {
+            t.cre_id: build_topic_text(t, public_sections(grouped.get(t.cre_id, [])), standard)
+            for t in topics
+        }
         full = full_rerank_ranks(standard)
         hits_1b = [
             cid for cid, c in before.items() if c["first_hit_rank"] and c["first_hit_rank"] <= 5
@@ -164,9 +179,11 @@ def main() -> int:
                     "rank_rerank": (
                         full[cid].index(gold) + 1 if full else rank_of(after[cid], gold)
                     ),
-                    "gold_text": texts[gold],
+                    "gold_chars": len(texts[gold]),
+                    "gold_text": shown_texts[gold],
                     "top1": top1,
-                    "top1_text": texts[top1],
+                    "top1_chars": len(texts[top1]),
+                    "top1_text": shown_texts[top1],
                     "top1_rank_1b": rank_of(before[cid], top1),
                 }
             )
@@ -199,21 +216,24 @@ def main() -> int:
         f"Shown: {len(shown)} of {len(found)} pushed-out cases, best step-1b rank first, then "
         "case id. 'Gold text' is the topic's index text with the case's standard held out "
         f"(what the reranker read), first {TEXT_CHARS} characters. 'After re-ranking' is "
-        "the gold's position among the 50 candidates (from the verified saved scores).",
+        "the gold's position among the 50 candidates (from the verified saved scores). "
+        f"Text of ISO 27001, Cloud Controls Matrix and ETSI is shown as `{OMITTED}` "
+        "(compliance_mapper/restricted.py); character counts are of the real text.",
         "",
     ]
     for i, f in enumerate(shown, start=1):
         rerank_rank = f["rank_rerank"] if f["rank_rerank"] else "> 10 (not saved)"
         top1_before = f["top1_rank_1b"] if f["top1_rank_1b"] else "> 10"
+        standard, section_id = f["case_id"].split(":", 1)
         lines += [
-            f"## {i}. `{f['case_id']}`",
+            f"## {i}. `{standard}:{public_id(standard, section_id)}`",
             "",
-            f"- **Query:** {sections[f['case_id']]}",
+            f"- **Query:** {public_text(standard, sections[f['case_id']])}",
             f"- **Gold:** {names[f['gold']]} ({f['gold']}) — step 1b rank **{f['rank_1b']}**, "
             f"after re-ranking **{rerank_rank}**",
-            f"- **Gold text** ({len(f['gold_text'])} chars): {short(f['gold_text'])}",
+            f"- **Gold text** ({f['gold_chars']} chars): {short(f['gold_text'])}",
             f"- **Reranker's #1:** {names[f['top1']]} ({f['top1']}), step 1b rank {top1_before}",
-            f"- **#1 text** ({len(f['top1_text'])} chars): {short(f['top1_text'], 300)}",
+            f"- **#1 text** ({f['top1_chars']} chars): {short(f['top1_text'], 300)}",
             "",
         ]
     out_path = config.DOCS_DIR / "rerank-diagnosis.md"

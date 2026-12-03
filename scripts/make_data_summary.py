@@ -15,6 +15,7 @@ from typing import Any
 
 from compliance_mapper.config import DOCS_DIR, PROCESSED_DIR, SECTIONS_JSONL, TOPICS_JSONL
 from compliance_mapper.records import EXPERT_LINK, Section, read_sections, read_topics
+from compliance_mapper.restricted import OMITTED, public_id
 
 AUTO_LINK = "Automatically linked to"
 REPORT_JSON = PROCESSED_DIR / "ingest-report.json"
@@ -150,19 +151,26 @@ def cross_check_table(report: dict[str, Any]) -> list[str]:
 
 
 def collision_list(report: dict[str, Any]) -> list[str]:
-    """List every collision key with the section_ids its rows were given."""
+    """List every collision key with the section_ids its rows were given.
+
+    A new section_id repeats the section's text, so for a restricted standard
+    (compliance_mapper/restricted.py) only the plain id before the text is shown.
+    """
     rows = [
         [
             c["standard_name"],
             f"`{c['section_id']}`",
             c["rows"],
-            "<br>".join(f"`{new_id}`" for new_id in c["new_section_ids"]),
+            "<br>".join(
+                f"`{public_id(c['standard_name'], new_id)}`" for new_id in c["new_section_ids"]
+            ),
         ]
         for c in report["duplicates"]["collisions"]
     ]
     if not rows:
         return ["None."]
-    return table(["standard", "shared section_id", "rows", "new section_ids"], rows)
+    note = f"Ids of ISO 27001, Cloud Controls Matrix and ETSI show `{OMITTED}` for their text."
+    return [note, "", *table(["standard", "shared section_id", "rows", "new section_ids"], rows)]
 
 
 def definition_lines(sections: list[Section], report: dict[str, Any]) -> list[str]:

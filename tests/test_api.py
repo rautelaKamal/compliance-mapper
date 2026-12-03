@@ -3,16 +3,21 @@
 No database, no embedding model, no LLM call and no server: FastAPI's TestClient calls the
 app in-process. The fake workflow below follows the MappingWorkflow contract
 (live_models.py): it keeps proposals in a dict and raises the same three errors.
+
+The API token is made up (TOKEN). No test reads the repo's real .env: an autouse fixture
+points api.read_key at a temporary .env file for every test.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from compliance_mapper import api
+from compliance_mapper import api, env_file
 from compliance_mapper.api import create_app, parse_args
 from compliance_mapper.live_models import (
     MAX_QUERY_CHARS,
@@ -31,6 +36,8 @@ from compliance_mapper.live_wiring import LiveServices
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 QUERY = "All admin logins need an OTP"
+TOKEN = "made-up-test-token-0123456789-abcdefghij"  # 40 characters, never a real token
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
 PROPOSED = ["111-111", "222-222"]  # the two topics the fake workflow always proposes
 OTHER_TOPIC = "333-333"  # exists, but is never proposed: only "correct" may name it
 
@@ -156,6 +163,25 @@ class BrokenWorkflow(FakeWorkflow):
         raise RuntimeError("connection to postgresql://mapper:SECRET@db failed")
 
 
+def use_env_file(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """Make api.read_key read `path` instead of the repo's .env (the real file is never read)."""
+
+    def read_from_path(name: str) -> str:
+        """env_file.read_key on the temporary file: same parsing, same errors."""
+        return env_file.read_key(name, path)
+
+    monkeypatch.setattr(api, "read_key", read_from_path)
+
+
+@pytest.fixture(autouse=True)
+def env_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temporary .env holding TOKEN, used by api.read_key in every test of this file."""
+    path = tmp_path / ".env"
+    path.write_text(f"MAPPER_API_TOKEN={TOKEN}\n", encoding="utf-8")
+    use_env_file(monkeypatch, path)
+    return path
+
+
 @pytest.fixture
 def workflow() -> FakeWorkflow:
     """A fresh fake workflow with an empty queue."""
@@ -164,8 +190,14 @@ def workflow() -> FakeWorkflow:
 
 @pytest.fixture
 def client(workflow: FakeWorkflow) -> TestClient:
-    """A test client for the app built around the fake workflow and topic lookup."""
-    return TestClient(create_app(workflow, fake_topic_lookup))
+    """A test client that sends the right token with every request."""
+    return TestClient(create_app(workflow, fake_topic_lookup, TOKEN), headers=AUTH)
+
+
+@pytest.fixture
+def anonymous(workflow: FakeWorkflow) -> TestClient:
+    """A test client for the same app that sends no Authorization header by itself."""
+    return TestClient(create_app(workflow, fake_topic_lookup, TOKEN))
 
 
 def start_one(client: TestClient) -> str:
@@ -176,9 +208,9 @@ def start_one(client: TestClient) -> str:
     return thread_id
 
 
-def test_health(client: TestClient) -> None:
-    """GET /health answers ok."""
-    response = client.get("/health")
+def test_health_needs_no_token(anonymous: TestClient) -> None:
+    """GET /health answers ok without any Authorization header (container healthchecks)."""
+    response = anonymous.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
@@ -207,7 +239,7 @@ def test_map_strips_spaces_before_calling_the_workflow(
 def test_map_returns_the_decision_when_auto_accepted() -> None:
     """If the workflow decides at once (auto-accept), POST /map returns the decided envelope."""
     workflow = FakeWorkflow(auto_accept=True)
-    client = TestClient(create_app(workflow, fake_topic_lookup))
+    client = TestClient(create_app(workflow, fake_topic_lookup, TOKEN), headers=AUTH)
     response = client.post("/map", json={"query": QUERY})
     assert response.status_code == 200
     body = response.json()
@@ -361,17 +393,21 @@ def test_unknown_topic_is_404(client: TestClient) -> None:
 
 def test_unexpected_error_is_a_generic_500() -> None:
     """An unexpected workflow error is a 500 with a fixed detail: no message, no traceback."""
-    app = create_app(BrokenWorkflow(), fake_topic_lookup)
-    client = TestClient(app, raise_server_exceptions=False)
+    app = create_app(BrokenWorkflow(), fake_topic_lookup, TOKEN)
+    client = TestClient(app, raise_server_exceptions=False, headers=AUTH)
     response = client.post("/map", json={"query": QUERY})
     assert response.status_code == 500
     assert response.json() == {"detail": "internal server error"}
     assert "SECRET" not in response.text and "Traceback" not in response.text
 
 
-def test_openapi_schema_lists_every_endpoint(client: TestClient) -> None:
-    """The OpenAPI schema (behind /docs) builds, with both POST /map answer shapes."""
-    response = client.get("/openapi.json")
+def test_openapi_schema_lists_every_endpoint(anonymous: TestClient) -> None:
+    """The OpenAPI schema (behind /docs) builds, with both POST /map answer shapes.
+
+    It needs no token (it describes the code, which is public) and marks every endpoint
+    but /health as needing the bearer token, so /docs shows an "Authorize" button.
+    """
+    response = anonymous.get("/openapi.json")
     assert response.status_code == 200
     schema = response.json()
     assert set(schema["paths"]) == {
@@ -382,6 +418,20 @@ def test_openapi_schema_lists_every_endpoint(client: TestClient) -> None:
         "/topics/{cre_id}",
     }
     assert {"MapPending", "MapDecided"} <= set(schema["components"]["schemas"])
+    assert schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+    secured = {
+        (method.upper(), path)
+        for path, operations in schema["paths"].items()
+        for method, operation in operations.items()
+        if operation.get("security") == [{"HTTPBearer": []}]
+    }
+    assert secured == {
+        ("POST", "/map"),
+        ("GET", "/review"),
+        ("POST", "/review/{thread_id}"),
+        ("GET", "/topics/{cre_id}"),
+    }
+    assert TOKEN not in response.text
 
 
 def test_parse_args_defaults_to_loopback() -> None:
@@ -405,8 +455,9 @@ def test_main_serves_the_app_then_closes_the_services(monkeypatch: pytest.Monkey
     served: list[tuple[str, int]] = []
 
     def fake_run(app: FastAPI, host: str, port: int) -> None:
-        """Stand in for uvicorn.run: check the app works, record where it would listen."""
-        assert TestClient(app).get("/topics/111-111").status_code == 200
+        """Stand in for uvicorn.run: check the app works with the .env token and only with it."""
+        assert TestClient(app, headers=AUTH).get("/topics/111-111").status_code == 200
+        assert TestClient(app).get("/topics/111-111").status_code == 401
         assert closed == []  # the services are still open while the server runs
         served.append((host, port))
 
@@ -436,3 +487,181 @@ def test_main_closes_the_services_when_the_server_stops_with_an_error(
     with pytest.raises(KeyboardInterrupt):
         api.main([])
     assert closed == [True]
+
+
+# ---------------------------------------------------------------- authentication
+
+# Every endpoint that needs the token, with a body the endpoint would accept.
+PROTECTED = [
+    ("POST", "/map", {"query": QUERY}),
+    ("GET", "/review", None),
+    ("POST", "/review/thread-1", {"action": "reject", "reviewer": "rev-1"}),
+    ("GET", "/topics/111-111", None),
+]
+
+# Authorization headers that must all be refused the same way.
+REFUSED_HEADERS = {
+    "no header": {},
+    "wrong token": {"Authorization": "Bearer another-made-up-token-of-forty-chars-xx"},
+    "the token plus one character": {"Authorization": f"Bearer {TOKEN}x"},
+    "the token minus its last character": {"Authorization": f"Bearer {TOKEN[:-1]}"},
+    "Basic scheme": {"Authorization": f"Basic {TOKEN}"},
+    "Token scheme": {"Authorization": f"Token {TOKEN}"},
+    "no scheme": {"Authorization": TOKEN},
+    "Bearer with no token": {"Authorization": "Bearer "},
+}
+
+
+@pytest.mark.parametrize(("method", "path", "body"), PROTECTED)
+@pytest.mark.parametrize("headers", REFUSED_HEADERS.values(), ids=list(REFUSED_HEADERS))
+def test_protected_endpoints_refuse_a_missing_or_wrong_token(
+    anonymous: TestClient,
+    workflow: FakeWorkflow,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+    headers: dict[str, str],
+) -> None:
+    """No header, another scheme or a wrong token: 401, one fixed detail, nothing done.
+
+    The answer says a bearer token is needed (WWW-Authenticate: Bearer) and never contains
+    the real token, in the body or in any header.
+    """
+    response = anonymous.request(method, path, json=body, headers=headers)
+    assert response.status_code == 401
+    assert response.json() == {"detail": "missing or invalid API token"}
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert TOKEN not in response.text
+    assert all(TOKEN not in value for value in response.headers.values())
+    assert workflow.queries == [] and workflow.decided == {}  # the workflow never ran
+
+
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
+def test_the_right_token_opens_every_protected_endpoint(
+    anonymous: TestClient, workflow: FakeWorkflow, scheme: str
+) -> None:
+    """With the right token each protected endpoint answers; the scheme name's case is free."""
+    headers = {"Authorization": f"{scheme} {TOKEN}"}
+    mapped = anonymous.post("/map", json={"query": QUERY}, headers=headers)
+    assert mapped.status_code == 200
+    thread_id = mapped.json()["pending"]["thread_id"]
+    assert anonymous.get("/review", headers=headers).status_code == 200
+    decision = {"action": "reject", "reviewer": "rev-1"}
+    assert anonymous.post(f"/review/{thread_id}", json=decision, headers=headers).status_code == 200
+    assert anonymous.get("/topics/111-111", headers=headers).status_code == 200
+    assert workflow.queries == [QUERY] and thread_id in workflow.decided
+
+
+def test_the_token_is_checked_before_the_body(
+    anonymous: TestClient, workflow: FakeWorkflow
+) -> None:
+    """An invalid decision or query without a token is a 401, not a 422 that describes it."""
+    blank_query = anonymous.post("/map", json={"query": ""})
+    bad_decision = anonymous.post("/review/thread-1", json={"action": "approve"})
+    assert (blank_query.status_code, bad_decision.status_code) == (401, 401)
+    assert workflow.queries == []
+
+
+@pytest.mark.parametrize(
+    "bad_token",
+    [
+        "",
+        "x" * 31,  # one character short of api.MIN_TOKEN_CHARS
+        "short-secret-value",
+        "a" * 20 + " " + "b" * 20,  # a space cannot go into an HTTP header as one word
+        "a" * 40 + "\n",  # nor can a line break
+        "é" * 40,  # nor a non-ASCII character
+    ],
+)
+def test_create_app_refuses_an_unusable_token(bad_token: str) -> None:
+    """An empty, short or unsendable token raises ValueError, and the message never shows it."""
+    with pytest.raises(ValueError, match="MAPPER_API_TOKEN") as raised:
+        create_app(FakeWorkflow(), fake_topic_lookup, bad_token)
+    if bad_token.strip():
+        assert bad_token.strip() not in str(raised.value)
+
+
+def test_create_app_accepts_a_token_of_exactly_the_minimum_length() -> None:
+    """A token of exactly MIN_TOKEN_CHARS (32) printable ASCII characters is accepted."""
+    token = "t" * api.MIN_TOKEN_CHARS
+    client = TestClient(create_app(FakeWorkflow(), fake_topic_lookup, token))
+    assert client.get("/review", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_token_matches_compares_the_whole_token() -> None:
+    """Only the exact token matches; None and non-ASCII input are a plain False."""
+    assert api.token_matches(TOKEN, TOKEN)
+    assert not api.token_matches(None, TOKEN)
+    assert not api.token_matches("", TOKEN)
+    assert not api.token_matches(TOKEN[:-1], TOKEN)
+    assert not api.token_matches(TOKEN.upper(), TOKEN)
+    assert not api.token_matches("é" * len(TOKEN), TOKEN)  # compare_digest would refuse a str
+
+
+def refuse_to_build(built: list[bool]) -> Callable[[], None]:
+    """A build_live_services stand-in that records a call; main() must stop before it."""
+
+    def build() -> None:
+        """Record that main() tried to build the services."""
+        built.append(True)
+
+    return build
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])
+@pytest.mark.parametrize(
+    "env_text",
+    [
+        "GROQ_API_KEY=made-up\n",  # no MAPPER_API_TOKEN line
+        "MAPPER_API_TOKEN=\n",  # empty
+        "MAPPER_API_TOKEN=too-short-made-up-secret\n",  # under 32 characters
+    ],
+    ids=["missing", "empty", "too short"],
+)
+def test_main_refuses_to_start_without_a_usable_token(
+    monkeypatch: pytest.MonkeyPatch, env_path: Path, host: str, env_text: str
+) -> None:
+    """Without a usable token in .env, main() stops before building anything, on any host.
+
+    Loopback is no exception: a Cloudflare tunnel reaches the API from localhost. The
+    message names MAPPER_API_TOKEN and how to make one, and never a value from .env.
+    """
+    env_path.write_text(env_text, encoding="utf-8")
+    built: list[bool] = []
+    monkeypatch.setattr("compliance_mapper.live_wiring.build_live_services", refuse_to_build(built))
+    monkeypatch.setattr("uvicorn.run", lambda *args, **kwargs: pytest.fail("server started"))
+    with pytest.raises(SystemExit) as stopped:
+        api.main(["--host", host])
+    message = str(stopped.value.code)
+    assert "MAPPER_API_TOKEN" in message
+    assert "secrets.token_urlsafe(32)" in message
+    assert "too-short-made-up-secret" not in message and "made-up" not in message
+    assert built == []
+
+
+def test_main_refuses_to_start_without_a_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No .env at all: main() stops with read_key's message plus how to make a token."""
+    use_env_file(monkeypatch, tmp_path / "missing" / ".env")
+    built: list[bool] = []
+    monkeypatch.setattr("compliance_mapper.live_wiring.build_live_services", refuse_to_build(built))
+    with pytest.raises(SystemExit) as stopped:
+        api.main([])
+    message = str(stopped.value.code)
+    assert "not found" in message and "MAPPER_API_TOKEN" in message
+    assert "secrets.token_urlsafe(32)" in message
+    assert built == []
+
+
+def test_main_reads_the_token_from_the_env_file_not_the_environment(
+    monkeypatch: pytest.MonkeyPatch, env_path: Path
+) -> None:
+    """A MAPPER_API_TOKEN exported in the shell is ignored: only .env counts."""
+    env_path.write_text("", encoding="utf-8")
+    monkeypatch.setenv("MAPPER_API_TOKEN", TOKEN)
+    built: list[bool] = []
+    monkeypatch.setattr("compliance_mapper.live_wiring.build_live_services", refuse_to_build(built))
+    with pytest.raises(SystemExit, match="MAPPER_API_TOKEN"):
+        api.main([])
+    assert built == []

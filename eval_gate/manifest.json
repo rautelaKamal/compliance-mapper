@@ -1,0 +1,106 @@
+{
+  "cases_per_standard": {
+    "CWE": 23,
+    "NIST 800-53 v5": 59
+  },
+  "date": "2026-12-03",
+  "index_rule": "every section with text and an expert link, expert links only, EXCEPT every section that is a TEST case of any split file (no TEST-half data in CI) and every section of ISO 27001, Cloud Controls Matrix and ETSI (their text may not be committed: compliance_mapper/restricted.py)",
+  "made_by": "uv run python -m scripts.eval_gate build-fixture",
+  "n_sections": 780,
+  "n_sections_left_out_as_test_half": 394,
+  "n_topics": 522,
+  "nist_statements": "usnistgov/oscal-content@5006f18c8047643eaa70e35dd0d20a58bcc41856 (public domain / CC0)",
+  "query_text": {
+    "CWE": "section",
+    "NIST 800-53 v5": "title+statement"
+  },
+  "sources_sha256": {
+    "data/processed/nist_statements.jsonl": "22a077b31221b7117aacacf779b5327e0224700906db9d6dc684ba92a248351c",
+    "data/processed/sections.jsonl": "b2dfdddd158abdc0b52dc80b536571cf7db21a96c6c792ca24033dc56e5d348a",
+    "data/processed/topics.jsonl": "42bb15bbce0825db6a5d92be826b682645e90156015e13b89a67133a720c71d4",
+    "splits/asvs.json": "c1744321e13c0cbfaaac4e1d68d2c1ea18eab83b2fe2f6445f45c108b651d0b6",
+    "splits/nist-800-53-v5.json": "8cb0d7bea7167a78e46da28f0e531b1e198678a3cf203c9a083674d7bec16119",
+    "splits/pool-iso-27001-cwe.json": "a1b020b65ad2b895d724ee996b5f01172f268971e834e6b9c799691cc9a5397b"
+  },
+  "subset_rule": {
+    "counts": {
+      "CWE": 23,
+      "NIST 800-53 v5": 59
+    },
+    "fixed": "2026-12-03, before any gate number was computed",
+    "n": 82,
+    "rule": "per standard, sort its DEV case ids by sha256('<seed>:<case_id>') and keep the first n",
+    "seed": "eval-gate-2026-12-03",
+    "source": "the DEV half of the committed split files (splits/*.json) only"
+  },
+  "text_by_standard": {
+    "ASVS": {
+      "characters": 23831,
+      "sections": 138
+    },
+    "BIML": {
+      "characters": 289,
+      "sections": 20
+    },
+    "CWE": {
+      "characters": 2594,
+      "sections": 58
+    },
+    "ENISA": {
+      "characters": 1823,
+      "sections": 38
+    },
+    "MITRE ATLAS": {
+      "characters": 1270,
+      "sections": 44
+    },
+    "NIST 800-53 v5": {
+      "characters": 4709,
+      "sections": 150
+    },
+    "NIST 800-63": {
+      "characters": 136,
+      "sections": 25
+    },
+    "NIST AI 100-2": {
+      "characters": 660,
+      "sections": 28
+    },
+    "NIST SSDF": {
+      "characters": 6842,
+      "sections": 44
+    },
+    "OWASP AI Exchange": {
+      "characters": 1450,
+      "sections": 64
+    },
+    "OWASP Cheat Sheets": {
+      "characters": 1661,
+      "sections": 49
+    },
+    "OWASP Proactive Controls": {
+      "characters": 21,
+      "sections": 10
+    },
+    "OWASP Top 10 2021": {
+      "characters": 270,
+      "sections": 10
+    },
+    "OWASP Top10 for LLM": {
+      "characters": 129,
+      "sections": 6
+    },
+    "OWASP Top10 for ML": {
+      "characters": 144,
+      "sections": 7
+    },
+    "OWASP Web Security Testing Guide (WSTG)": {
+      "characters": 707,
+      "sections": 59
+    },
+    "SAMM": {
+      "characters": 598,
+      "sections": 30
+    }
+  }
+}

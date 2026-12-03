@@ -178,10 +178,10 @@ and the MCP server all speak them, so each is built and tested on its own with f
 | verify | `live.make_verify(...)` | LLM calls in order (Groq first, Gemini 3.6-flash as the live-only fallback) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
 | topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None |
 | workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
-| HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup` | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}`, `GET /health` |
+| HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup`, the API token (`MAPPER_API_TOKEN` from the repo `.env`, at least 32 characters) | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}` (each needs `Authorization: Bearer <token>`, else 401), `GET /health` (no token) |
 | MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |
-| remote MCP server (week 4) | `mcp_remote.py` | the deployed API's base URL (HTTP, standard library) | the same two tools, same names, descriptions and result types; `RemoteWorkflow` implements only `start` (`POST /map`) |
-| review UI (week 4) | `ui/` (Next.js) | the API's base URL (`MAPPER_API_URL`, server-side only) | `ui/lib/api-types.ts` mirrors `live_models.py` and `api.py` by hand: change them together |
+| remote MCP server (week 4) | `mcp_remote.py` | the deployed API's base URL (HTTP, standard library) and its token (`COMPLIANCE_MAPPER_API_TOKEN`, sent when set; the API needs it) | the same two tools, same names, descriptions and result types; `RemoteWorkflow` implements only `start` (`POST /map`) |
+| review UI (week 4) | `ui/` (Next.js) | the API's base URL and token (`MAPPER_API_URL`, `MAPPER_API_TOKEN`, both server-side only) | `ui/lib/api-types.ts` mirrors `live_models.py` and `api.py` by hand: change them together |
 | tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |
 
 Rules:

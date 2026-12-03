@@ -269,12 +269,14 @@ def test_real_cwe_doc_without_links_key() -> None:
     assert len(rows["200"]["links"]) == 3
 
 
-def test_real_etsi_shared_clause_numbers_are_kept_apart() -> None:
+def test_etsi_shaped_shared_clause_numbers_are_kept_apart() -> None:
+    """A real ETSI page's shape (four sections share clause 6.2.2), with invented titles:
+    ETSI's own titles may not be committed (compliance_mapper/restricted.py)."""
     docs = nz.docs_in_standard_pages([load_fixture("standard_etsi.json")])
     merged, stats = nz.merge_duplicate_sections(nz.normalize_section(d) for d in docs)
     ids = [r["section_id"] for r in merged]
-    assert "6.2.2 Robustness evaluation" in ids
-    assert "6.2.2 Model hardening" in ids
+    assert "6.2.2 Example defence A" in ids
+    assert "6.2.2 Example defence B" in ids
     assert "6.3.3" in ids  # unique ids are left exactly as the contract says
     assert len(merged) == len(docs)
     assert stats["collision_keys"] == 1

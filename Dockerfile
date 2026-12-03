@@ -64,8 +64,8 @@ ENV HF_HOME=/home/app/.cache/huggingface
 # The only two places the app user may write:
 # - HF_HOME, for the model download on the first POST /map;
 # - /app/.env, created empty here (mode 600: only its owner reads it). docker compose
-#   mounts the real .env over it; on a platform with secrets in environment variables,
-#   docker/entrypoint.sh fills it at start (docs/DOCKER.md, "Keys").
+#   mounts the real .env over it. Nothing fills it from environment variables (D3 "no",
+#   docs/DOCKER.md "Keys"): without a mounted .env the API refuses to start.
 RUN mkdir -p "$HF_HOME" \
     && chown -R app:app /home/app/.cache \
     && touch /app/.env \

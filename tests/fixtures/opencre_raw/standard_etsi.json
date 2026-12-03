@@ -4,7 +4,7 @@
   {
    "doctype": "Standard",
    "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
-   "id": "ETSI:6.2.2:Robustness evaluation:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Example defence A:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
    "links": [
     {
      "document": {
@@ -23,7 +23,7 @@
     }
    ],
    "name": "ETSI",
-   "section": "Robustness evaluation",
+   "section": "Example defence A",
    "sectionID": "6.2.2",
    "tags": [
     "audience:developer",
@@ -36,7 +36,7 @@
   {
    "doctype": "Standard",
    "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
-   "id": "ETSI:6.2.2:Model hardening:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Example defence B:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
    "links": [
     {
      "document": {
@@ -55,7 +55,7 @@
     }
    ],
    "name": "ETSI",
-   "section": "Model hardening",
+   "section": "Example defence B",
    "sectionID": "6.2.2",
    "tags": [
     "audience:developer",
@@ -68,7 +68,7 @@
   {
    "doctype": "Standard",
    "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
-   "id": "ETSI:6.2.2:Distillation network:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Example defence C:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
    "links": [
     {
      "document": {
@@ -87,7 +87,7 @@
     }
    ],
    "name": "ETSI",
-   "section": "Distillation network",
+   "section": "Example defence C",
    "sectionID": "6.2.2",
    "tags": [
     "audience:developer",
@@ -100,13 +100,13 @@
   {
    "doctype": "Standard",
    "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
-   "id": "ETSI:6.2.2:Adversarial training:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.2.2:Example defence D:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
    "links": [
     {
      "document": {
       "doctype": "CRE",
       "id": "408-838",
-      "name": "Adversarial training",
+      "name": "Example defence D",
       "tags": [
        "family:standard",
        "maturity:stable",
@@ -119,7 +119,7 @@
     }
    ],
    "name": "ETSI",
-   "section": "Adversarial training",
+   "section": "Example defence D",
    "sectionID": "6.2.2",
    "tags": [
     "audience:developer",
@@ -132,7 +132,7 @@
   {
    "doctype": "Standard",
    "hyperlink": "https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
-   "id": "ETSI:6.3.3:Limit the number of queries:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
+   "id": "ETSI:6.3.3:Example control E:https://www.etsi.org/deliver/etsi_gr/SAI/001_099/005/01.01.01_60/gr_SAI005v010101p.pdf",
    "links": [
     {
      "document": {
@@ -151,7 +151,7 @@
     }
    ],
    "name": "ETSI",
-   "section": "Limit the number of queries",
+   "section": "Example control E",
    "sectionID": "6.3.3",
    "tags": [
     "audience:developer",

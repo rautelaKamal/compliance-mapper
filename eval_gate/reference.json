@@ -1,0 +1,473 @@
+{
+  "cases": [
+    {
+      "case_id": "CWE:117",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:210",
+      "first_hit_rank": 9,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:226",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:235",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:256",
+      "first_hit_rank": 5,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:276",
+      "first_hit_rank": 3,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:287",
+      "first_hit_rank": 5,
+      "recall@5": 0.125
+    },
+    {
+      "case_id": "CWE:307",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:327",
+      "first_hit_rank": 4,
+      "recall@5": 0.666667
+    },
+    {
+      "case_id": "CWE:330",
+      "first_hit_rank": 6,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:338",
+      "first_hit_rank": 1,
+      "recall@5": 0.666667
+    },
+    {
+      "case_id": "CWE:350",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:434",
+      "first_hit_rank": 3,
+      "recall@5": 0.333333
+    },
+    {
+      "case_id": "CWE:509",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:522",
+      "first_hit_rank": 8,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:524",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:611",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "CWE:646",
+      "first_hit_rank": 10,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:732",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:829",
+      "first_hit_rank": 6,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:830",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "CWE:841",
+      "first_hit_rank": 1,
+      "recall@5": 0.5
+    },
+    {
+      "case_id": "CWE:89",
+      "first_hit_rank": 1,
+      "recall@5": 0.5
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-14 PERMITTED ACTIONS WITHOUT IDENTIFICATION OR AUTHENTICATION",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-17 Remote Access",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-18 Wireless Access",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-21 Information Sharing",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-25 Reference Monitor",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-3 ACCESS ENFORCEMENT",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-4 Information Flow Enforcement",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AC-8 SYSTEM USE NOTIFICATION",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AU-14 Session Audit",
+      "first_hit_rank": 3,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AU-3 Content of Audit Records",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:AU-5 Response to Audit Logging Process Failures",
+      "first_hit_rank": 4,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CA-5 Plan of Action and Milestones",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CM-10 Software Usage Restrictions",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CM-13 Data Action Mapping",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CM-7 Least Functionality",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CM-9 Configuration Management Plan",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CP-1 Policy and Procedures",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CP-4 Contingency Plan Testing",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:CP-6 Alternate Storage Site",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:IA-4 Identifier Management",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:IA-9 Service Identification and Authentication",
+      "first_hit_rank": 9,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:IR-5 Incident Monitoring",
+      "first_hit_rank": 8,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:IR-6 Incident Reporting",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:IR-9 Information Spillage Response",
+      "first_hit_rank": 2,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:MA-7 Field Maintenance",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:MP-7 Media Use",
+      "first_hit_rank": 4,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PE-21 Electromagnetic Pulse Protection",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PL-1 Policy and Procedures",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-11 Mission and Business Process Definition",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-15 Security and Privacy Groups and Associations",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-16 Threat Awareness Program",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-23 Data Governance Body",
+      "first_hit_rank": 3,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-27 Privacy Reporting",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-32 Purposing",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PM-7 Enterprise Architecture",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PS-6 Access Agreements",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PT-1 Policy and Procedures",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:PT-8 Computer Matching Requirements",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:RA-9 Criticality Analysis",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SA-4 Acquisition Process",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SA-9 External System Services",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-12 CRYPTOGRAPHIC KEY ESTABLISHMENT AND MANAGEMENT",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-13 Cryptographic Protection",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-15 Collaborative Computing Devices and Applications",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-20 Secure Name/address Resolution Service (authoritative Source)",
+      "first_hit_rank": 1,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-26 Decoys",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-28 PROTECTION OF INFORMATION AT REST",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-29 Heterogeneity",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-30 Concealment and Misdirection",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-34 Non-modifiable Executable Programs",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-35 External Malicious Code Identification",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-4 Information in Shared System Resources",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-45 System Time Synchronization",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SC-46 Cross Domain Policy Enforcement",
+      "first_hit_rank": null,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SI-18 Personally Identifiable Information Quality Operations",
+      "first_hit_rank": 5,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SI-7 Software, Firmware, and Information Integrity",
+      "first_hit_rank": 10,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SR-2 Supply Chain Risk Management Plan",
+      "first_hit_rank": 4,
+      "recall@5": 1.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SR-3 Supply Chain Controls and Processes",
+      "first_hit_rank": 6,
+      "recall@5": 0.0
+    },
+    {
+      "case_id": "NIST 800-53 v5:SR-8 Notification Agreements",
+      "first_hit_rank": 2,
+      "recall@5": 1.0
+    }
+  ],
+  "date": "2026-12-03",
+  "fixture_sha256": {
+    "cases.jsonl": "e3f13bf7f82765d0b4101bc35ed006e6bf82d3209b337974feb6ad9feba13ff8",
+    "manifest.json": "a66f04402fa709cdeb2fced1d3f77c0bf2f9e50b036479404a5550b4678ee933",
+    "sections.jsonl": "86b638ad285b4ea26601ad98c8de2897af699aa212dfb0f936df497c2509a2bd",
+    "topics.jsonl": "14d89dbc77cf76b8354734778503fd12e9fa66cece9f7c8b9763f5486373ab55",
+    "vectors.json": "e2ff3ac259e3d72a6fae0f3c1e0a58c8995be74645f1be8d9dfc73e0dc70b224",
+    "vectors.npy": "8de421356d335dce882f95dce106926ea68771c2a3246dc0a10f141fe79a42cc"
+  },
+  "made_by": "HF_HUB_OFFLINE=1 uv run python -m scripts.eval_gate build-reference",
+  "metric": "recall@5",
+  "model": {
+    "batch_size": 16,
+    "device": "cpu",
+    "dtype": "float32",
+    "id": "BAAI/bge-m3",
+    "max_seq_length": 512,
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181"
+  },
+  "n_cases": 82,
+  "per_standard": {
+    "CWE": {
+      "n_cases": 23,
+      "recall@5": 0.382246
+    },
+    "NIST 800-53 v5": {
+      "n_cases": 59,
+      "recall@5": 0.254237
+    }
+  },
+  "retriever": {
+    "depth": 50,
+    "fts_normalization": 1,
+    "fulltext_query": "title",
+    "method": "hybrid",
+    "rrf_k": 60
+  },
+  "run": {
+    "embed_seconds": 424.2,
+    "measure_seconds": 37.9,
+    "model_load_seconds": 8.5,
+    "n_topic_texts": 686,
+    "peak_rss_mb": 1316.3
+  },
+  "subset_rule": {
+    "counts": {
+      "CWE": 23,
+      "NIST 800-53 v5": 59
+    },
+    "fixed": "2026-12-03, before any gate number was computed",
+    "n": 82,
+    "rule": "per standard, sort its DEV case ids by sha256('<seed>:<case_id>') and keep the first n",
+    "seed": "eval-gate-2026-12-03",
+    "source": "the DEV half of the committed split files (splits/*.json) only"
+  },
+  "threshold": 0.277947,
+  "tolerance": 0.012195,
+  "tolerance_rule": "one case's worth: 1/n_cases. Reference and gate use the same committed topic vectors and CPU fp32 query vectors, so only float rounding differences between two CPUs remain; they can at most flip a rare near-tie.",
+  "value": 0.290142
+}

@@ -8,14 +8,69 @@ judges them, and the proposal waits for a human. Auto-accept is off
 (`config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None`), so **every** mapping goes to the review
 queue: `GET /review` lists it, `POST /review/{thread_id}` saves the decision.
 
-The API has no login. It listens on `127.0.0.1` by default, so only this machine can reach
-it.
+Every endpoint except `GET /health` needs the API token (section "Authentication"). The
+API listens on `127.0.0.1` by default; the token is required on every host all the same.
+
+## Authentication
+
+Owner decision D2 (2026-12-03, `docs/DEPLOY.md` section 5): one shared bearer token.
+
+- **Header**: `Authorization: Bearer <token>`. The scheme name may be in any case
+  (`bearer` works too); the token must match exactly.
+- **Which endpoints**: `POST /map`, `GET /review`, `POST /review/{thread_id}` and
+  `GET /topics/{cre_id}`. No token is needed for `GET /health` (a container healthcheck
+  calls it), nor for FastAPI's schema pages `GET /docs`, `GET /redoc` and
+  `GET /openapi.json`: they describe the code, which is public, and read no data. The
+  schema marks the four endpoints as needing an HTTP bearer token, so `/docs` has an
+  "Authorize" button.
+- **Refused**: no `Authorization` header, another scheme (e.g. `Basic`), no token after
+  `Bearer`, or a wrong token. All four get the same answer, so it does not say which part
+  was wrong, and it never contains a token:
+
+  ```text
+  HTTP 401
+  www-authenticate: Bearer
+  content-type: application/json
+  {"detail":"missing or invalid API token"}
+  ```
+
+  The token is checked before the endpoint runs, so a refused request never reaches the
+  workflow (no LLM call, no decision saved) and gets a 401 even if its body is invalid.
+  Two refusals come before the token check because they happen while the body is read: a
+  body over 64 KiB (413) and a body that is not JSON at all (422). Neither reaches the
+  workflow either.
+- **Where the token comes from**: `MAPPER_API_TOKEN` in this repo's `.env`, read with
+  `compliance_mapper.env_file.read_key` like the LLM keys, **never** from the process
+  environment. `python -m compliance_mapper.api` refuses to start, on any `--host`, when
+  it is missing, empty, shorter than 32 characters, or not one word of printable ASCII
+  (a header cannot carry anything else). Loopback is no exception: a Cloudflare tunnel
+  reaches the API from this machine. The message names the variable and how to make a
+  token, never a value, e.g.:
+
+  ```text
+  MAPPER_API_TOKEN must be at least 32 characters long; make one with python -c "import secrets; print(secrets.token_urlsafe(32))" and set it as MAPPER_API_TOKEN in this repo's .env
+  ```
+
+  `secrets.token_urlsafe(32)` gives 43 characters from 32 random bytes.
+- **Who else needs it**: the review UI sends it from `MAPPER_API_TOKEN` in
+  `ui/.env.local` (`ui/README.md`), and the remote MCP client from
+  `COMPLIANCE_MAPPER_API_TOKEN` (`docs/MCP-REMOTE.md`). All must hold the same value.
+- **Rotate it after a live session**: once the token has been used anywhere outside this
+  machine (a tunnel demo, a deployed UI, someone's MCP client), make a new one, put it in
+  `.env` and `ui/.env.local`, and restart the API and the UI. The old token stops working
+  as soon as the API restarts.
+- **Code**: `create_app(workflow, topic_lookup, api_token)` takes the token as an
+  argument and raises `ValueError` for one it would refuse (above), so an app protected by
+  an empty or weak token is never built. It is compared with `hmac.compare_digest` (on
+  bytes), so the answer time does not show how much of a guess was right.
 
 ## Endpoints
 
+All but `GET /health` need `Authorization: Bearer <token>` (section "Authentication").
+
 | method and path | body | answer |
 |---|---|---|
-| `GET /health` | none | `{"status": "ok"}` (the process is up; database and LLM not checked) |
+| `GET /health` | none | `{"status": "ok"}` (the process is up; database and LLM not checked); no token needed |
 | `POST /map` | `{"query": "<rule>"}` | `{"status": "pending_review", "pending": PendingReview}`, or `{"status": "decided", "decision": SavedDecision}` once auto-accept exists |
 | `GET /review` | none | `list[PendingReview]`, oldest first |
 | `POST /review/{thread_id}` | `ReviewDecision` | `SavedDecision` |
@@ -50,9 +105,14 @@ The bodies below were printed by running the app on the **fake** workflow in
 `tests/test_api.py` (re-wrapped for reading; the second `proposal` is shortened). The
 topics, names and confidences are made up, not real results.
 
+The token is read from `.env` into a shell variable that is not exported (so no program
+started from the shell inherits it) and is never typed on the command line. If the value
+is in quotes in `.env`, leave the quotes out of the header.
+
 ```bash
-curl -s -X POST http://127.0.0.1:8000/map -H 'content-type: application/json' \
-  -d '{"query": "All admin logins need an OTP"}'
+TOKEN=$(sed -n 's/^MAPPER_API_TOKEN=//p' .env)
+curl -s -X POST http://127.0.0.1:8000/map -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"query": "All admin logins need an OTP"}'
 ```
 
 ```json
@@ -70,8 +130,9 @@ curl -s -X POST http://127.0.0.1:8000/map -H 'content-type: application/json' \
 ```
 
 ```bash
-curl -s http://127.0.0.1:8000/review
-curl -s -X POST http://127.0.0.1:8000/review/thread-1 -H 'content-type: application/json' \
+curl -s http://127.0.0.1:8000/review -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://127.0.0.1:8000/review/thread-1 -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
   -d '{"action": "accept", "cre_ids": ["111-111"], "reviewer": "rev-1", "note": "ok"}'
 ```
 
@@ -83,7 +144,7 @@ curl -s -X POST http://127.0.0.1:8000/review/thread-1 -H 'content-type: applicat
 ```
 
 ```bash
-curl -s http://127.0.0.1:8000/topics/111-111
+curl -s http://127.0.0.1:8000/topics/111-111 -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
@@ -99,6 +160,7 @@ Error bodies are JSON `{"detail": ...}`. No traceback or exception message is ev
 
 | code | when | `detail` |
 |---|---|---|
+| 401 | any endpoint but `GET /health`: no `Authorization` header, another scheme or a wrong token (section "Authentication"); the answer also has `WWW-Authenticate: Bearer` | `"missing or invalid API token"` |
 | 404 | `POST /review/{thread_id}`: no mapping with that id (`UnknownThreadError`) | `"no mapping with thread id <id>"` |
 | 404 | `GET /topics/{cre_id}`: no such topic | `"no topic with id <id>"` |
 | 404 | unknown path | `"Not Found"` |
@@ -113,17 +175,20 @@ body itself was invalid.
 
 ## How to run
 
-The real services are built by `compliance_mapper.live_wiring.build_live_services()`.
-It needs Postgres with both migrations applied and the live index built, and a
-`GROQ_API_KEY` in this repo's `.env` (a `GEMINI_API_KEY` there adds the live-only fallback
-LLM). It refuses to start while a shell variable could redirect the prompts or switch on
-LangSmith's global tracing; live tracing is switched on in `.env` (`docs/TRACING.md`).
+The API first reads `MAPPER_API_TOKEN` from this repo's `.env` and stops if it is missing
+or unusable (section "Authentication"), before anything else is built. The real services
+are built by `compliance_mapper.live_wiring.build_live_services()`. It needs Postgres with
+both migrations applied and the live index built, and a `GROQ_API_KEY` in this repo's
+`.env` (a `GEMINI_API_KEY` there adds the live-only fallback LLM). It refuses to start
+while a shell variable could redirect the prompts or switch on LangSmith's global tracing;
+live tracing is switched on in `.env` (`docs/TRACING.md`).
 
 ```bash
 uv sync --extra embed --extra llm --extra api   # embedder, LLM clients, FastAPI/uvicorn
 docker compose up -d --wait
 uv run python -m scripts.migrate                # adds the mappings table (002_mappings.sql)
 uv run python -m scripts.embed_topics --live    # the live index: every standard's text
+python -c "import secrets; print(secrets.token_urlsafe(32))"   # paste as MAPPER_API_TOKEN in .env
 uv run python -m compliance_mapper.api           # http://127.0.0.1:8000
 uv run python -m compliance_mapper.api --host 127.0.0.1 --port 8001
 ```

@@ -44,6 +44,17 @@ Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
   plain-English docstring on each function saying what it does and why.
 - No model-weight downloads in tests or CI (use the fake embedder). Exception: the
   reranker-tokenizer test downloads tokenizer files only (`tests/test_rerank_tokenizer.py`).
+  Second exception (owner, 2026-12-03): the CI eval gate (`.github/workflows/eval-gate.yml`,
+  `docs/EVAL-GATE.md`) downloads `BAAI/bge-m3` at the revision pinned in
+  `compliance_mapper/eval_gate.py`, cached in GitHub Actions, and runs it offline
+  (`HF_HUB_OFFLINE=1`). Its reference is built on the laptop on CPU in fp32, not fp16 on
+  MPS, so it matches the CI runner. Tests never download weights.
+- Licence (owner, 2026-12-03): no section text of ISO 27001, Cloud Controls Matrix or ETSI
+  in any tracked file (`compliance_mapper/restricted.py`). Generated docs and fixtures
+  print `[text omitted: licence]` instead. Known exception, waiting for the owner's
+  decision: two ISO 27001 ids of the form `5.10 <title>` (OpenCRE gives two sections the
+  id 5.10, so ingest appends the title) are case ids in the locked
+  `splits/pool-iso-27001-cwe.json`, and every ISO run copies case ids into `results/`.
 
 ## Leakage rules (most important)
 

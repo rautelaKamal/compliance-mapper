@@ -65,6 +65,7 @@ describe("buildReviewDecision", () => {
 describe("error text", () => {
   test("titles follow the status, and 422 tells a refusal from an invalid body", () => {
     expect(errorTitle(0, "x")).toBe("No answer");
+    expect(errorTitle(401, "x")).toBe("The API refused the UI's token (401)");
     expect(errorTitle(404, "x")).toBe("Not found (404)");
     expect(errorTitle(409, "x")).toBe("Already decided (409)");
     expect(errorTitle(422, "x")).toBe("Refused (422)");

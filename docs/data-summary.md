@@ -63,18 +63,20 @@ Fetched from opencre.org between 2026-11-29T08:58:46+00:00 and 2026-11-29T09:09:
   - MITRE ATLAS: 1 keys
   - NIST AI 100-2: 5 keys
 
+Ids of ISO 27001, Cloud Controls Matrix and ETSI show `[text omitted: licence]` for their text.
+
 | standard | shared section_id | rows | new section_ids |
 |---|---|---|---|
 | ENISA | `Table 3:` | 8 | `Table 3: Compromise of ML application components`<br>`Table 3: Data disclosure`<br>`Table 3: Denial of service due to inconsistent data or a sponge example`<br>`Table 3: Evasion`<br>`Table 3: Model disclosure`<br>`Table 3: Model or data disclosure`<br>`Table 3: Oracle`<br>`Table 3: Poisoning` |
 | ENISA | `Table 5:` | 22 | `Table 5: Add some adversarial examples to the training dataset`<br>`Table 5: Apply a RBAC model, respecting the least privileged principle`<br>`Table 5: Apply modifications on inputs`<br>`Table 5: Assess the regulations and laws the ML application must comply with`<br>`Table 5: Choose and define a more resilient model design`<br>`Table 5: Control all data used by the ML model`<br>`Table 5: Define and monitor indicators for proper functioning of the model`<br>`Table 5: Enlarge the training dataset`<br>`Table 5: Ensure ML applications comply with data security requirements`<br>`Table 5: Ensure ML applications comply with identity management, authentication, and access control policies`<br>`Table 5: Ensure ML applications comply with third parties' security requirements`<br>`Table 5: Ensure reliable sources are used`<br>`Table 5: Ensure that models respect differential privacy to a sufficient degree`<br>`Table 5: Implement processes to maintain security levels of ML components over time`<br>`Table 5: Implement tools to detect if a data point is an adversarial example or not`<br>`Table 5: Integrate ML specificities to awareness strategy and ensure all ML stakeholders are receiving it`<br>`Table 5: Integrate poisoning control after the "model evaluation" phase`<br>`Table 5: Reduce the available information about the model`<br>`Table 5: Reduce the information given by the model`<br>`Table 5: Use federated learning to minimize risk of data breaches`<br>`Table 5: Use less easily transferable models`<br>`Table 5: Use methods to clean the training dataset from suspicious samples` |
-| ETSI | `5.2.2` | 2 | `5.2.2 Data sanitisation`<br>`5.2.2 Enhance data quality` |
-| ETSI | `6.1` | 3 | `6.1 Data extraction attacks`<br>`6.1 Evasion attacks`<br>`6.1 Model stealing attacks` |
-| ETSI | `6.2.2` | 4 | `6.2.2 Adversarial training`<br>`6.2.2 Distillation network`<br>`6.2.2 Model hardening`<br>`6.2.2 Robustness evaluation` |
-| ETSI | `6.2.3` | 3 | `6.2.3 Adversarial example detection`<br>`6.2.3 Ensemble`<br>`6.2.3 Input restoration` |
-| ETSI | `6.4.1` | 2 | `6.4.1 Membership inference attacks`<br>`6.4.1 Model inversion attacks` |
-| ETSI | `6.4.2` | 2 | `6.4.2 Embedding privacy`<br>`6.4.2 Membership inference attacks` |
-| ETSI | `6.4.3` | 2 | `6.4.3 Model inversion attacks`<br>`6.4.3 Obfuscating confidence scores` |
-| ISO 27001 | `5.10` | 2 | `5.10 Acceptable use of information and other associated assets`<br>`5.10 Policies for information security` |
+| ETSI | `5.2.2` | 2 | `5.2.2 [text omitted: licence]`<br>`5.2.2 [text omitted: licence]` |
+| ETSI | `6.1` | 3 | `6.1 [text omitted: licence]`<br>`6.1 [text omitted: licence]`<br>`6.1 [text omitted: licence]` |
+| ETSI | `6.2.2` | 4 | `6.2.2 [text omitted: licence]`<br>`6.2.2 [text omitted: licence]`<br>`6.2.2 [text omitted: licence]`<br>`6.2.2 [text omitted: licence]` |
+| ETSI | `6.2.3` | 3 | `6.2.3 [text omitted: licence]`<br>`6.2.3 [text omitted: licence]`<br>`6.2.3 [text omitted: licence]` |
+| ETSI | `6.4.1` | 2 | `6.4.1 [text omitted: licence]`<br>`6.4.1 [text omitted: licence]` |
+| ETSI | `6.4.2` | 2 | `6.4.2 [text omitted: licence]`<br>`6.4.2 [text omitted: licence]` |
+| ETSI | `6.4.3` | 2 | `6.4.3 [text omitted: licence]`<br>`6.4.3 [text omitted: licence]` |
+| ISO 27001 | `5.10` | 2 | `5.10 [text omitted: licence]`<br>`5.10 [text omitted: licence]` |
 | MITRE ATLAS | `AML.M0008` | 2 | `AML.M0008 Validate AI Model`<br>`AML.M0008 Validate AI model` |
 | NIST AI 100-2 | `Sec. 2.2.4` | 3 | `Sec. 2.2.4 Adversarial training`<br>`Sec. 2.2.4 Formal verification`<br>`Sec. 2.2.4 Randomized smoothing` |
 | NIST AI 100-2 | `Sec. 2.4.5` | 2 | `Sec. 2.4.5 Differential privacy`<br>`Sec. 2.4.5 Limiting user queries` |

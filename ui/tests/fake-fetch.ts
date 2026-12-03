@@ -32,6 +32,12 @@ export function sentBody(fake: ReturnType<typeof installFakeFetch>, index: numbe
   return JSON.parse(String(init?.body));
 }
 
+/** The headers of the n-th request the fake received (0 = first); names are lower case. */
+export function sentHeaders(fake: ReturnType<typeof installFakeFetch>, index: number): Headers {
+  const init = fake.mock.calls[index]?.[1];
+  return new Headers(init?.headers);
+}
+
 /** The "<METHOD> <url>" of every request the fake received, in order. */
 export function sentRequests(fake: ReturnType<typeof installFakeFetch>): string[] {
   return fake.mock.calls.map(([input, init]) => `${init?.method ?? "GET"} ${String(input)}`);

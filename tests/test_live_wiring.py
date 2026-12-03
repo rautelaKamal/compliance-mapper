@@ -27,6 +27,7 @@ from compliance_mapper.records import Section, Topic  # noqa: E402
 pytestmark = pytest.mark.db
 FAKE = "fake"
 QUERY = "Administrative logins require a one-time password"
+TOKEN = "made-up-live-wiring-test-token-0123456789"  # never a real token
 
 
 def fake_llm(prompt: str) -> dict[str, Any]:
@@ -69,7 +70,9 @@ def services(ready_url: str) -> Iterator[LiveServices]:
 
 
 def test_map_review_and_topic_through_the_api(services: LiveServices) -> None:
-    client = TestClient(create_app(services.workflow, services.topic_lookup))
+    app = create_app(services.workflow, services.topic_lookup, TOKEN)
+    assert TestClient(app).get("/review").status_code == 401  # no token, no queue
+    client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
     mapped = client.post("/map", json={"query": QUERY}).json()
     assert mapped["status"] == "pending_review"
     proposal = mapped["pending"]["proposal"]

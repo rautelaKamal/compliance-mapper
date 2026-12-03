@@ -18,9 +18,10 @@ What every page says plainly, because it is how the service works today:
 - when `verifier` is `null`, `verifier_error` says why, and the candidates are in search
   (retriever) order without verdicts.
 
-API errors are shown with their status and the API's `detail`: 404 (unknown mapping or
-topic), 409 (already decided), 422 with a text (the workflow refused the decision) or a list
-(the body was invalid; one "where: what" line per issue), 413, 500, and 502 (see below).
+API errors are shown with their status and the API's `detail`: 401 (the API refused the
+UI's token), 404 (unknown mapping or topic), 409 (already decided), 422 with a text (the
+workflow refused the decision) or a list (the body was invalid; one "where: what" line per
+issue), 413, 500 (also: this server has no token), and 502 (see below).
 
 ## How the browser reaches the API
 
@@ -28,6 +29,7 @@ topic), 409 (already decided), 422 with a text (the workflow refused the decisio
 browser ──> this app: /api/map, /api/review, /api/review/{id}, /api/topics/{id}
               (route handlers in app/api/, run on the server)
                  └──> lib/server/forward.ts ──> MAPPER_API_URL + /map, /review, ...
+                      (adds Authorization: Bearer <MAPPER_API_TOKEN>)
 ```
 
 The FastAPI app has no CORS settings, so a page on another origin cannot call it from the
@@ -40,6 +42,9 @@ type unchanged. They forward only those four endpoints, nothing else on the API.
   `NEXT_PUBLIC_` prefix, so Next.js never puts it into browser code, and
   `lib/server/forward.ts` imports `server-only`, so the build fails if a browser component
   ever imports it. It is read on each request, so `next start` picks it up at run time.
+- `MAPPER_API_TOKEN`: the API's bearer token (section "The API token" below). Server-only
+  and read on each request, like `MAPPER_API_URL`; every forwarded request carries
+  `Authorization: Bearer <token>`.
 - If the API cannot be reached, the route answers 502 `{"detail": "could not reach the
   mapping API"}`; the API's address goes to the server log only.
 - The two POST routes forward only what this app's own pages send (`readJsonPost`), because
@@ -49,6 +54,10 @@ type unchanged. They forward only those four endpoints, nothing else on the API.
   the API. So a page on another site cannot map or decide through this app: it could only
   send JSON after a CORS preflight, which this app never allows, and an HTML form cannot
   send JSON at all. A request without `Sec-Fetch-Site` (curl, scripts) is forwarded.
+- Every route first checks the `Host` header: only `127.0.0.1`, `localhost` or `[::1]`
+  (any port) is accepted, anything else gets 421 without asking the API. A page on another
+  site could otherwise point its own domain at this machine (DNS rebinding); the browser
+  would treat it as same-origin, and these routes would add the API token for it.
 - An id of `.` or `..` gets 404 without asking the API: `fetch` would resolve it away and
   reach another path.
 - The GET routes are marked `dynamic = "force-dynamic"`: never cached, never called at build
@@ -56,13 +65,43 @@ type unchanged. They forward only those four endpoints, nothing else on the API.
 - The forwarding sets no timeout of its own. `POST /map` runs retrieval and an LLM call, so
   it can take a while.
 
+## The API token
+
+The API needs `Authorization: Bearer <token>` on every endpoint except `GET /health`
+([`docs/API.md`](../docs/API.md), "Authentication"). The token belongs to this app's
+server, never to the browser:
+
+- **Where it goes**: `MAPPER_API_TOKEN` in `ui/.env.local`. Copy
+  [`.env.example`](.env.example) to `.env.local` and fill it in; Next.js loads `.env.local`
+  by itself. `.gitignore` ignores every `.env*` file except `.env.example`, which holds no
+  values. Restart the UI server after changing it.
+- **It must match the API's**: the same value as `MAPPER_API_TOKEN` in the repo's `.env`.
+  A different value gets the API's 401, shown as "The API refused the UI's token (401)".
+  After the API's token is rotated (`docs/API.md`), put the new one here too.
+- **Missing or blank**: every `/api` route answers 500 `{"detail": "the UI server has no
+  MAPPER_API_TOKEN (set it in ui/.env.local)"}` without calling the API, and the server
+  log gets one line without any value.
+- **Never sent to the browser, never logged**: it is a server-only variable (no
+  `NEXT_PUBLIC_` prefix) read only in `lib/server/forward.ts`, which imports
+  `server-only`. It goes only into the `Authorization` header of the request to the API.
+  The answers passed back to the browser carry the API's status, body and content type,
+  and the API never puts the token in an answer. Tests check both.
+
 ## No login yet
 
-The API has no authentication, and neither has this UI: anyone who can open the UI can map
-rules (which spends LLM tokens) and save review decisions. Run it only on a trusted machine,
-as the API itself does (it listens on `127.0.0.1`). The deploy plan
-([`docs/DEPLOY.md`](../docs/DEPLOY.md)) handles access for a hosted copy; this README makes
-no claim about it beyond that.
+The token protects the API, not this UI: the UI has no login of its own, and it adds the
+token to every request it forwards. So anyone who can open the UI can map rules (which
+spends LLM tokens) and save review decisions **with the token**. Never make the UI
+reachable from the internet as it is, and run it only on a trusted machine.
+
+`next dev` and `next start` listen on **all** network interfaces by default (Next.js
+16.4.6, `next dev --help`: `-H, --hostname ... (default: 0.0.0.0)`), so other machines on
+the same network can open the UI. So the `dev` and `start` scripts in `package.json` pass
+`-H 127.0.0.1`: `npm run dev` and `npm start` listen on this machine only
+(http://127.0.0.1:3000). Do not run `next dev` or `next start` directly.
+
+The deploy plan ([`docs/DEPLOY.md`](../docs/DEPLOY.md), D2) keeps a hosted copy behind
+Vercel Authentication; this README makes no claim about it beyond that.
 
 ## Types
 
@@ -80,13 +119,14 @@ Node 22 (the code was checked with Node 22.15 and npm 10.9). Run them in `ui/`.
 
 ```bash
 npm ci                 # install exactly what package-lock.json pins
-npm run dev            # http://localhost:3000, needs the API running (docs/API.md)
+cp .env.example .env.local   # then set MAPPER_API_TOKEN (the API's token) in .env.local
+npm run dev            # http://127.0.0.1:3000, needs the API running (docs/API.md)
 MAPPER_API_URL=http://127.0.0.1:8001 npm run dev   # API somewhere else
 npm run lint           # ESLint (Next.js rules + extra jsx-a11y rules), fails on any warning
 npm run typecheck      # next typegen, then tsc --noEmit
 npm test               # Vitest, once
 npm run build          # production build
-npm start              # serve the build
+npm start              # serve the build on this machine only
 ```
 
 Next.js telemetry is off: every script sets `NEXT_TELEMETRY_DISABLED=1`, and so does CI
@@ -106,8 +146,8 @@ body sent. The sample data in `tests/fixtures.ts` is made up.
 | `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action; 404, 409, 422 (text and list) and 413 answers shown |
 | `tests/review-queue.test.tsx` | list in the API's order, empty queue, error, deciding removes an item, refresh, two saves that finish out of order |
 | `tests/topic-detail.test.tsx` | name, linked sections table, links open in a new tab, a non-http address is not a link, 404 |
-| `tests/lib.test.ts` | the pure helpers: request body builder, error text, detail parsing, formatting |
-| `tests/forward.test.ts` | the server-side forwarding and the four route handlers, against a fake API; the 415, 403, 413 and dot-id 404 refusals |
+| `tests/lib.test.ts` | the pure helpers: request body builder, error text (including the 401 title), detail parsing, formatting |
+| `tests/forward.test.ts` | the server-side forwarding and the four route handlers, against a fake API; the 415, 403, 413 and dot-id 404 refusals; the token: sent as `Authorization: Bearer` on every forwarded request, a missing or blank one gives 500 without calling the API, the API's 401 passed back, and the token never in an answer to the browser or in the server log |
 
 ## Pinned versions
 
@@ -161,6 +201,7 @@ lib/api-client.ts              browser-side calls to /api/...
 lib/api-errors.ts              status + detail -> readable text
 lib/review-request.ts          review form -> POST /review body
 lib/format.ts                  small display helpers
-lib/server/forward.ts          server-only forwarding to MAPPER_API_URL
+lib/server/forward.ts          server-only forwarding to MAPPER_API_URL, with the token
 tests/                         Vitest tests, fake fetch, made-up fixtures
+.env.example                   template for .env.local: MAPPER_API_URL, MAPPER_API_TOKEN
 ```

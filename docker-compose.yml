@@ -38,8 +38,8 @@ services:
       DATABASE_URL: postgresql://mapper:mapper@db:5432/compliance_mapper
     ports:
       # Host port 8000 -> the container's 7860 (the image's PORT). Published on the
-      # host's loopback address only: the API has no login, so only this machine may
-      # reach it (docs/API.md).
+      # host's loopback address only, so only this machine connects directly; every
+      # endpoint but /health also needs the API token from .env (docs/API.md).
       - "127.0.0.1:8000:7860"
     volumes:
       # The keys. The app reads them only from /app/.env (compliance_mapper/env_file.py).

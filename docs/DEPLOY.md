@@ -6,6 +6,19 @@ says "go" before any step in section 4 is run.
 The owner's spec: backend on a Hugging Face Space (Docker, CPU), Postgres + pgvector on
 Neon, UI on Vercel, keys as platform secrets, no credit card.
 
+> **Owner decisions, 2026-12-03 (they replace the spec above):**
+> - **D1: no cloud host.** The baseline is a recorded demo video plus the laptop behind a
+>   Cloudflare Quick Tunnel for short live sessions; the steps are in
+>   [RUNBOOK.md](RUNBOOK.md). Sections 4.1 to 4.5 (Neon, Space, Vercel) are kept as
+>   background only and are not to be run. Whether a hosted bge-m3 for query embeddings
+>   could make a free host possible is being researched (no code); any build needs the
+>   owner's proof first (100 DEV queries: cosine >= 0.99 to the local embeddings and the
+>   same top 10 for >= 98% of them).
+> - **D2: yes.** The API requires `Authorization: Bearer <MAPPER_API_TOKEN>` on every
+>   endpoint except `GET /health`, tunnel included (docs/API.md).
+> - **D3: no.** Keys and the token reach the container only through the mounted `.env`;
+>   `docker/entrypoint.sh` copies nothing from environment variables (docs/DOCKER.md).
+
 Every provider fact below was read on the provider's own page on **2026-12-03** (IST),
 with the URL next to it. Pages were fetched with web tools that convert or summarise a
 page, so quotes are as returned by those tools; the Groq table was also read in a
@@ -41,7 +54,7 @@ solved.
 | API (FastAPI, `compliance_mapper/api.py`) | a container (spec: HF Space, Docker, CPU Basic) | Neon (Postgres protocol, port 5432), Groq (HTTPS), Hugging Face Hub (model download, HTTPS) |
 | database | Neon Free, Postgres 17 + `vector` | — |
 | LLM verifier | Groq `openai/gpt-oss-120b` (Gemini fallback only if a key is set) | — |
-| MCP thin client (`compliance_mapper/mcp_remote.py`) | the user's machine | the API, over HTTPS, optional bearer token from `COMPLIANCE_MAPPER_API_TOKEN` |
+| MCP thin client (`compliance_mapper/mcp_remote.py`) | the user's machine | the API, over HTTPS, with the bearer token from `COMPLIANCE_MAPPER_API_TOKEN` (the API requires it, D2) |
 
 What the API needs at start (`compliance_mapper/live_wiring.py`): Postgres with
 `001_core.sql` and `002_mappings.sql` applied and the `live:all-standards` rows present
@@ -300,8 +313,8 @@ what a Space needs:
 | listen on all interfaces, port 7860 | yes: `CMD` runs `python -m compliance_mapper.api --host 0.0.0.0 --port "$PORT"`, `PORT=7860` |
 | run as user ID 1000 | yes: user `app`, uid 1000 |
 | the `embed`, `llm` and `api` extras from `uv.lock` | yes, with CPU-only torch on Linux (`2.15.0+cpu` in `uv.lock`, no CUDA packages; docs/DOCKER.md); image size not measured |
-| keys from platform secrets into `/app/.env` | only when opted in with `COMPLIANCE_MAPPER_KEYS_FROM_ENV=yes` (off by default): if `/app/.env` is empty, the entrypoint copies the allowed names that are set (`GROQ_API_KEY`, `GEMINI_API_KEY`, `LIVE_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`) into it and removes them from the environment; nothing else is copied (owner decision pending, D3) |
-| `MAPPER_API_TOKEN` (D2) | not in the allow-list yet (section 6) |
+| keys from platform secrets into `/app/.env` | **no** (D3): the entrypoint copies nothing from the environment; earlier draft: if `/app/.env` is empty, the entrypoint copies the allowed names that are set (`GROQ_API_KEY`, `GEMINI_API_KEY`, `LIVE_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`) into it and removes them from the environment; nothing else is copied (that draft was removed: D3 is "no") |
+| `MAPPER_API_TOKEN` (D2) | read from the mounted `.env` only; the entrypoint removes it from the environment |
 | the model in the image | **no**: "No model weights are downloaded here: BAAI/bge-m3 downloads at run time, on the first POST /map, into HF_HOME". On a Space the disk is wiped on every restart, so every wake-up downloads about 2.2 GB again on its first mapping |
 
 For a Space, add the model at build time: either a download step in the Dockerfile, or
@@ -324,13 +337,14 @@ Secrets on the Space (Settings, "Secrets", never "Variables": variables are publ
 |---|---|---|
 | `DATABASE_URL` | `<neon-direct-url>` | read from the environment by `config.database_url()` |
 | `GROQ_API_KEY` | a Groq key made for this deployment | same organization = same limits, but it can be revoked alone |
-| `MAPPER_API_TOKEN` | a long random string | only if D2 is accepted (needs code, section 6) |
+| `MAPPER_API_TOKEN` | a long random string | required (D2 is done; `docs/API.md`) |
 | `GEMINI_API_KEY` | leave unset | see D4 |
 
 Never set any name in `llm_client.BLOCKED_ENV_VARS` (e.g. `LANGSMITH_TRACING`,
 `LANGCHAIN_TRACING_V2`, `GROQ_BASE_URL`): the API refuses to start with one. Also do not
-set `LIVE_TRACING` or `LANGSMITH_API_KEY`: they are not blocked, the entrypoint would
-copy them into `.env`, and together they switch tracing on (D5).
+put `LIVE_TRACING=on` with a `LANGSMITH_API_KEY` in the mounted `.env` for a live
+session: together they switch tracing on (D5). The entrypoint ignores both names when they
+come from the environment (D3).
 
 Checks, in order:
 
@@ -338,7 +352,7 @@ Checks, in order:
    and `auto-accept threshold: None`. With the port problem, start-up fails here with a
    connection timeout to Neon instead.
 2. `curl -s https://<api-host>/health` gives `{"status":"ok"}`.
-3. `curl -s https://<api-host>/topics/616-305` gives the topic (database read, no model).
+3. `curl -s -H "Authorization: Bearer $TOKEN" https://<api-host>/topics/616-305` gives the topic (database read, no model); without the header it is a 401.
 4. One mapping (costs about 1,800 Groq tokens; the first one also loads the model):
 
    ```bash
@@ -396,7 +410,7 @@ reviewer names.
 
 ## 5. Risks and decisions for the owner
 
-**D1. Backend host (blocking).** The spec's host is not free (PRO, $9/month) and,
+**D1. Backend host (blocking).** (Decided 2026-12-03: d + b; see the box at the top.) The spec's host is not free (PRO, $9/month) and,
 per the docs, cannot reach Neon's port 5432. Options:
 
 | option | free, no card? | works with Neon? | cost to the project |
@@ -410,7 +424,7 @@ Not tried: a Gradio ZeroGPU Space (free, Gradio only, would need a rewrite of th
 service around Gradio). Suggestion: **d** for the week-4 demo, **b** for a short live
 session if a link is needed. The owner decides.
 
-**D2. The API has no login.** Anyone who finds the URL can `POST /map` (spends the
+**D2. The API has no login.** (Decided 2026-12-03: yes, a token; see the box at the top.) Anyone who finds the URL can `POST /map` (spends the
 organization's Groq quota: about 111 mappings a day in all) and `POST /review/{id}`
 (writes decisions into the record of truth). `docs/API.md` says the API is safe today
 only because it listens on `127.0.0.1`. Smallest free fix: **one shared bearer token**,
@@ -421,7 +435,7 @@ Vercel Authentication until the owner opens it, because a public UI that holds t
 lets anyone map and review through it. A private Space + HF token would also work but
 needs PRO, and token access to a private Docker Space is not verified. Code: section 6.
 
-**D3. Platform secrets vs "keys only from the repo's `.env`".** The code reads provider
+**D3. Platform secrets vs "keys only from the repo's `.env`".** (Decided 2026-12-03: no; the opt-in bridge described below was removed.) The code reads provider
 keys only from `<repo>/.env` (`compliance_mapper/env_file.py`), so a key exported in the
 owner's shell for another project is never used. Platforms hand secrets to the container
 only as environment variables. `docker/entrypoint.sh` has the bridge, off by default:
@@ -442,9 +456,8 @@ returns the retriever order with `verifier_error`.
 
 **D5. LangSmith tracing: off in production.** It is off unless `.env` has
 `LIVE_TRACING=on` and a key (`docs/TRACING.md`); when on, every rule text, prompt, answer,
-reviewer name and note is sent to LangSmith. The current entrypoint allow-list includes
-`LIVE_TRACING` and the `LANGSMITH_*` names, so in production simply do not set them as
-secrets, or drop them from the allow-list of the deployed image (D3).
+reviewer name and note is sent to LangSmith. Since D3 is "no", these settings can only
+come from the mounted `.env`: keep `LIVE_TRACING` off there for live sessions.
 
 **D6. Sleep and cold starts.** What a user may see after a quiet period:
 
@@ -489,13 +502,13 @@ four providers' pages on go day.
 
 | file | change | why |
 |---|---|---|
-| `compliance_mapper/api.py` (+ `tests/test_api.py`, `docs/API.md`) | require `Authorization: Bearer <MAPPER_API_TOKEN>` on every endpoint except `GET /health` (compare with `hmac.compare_digest`); token read from `.env`; refuse to start on a non-loopback `--host` without a token | D2 |
-| `.env.example` | add `MAPPER_API_TOKEN=` | D2 |
+| `compliance_mapper/api.py` (+ `tests/test_api.py`, `docs/API.md`) | **done (D2):** `Authorization: Bearer <MAPPER_API_TOKEN>` on every endpoint except `GET /health`, compared with `hmac.compare_digest`; token read from `.env`; the API refuses to start without a usable token on any `--host` (a tunnel connects from localhost) | D2 |
+| `.env.example` | **done:** `MAPPER_API_TOKEN=` | D2 |
 | `compliance_mapper/live_wiring.py` (`open_pool`) | pass `check=ConnectionPool.check_connection` (exists in the pinned psycopg_pool 3.3.3) | D6: Neon closes idle connections |
-| `ui/lib/server/forward.ts` | send `Authorization: Bearer` from a server-only `MAPPER_API_TOKEN`; a fetch timeout under 300 s; a clear "waking up" message on 502/504 | D2, D6 |
+| `ui/lib/server/forward.ts` | **done:** sends `Authorization: Bearer` from a server-only `MAPPER_API_TOKEN`. Not done: a fetch timeout under 300 s; a clear "waking up" message on 502/504 | D2, D6 |
 | `Dockerfile` | for a Space: the model in the image at a pinned revision (today it downloads on the first `POST /map` after every start) | 4.4, D6 |
-| `docker/entrypoint.sh` | add `MAPPER_API_TOKEN` to the allow-list; for the deployed image, drop the `LIVE_TRACING` / `LANGSMITH_*` names (or rely on not setting them) | D2, D3, D5 |
-| `CLAUDE.md` | dated owner amendment for D3 (and D1 if PRO is chosen) | D1, D3 |
+| `docker/entrypoint.sh` | **done (D3 "no"):** copies nothing from the environment; removes `MAPPER_API_TOKEN`, the LLM keys and the LangSmith names from it | D2, D3, D5 |
+| `CLAUDE.md` | not needed: D3 is "no" and D1 is not PRO | D1, D3 |
 | `README.md`, UI | attribution line; "do not paste confidential text" note | D4, D8 |
 
 `compliance_mapper/mcp_remote.py` needs no change: it already sends an optional bearer
@@ -508,7 +521,7 @@ rule is part of D3.
       problem solved.
 - [ ] D2 decided; if a token: the API change merged and tested; token generated; the UI
       sends it; Vercel Authentication on.
-- [ ] D3 amendment dated in `CLAUDE.md`; entrypoint allow-list reviewed.
+- [x] D3 decided "no" (2026-12-03): keys only through the mounted `.env`.
 - [ ] D4: `GEMINI_API_KEY` not set in production. D5: no tracing names set.
 - [ ] The pool `check` change merged (D6); the UI shows a waking-up message.
 - [ ] The image builds and answers `/health` on port 7860 locally (lead's check, not run

@@ -90,24 +90,14 @@ an empty `/app/.env` (owned by the app user, mode 600). `.dockerignore` keeps th
   `./.env` is missing, `up` fails (`create_host_path: false`) instead of Docker creating an
   empty folder named `.env`. The compose file sets no key, and uses no `${...}`
   interpolation, so compose never copies a value out of `.env`.
-- **A platform that gives secrets as environment variables** (the deploy plan: a Hugging
-  Face Space, whose secrets are environment variables at run time). **Off by default**: only
-  when `COMPLIANCE_MAPPER_KEYS_FROM_ENV=yes` is set does `docker/entrypoint.sh` take the
-  empty `/app/.env` and write into it only these names, if set: `GROQ_API_KEY`, `GEMINI_API_KEY`, `LIVE_TRACING`, `LANGSMITH_API_KEY`,
-  `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`. It prints names, never values, refuses a
-  value containing a newline, and leaves every other variable alone.
-- **Neither** (an empty `/app/.env` and no opt-in): keys set in the environment are
-  ignored, the entrypoint names each one it ignores, and `/app/.env` stays empty.
-- In every case the entrypoint then **removes those six names from the app's environment**,
-  so the app only sees them through `/app/.env`. With a mounted `.env`, a key also set in
-  the environment is ignored, and the entrypoint says so.
-
-> **Decision for the owner.** The platform path bends the project rule "keys only from
-> `.env`, never from the shell". That rule exists so the owner's shell keys for other
-> projects are never used. In a container the environment is not the owner's shell: it
-> holds exactly what the platform was given. The allowlist means no other variable, such
-> as a `GOOGLE_API_KEY`, can become a key. Until the owner agrees, the copy stays off: it
-> runs only with `COMPLIANCE_MAPPER_KEYS_FROM_ENV=yes`, which nothing in this repo sets.
+- **Never from environment variables** (owner, 2026-12-03: D3 "no"). The entrypoint
+  copies nothing into `/app/.env`. It removes these names from the app's environment,
+  naming each one that was set (never its value): `MAPPER_API_TOKEN`, `GROQ_API_KEY`,
+  `GEMINI_API_KEY`, `LIVE_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`,
+  `LANGSMITH_ENDPOINT`. Every other variable is left alone.
+- **No `.env` mounted**: `/app/.env` stays empty and the API refuses to start, because it
+  has no `MAPPER_API_TOKEN` (docs/API.md). Commands that do not start the API (the CI
+  checks, `id -u`) still run.
 
 The live service still refuses to start while any of `llm_client.BLOCKED_ENV_VARS` is set.
 The compose file sets none of them; a platform must not set them either.
@@ -166,8 +156,9 @@ is [docs/DEPLOY.md](DEPLOY.md).
 - **Disk**: not persistent; "The data written on disk is lost whenever your Docker Space
   restarts" (a paid Storage Bucket keeps data). So the model is downloaded again after
   every restart; free Spaces also sleep when unused.
-- **Exposure**: the API has no login (docs/API.md). Anyone who can reach a public Space
-  can call `POST /map` (spending the Groq quota) and save review decisions.
+- **Exposure**: every endpoint but `/health` needs the API token (D2, docs/API.md), but
+  anyone holding the token can call `POST /map` (spending the Groq quota) and save
+  review decisions.
 
 ## Not verified (no image was built)
 
@@ -184,13 +175,10 @@ The lead runs the builds. These were checked on paper only:
 
 The entrypoint's logic was tested on the host against a scratch copy, with fake values,
 covering:
-- the default (no `.env`, no opt-in): keys in the environment ignored and removed;
-- with `COMPLIANCE_MAPPER_KEYS_FROM_ENV=yes`: writing only the allowed names, and removing
-  them from the environment;
-- leaving a non-empty `.env` alone;
-- refusing a value with a newline;
-- an empty `.env` when there are no keys;
-- an unwritable `HF_HOME`.
+- an empty `.env`: keys and the token set in the environment are named, removed, and
+  never written; other variables are kept;
+- a non-empty `.env`: used as it is, and a key also set in the environment is removed;
+- an unwritable `HF_HOME`: the entrypoint stops with its message.
 
 `docker compose config` validates the compose file with and without the `api` profile.
 

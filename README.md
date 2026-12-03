@@ -109,6 +109,10 @@ step finds a threshold, so **every mapping waits for human review**.
 | LangSmith tracing, live service only, opt-in in `.env` | `compliance_mapper/tracing.py` | [`docs/TRACING.md`](docs/TRACING.md) |
 | MCP server (`map_control`, `get_topic`) | `compliance_mapper/mcp_server.py` | below |
 | 30 company-policy rules waiting for hand labels | `policy_rules/` | [`policy_rules/README.md`](policy_rules/README.md) |
+| review UI (Next.js, week 4): enter a rule, see the candidates with verdicts, accept / reject / correct | `ui/` | [`ui/README.md`](ui/README.md) |
+| remote MCP server (week 4): the same two tools, as a thin client of the deployed API (no model, no database) | `compliance_mapper/mcp_remote.py` | [`docs/MCP-REMOTE.md`](docs/MCP-REMOTE.md) |
+| Docker image of the API (week 4): `docker compose --profile api up -d --wait`; a plain `docker compose up -d --wait` still starts only Postgres | `Dockerfile`, `docker-compose.yml` | [`docs/DOCKER.md`](docs/DOCKER.md) |
+| deploy plan (week 4, **not deployed**) | — | [`docs/DEPLOY.md`](docs/DEPLOY.md) |
 
 The LLM is Groq `openai/gpt-oss-120b` (the scored model), with `gemini-3.6-flash` as a
 fallback in the live service only. Scored runs never use the fallback, the tracing or the

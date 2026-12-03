@@ -180,6 +180,8 @@ and the MCP server all speak them, so each is built and tested on its own with f
 | workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
 | HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup` | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}`, `GET /health` |
 | MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |
+| remote MCP server (week 4) | `mcp_remote.py` | the deployed API's base URL (HTTP, standard library) | the same two tools, same names, descriptions and result types; `RemoteWorkflow` implements only `start` (`POST /map`) |
+| review UI (week 4) | `ui/` (Next.js) | the API's base URL (`MAPPER_API_URL`, server-side only) | `ui/lib/api-types.ts` mirrors `live_models.py` and `api.py` by hand: change them together |
 | tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |
 
 Rules:

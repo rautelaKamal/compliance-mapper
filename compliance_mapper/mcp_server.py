@@ -81,6 +81,21 @@ control: only a human review of a map_control suggestion (POST /review/{thread_i
 Returns a tool error if no topic has this cre_id. Read-only: it changes nothing."""
 
 
+# The two tools' titles and hints, shared with the remote server (mcp_remote.py), so the two
+# servers offer exactly the same tools.
+MAP_CONTROL_TITLE = "Map a security control to OpenCRE topics (unreviewed suggestions)"
+# It adds a review item and calls an outside LLM provider; it deletes nothing.
+MAP_CONTROL_ANNOTATIONS = ToolAnnotations(
+    read_only_hint=False,
+    destructive_hint=False,
+    idempotent_hint=False,
+    open_world_hint=True,
+)
+GET_TOPIC_TITLE = "Look up an OpenCRE topic and its linked standard sections"
+# It only reads the service's own database.
+GET_TOPIC_ANNOTATIONS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+
 class MapControlResult(BaseModel):
     """What map_control returns: the suggested topics of one mapping and its review state."""
 
@@ -196,22 +211,15 @@ def create_server(workflow: MappingWorkflow, topic_lookup: TopicLookup) -> MCPSe
 
     server.add_tool(
         map_control,
-        title="Map a security control to OpenCRE topics (unreviewed suggestions)",
+        title=MAP_CONTROL_TITLE,
         description=MAP_CONTROL_DESCRIPTION,
-        # It adds a review item and calls an outside LLM provider; it deletes nothing.
-        annotations=ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=False,
-            idempotent_hint=False,
-            open_world_hint=True,
-        ),
+        annotations=MAP_CONTROL_ANNOTATIONS,
     )
     server.add_tool(
         get_topic,
-        title="Look up an OpenCRE topic and its linked standard sections",
+        title=GET_TOPIC_TITLE,
         description=GET_TOPIC_DESCRIPTION,
-        # It only reads the local database.
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=GET_TOPIC_ANNOTATIONS,
     )
     return server
 

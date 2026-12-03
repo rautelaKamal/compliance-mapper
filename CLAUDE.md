@@ -91,6 +91,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest
 docker compose up -d --wait  # Postgres 17 + pgvector on localhost:5433
+docker compose --profile api up -d --wait   # also the API image on localhost:8000 (docs/DOCKER.md)
+cd ui && npm ci && npm run lint && npm run typecheck && npm test && npm run build   # review UI
 uv run python -m scripts.run_eval --standard "NIST 800-53 v5" --run-name <name> \
   --backend db --embedder bge-m3 --split dev --query-text title+statement
 uv run python -m scripts.compare_runs results/A.json results/B.json   # paired CI

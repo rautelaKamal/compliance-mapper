@@ -1,0 +1,35 @@
+name: ui
+
+# Lint, type-check, test and build the Next.js review UI in ui/. No secrets are used and no
+# step calls the real mapping API: the tests use a fake fetch, and `next build` calls no API
+# (its /api routes are dynamic, run only on request).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    env:
+      # No usage data is sent to Vercel from CI (also set in every npm script).
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # Installs exactly what the committed lockfile pins; fails if it is out of date.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

@@ -16,5 +16,62 @@ services:
       timeout: 3s
       retries: 30
 
+  # The live HTTP API (compliance_mapper/api.py) in a container, built from ./Dockerfile.
+  # How to build, set up and run it: docs/DOCKER.md.
+  api:
+    # Only started when the "api" profile is on (`docker compose --profile api up ...`),
+    # so a plain `docker compose up -d --wait` (README, CI) still starts only the
+    # database and never builds this large image. `docker compose run api ...` works
+    # without the profile.
+    profiles: ["api"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        # Wait until Postgres passes its healthcheck above, not only until it starts.
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is the "db" service on Postgres's own
+      # port 5432 (5433 is only the port published on the host). The only variable set
+      # here: the keys come from the .env file below, never from the environment.
+      DATABASE_URL: postgresql://mapper:mapper@db:5432/compliance_mapper
+    ports:
+      # Host port 8000 -> the container's 7860 (the image's PORT). Published on the
+      # host's loopback address only: the API has no login, so only this machine may
+      # reach it (docs/API.md).
+      - "127.0.0.1:8000:7860"
+    volumes:
+      # The keys. The app reads them only from /app/.env (compliance_mapper/env_file.py).
+      # Read-only: the container cannot change it. create_host_path false: if ./.env
+      # is missing, starting fails, instead of Docker creating an empty folder ./.env.
+      - type: bind
+        source: ./.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false
+      # The embedding model's download cache (HF_HOME in the Dockerfile). Kept between
+      # restarts, so the model is downloaded once, on the first POST /map.
+      - hf-cache:/home/app/.cache/huggingface
+    # A small init process runs as PID 1: it passes the stop signal on to the server and
+    # cleans up exited child processes.
+    init: true
+    healthcheck:
+      # GET /health with Python's standard library (the slim image has no curl). It only
+      # says the process answers; the database and the LLM are not checked. 7860 is the
+      # image's PORT: change both together.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # Grace time at start (opening the database pools); failures here do not count.
+      start_period: 30s
+
 volumes:
   pgdata:
+  hf-cache:

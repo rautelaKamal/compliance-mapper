@@ -1,0 +1,20 @@
+# What `docker build` may send to the builder (the build context). An allowlist: ignore
+# everything, then let back in only what the Dockerfile uses. So the keys (.env), the
+# data cache (data/), results/, splits/, the UI, .venv and .git never reach the builder,
+# and a new file is left out until it is listed here. The Dockerfile and this file are
+# always sent (Docker needs them), whatever is written here. Docs: docs/DOCKER.md.
+# Rules: the last matching line wins; "!" lets a path back in; "**" is any directories.
+
+*
+
+!pyproject.toml
+!uv.lock
+!README.md
+!compliance_mapper
+!scripts
+!migrations
+!docker
+
+# Python's caches inside the allowed folders.
+**/__pycache__
+**/*.pyc

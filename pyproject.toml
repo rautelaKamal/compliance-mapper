@@ -3,6 +3,7 @@ name = "compliance-mapper"
 version = "0.1.0"
 description = "Map a plain-English security rule to OWASP OpenCRE topics, measured with recall@k and MRR."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "psycopg[binary]>=3.2",

@@ -16,6 +16,15 @@ Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27
 
 Cost added by a step (used only by the adoption rule): step 1: adds a Postgres full-text query and the RRF fusion (latency); step 1b: same cost as step 1: over the baseline it adds a Postgres full-text query and the RRF fusion (latency); step 3: adds a second model (bge-reranker-base) and its latency; step 3b: adds a second model (bge-reranker-base) and its latency; step 4: adds one LLM API call per query. Measured in the step-3 run (`rerank_report_top50.json`): 2.15 s per query on average, model load 11.9 s, peak RSS 916 MB, MPS memory 1073 MB.
 
+## Step 5 in plain words
+
+Decision by the declared rule (table above): **keep**. Step 5 adds no model and no API call over step 4, so a kept step 5 is the adopted step and the final TEST run uses it.
+
+- **What `none_fit` caught:** when no gold topic was among the 10 candidates, the verifier said that no candidate fits in 38% (50/131) of those cases. When a gold topic was there, it said so in 6% (7/123): false alarms.
+- **Auto-accept: still not reached.** No threshold's precision CI lower bound reaches 0.7, so every mapping goes to human review.
+- **Known cost, recall@1 vs step 4:** -0.035 [-0.074, -0.005] (clearly worse) on the ISO 27001 + CWE pool, and -0.018 [-0.041, +0.004] (no clear difference) on combined DEV.
+- **Bottleneck: retrieval.** Step 5's recall@10 on combined DEV is 0.4519. The verifier only re-orders the top 10, so a gold topic that retrieval never found cannot be recovered; improving retrieval recall@10 is future work.
+
 ## Pre-declared steps
 
 Written here before they were run; the commit history shows the order. Each is kept as written on its date. Where a declaration names a different reference step than the table above, the table follows the adoption rule (EVAL-RULES §6).

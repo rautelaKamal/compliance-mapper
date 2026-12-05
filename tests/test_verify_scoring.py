@@ -213,7 +213,9 @@ def results_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A temporary results/ folder; the split description is faked (no splits/ read)."""
     out = tmp_path / "results"
     monkeypatch.setattr(config, "RESULTS_DIR", out)
-    monkeypatch.setattr(verify_candidates, "split_info", lambda standard: {"part": "dev"})
+    monkeypatch.setattr(
+        verify_candidates, "split_info", lambda standard, part="dev": {"part": part}
+    )
     return out
 
 
@@ -371,3 +373,60 @@ def test_ablation_shows_step_5_with_its_none_fit_table(tmp_path: Path, results_d
     assert "| a gold topic among the 10 candidates | 0.3333 [" in text and "(1/3) |" in text
     assert "| no gold topic among the 10 candidates | — (no cases) |" in text
     assert make_ablation.threshold_section("step 4") == []  # not written in this test
+
+
+# --- The final TEST run (owner, 2026-12-05): step 5 only, results/test/, scored once ----
+
+
+def write_dev_threshold(chosen: float | None) -> None:
+    """Step 5's DEV threshold table, which a TEST scoring quotes (it never chooses again)."""
+    path = verify_candidates.threshold_file("m", verify_candidates.STEP5, "dev")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"chosen_threshold": chosen}))
+
+
+def test_test_scoring_writes_to_results_test_and_logs_there(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    write_dev_threshold(0.8)
+    step5 = verify_candidates.STEP5
+    verify_candidates.score_and_write(scoring_items(tmp_path), "gemini", "m", step5, "test", "why")
+    test_dir = results_dir / "test"
+    outputs = [p.name for p in verify_candidates.output_files("m", step5, "test")]
+    assert sorted(p.name for p in test_dir.iterdir()) == sorted([*outputs, "test-runs.log"])
+    assert all(name.startswith("w2_test_s5_abstain-m_") for name in outputs)
+    log = (test_dir / "test-runs.log").read_text().splitlines()
+    assert len(log) == 3 and all(line.endswith("\treason=why") for line in log)
+    assert not (results_dir / "dev-trials.log").exists()  # TEST runs are not DEV trials
+    name = verify_candidates.run_name("m", "CWE", step5, "test")
+    assert json.loads((test_dir / f"{name}.json").read_text())["config"]["split"]["part"] == "test"
+    report = json.loads(verify_candidates.threshold_file("m", step5, "test").read_text())
+    assert report["set"] == "combined TEST" and report["threshold_chosen_on"] == "combined DEV"
+    # 3 correct of 3 has a Wilson lower bound far below 0.7, so choosing on TEST would give
+    # None: 0.8 can only be the DEV choice, copied unchanged.
+    assert report["chosen_threshold"] == 0.8
+    assert "never chosen on TEST" in report["rule"] and "3 TEST cases" in report["rule"]
+
+
+def test_test_scoring_needs_the_dev_table_and_is_never_written_twice(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    step5, items = verify_candidates.STEP5, scoring_items(tmp_path)
+    with pytest.raises(SystemExit, match="no DEV threshold table"):
+        verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+    assert not (results_dir / "test").exists()
+    write_dev_threshold(None)
+    verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+    before = {p.name: p.read_bytes() for p in (results_dir / "test").iterdir()}
+    with pytest.raises(SystemExit, match="already scored on TEST"):
+        verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+    assert {p.name: p.read_bytes() for p in (results_dir / "test").iterdir()} == before
+
+
+def test_step_4_has_no_test_names_and_dev_names_are_unchanged() -> None:
+    with pytest.raises(SystemExit, match="not run on TEST"):
+        verify_candidates.run_name("m", "CWE", verify_candidates.STEP4, "test")
+    assert verify_candidates.run_name("m", "CWE", verify_candidates.STEP5) == (
+        "w2_dev_s5_abstain-m_cwe"
+    )
+    assert verify_candidates.threshold_file("m").parent == config.RESULTS_DIR

@@ -441,7 +441,9 @@ def fake_build_items(tmp_path: Path) -> Any:
     No data/processed file is read (CI has none).
     """
 
-    def build(standard: str, provider: str, model: str, step: Any = None) -> list[dict[str, Any]]:
+    def build(
+        standard: str, provider: str, model: str, step: Any = None, part: str = "dev"
+    ) -> list[dict[str, Any]]:
         """One fake item for this standard."""
         return [
             {
@@ -482,6 +484,43 @@ def test_main_dry_run_reads_no_key_and_builds_no_client(
     assert "provider groq, model openai/gpt-oss-120b" in out
     assert "API calls a full run would make: 3" in out and "Dry run: no call made." in out
     assert list(tmp_path.iterdir()) == []  # nothing cached, nothing written
+
+
+def test_main_keeps_the_test_half_locked_before_reading_anything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(verify_candidates, "build_items", must_not_be_called)
+    with pytest.raises(SystemExit, match="TEST half is locked"):
+        verify_candidates.main(["--dry-run", "--step", "5", "--split", "test"])
+    with pytest.raises(SystemExit, match="needs --reason"):
+        verify_candidates.main(["--dry-run", "--step", "5", "--split", "test", "--final-test-run"])
+    with pytest.raises(SystemExit, match="step 4 is not run on TEST"):
+        verify_candidates.main(
+            ["--dry-run", "--split", "test", "--final-test-run", "--reason", "r"]
+        )
+
+
+def test_main_test_dry_run_counts_test_cases_and_shows_no_metric(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen_parts: list[str] = []
+    fake = fake_build_items(tmp_path)
+
+    def build(standard: str, provider: str, model: str, step: Any, part: str) -> Any:
+        """The fake items, recording which half was asked for."""
+        seen_parts.append(part)
+        return fake(standard, provider, model, step, part)
+
+    monkeypatch.setattr(verify_candidates, "build_items", build)
+    monkeypatch.setattr(env_file, "read_key", must_not_be_called)
+    args = ["--dry-run", "--step", "5", "--split", "test", "--final-test-run", "--reason", "r"]
+    assert verify_candidates.main(args) == 0
+    out = capsys.readouterr().out
+    assert seen_parts == ["test", "test", "test"]
+    assert "step 5 on TEST" in out and "1 TEST cases, 0 cached, 1 to call" in out
+    assert "ceiling" not in out  # no TEST metric before the run is scored
+    assert "API calls a full run would make: 3" in out
+    assert list(tmp_path.iterdir()) == []
 
 
 # --- Operational retry on 503/504 (owner, 2026-11-30) ----------------------------------

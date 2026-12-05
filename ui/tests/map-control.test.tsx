@@ -117,4 +117,39 @@ describe("MapControl", () => {
     expect(document.activeElement).toBe(heading);
     expect(screen.queryByRole("heading", { name: "Review this mapping" })).toBeNull();
   });
+
+  test("once the decision is saved, the proposal no longer says nothing is decided", async () => {
+    installFakeFetch({
+      "POST /api/map": { status: 200, body: { status: "pending_review", pending: pendingReview() } },
+      "POST /api/review/thread-1": { status: 200, body: savedDecision({ action: "reject", cre_ids: [] }) },
+    });
+    const user = userEvent.setup();
+    render(<MapControl />);
+
+    await user.type(screen.getByLabelText(/Security rule/), QUERY);
+    await user.click(screen.getByRole("button", { name: "Map this control" }));
+
+    // Before the decision: the original note, unchanged.
+    expect(await screen.findByText("Unreviewed suggestions")).toBeTruthy();
+    expect(screen.getByText(/^Nothing here is decided/).textContent).toBe(
+      "Nothing here is decided until a reviewer accepts, rejects or corrects it. " +
+        "Auto-accept is off, so every mapping waits for a human. " +
+        "The verdicts and confidences come from an LLM verifier: they are suggestions too, " +
+        "not answers.",
+    );
+
+    await user.type(screen.getByLabelText("Reviewer name (required)"), "rev-1");
+    await user.click(screen.getByLabelText(/^Reject/));
+    await user.click(screen.getByRole("button", { name: "Save decision" }));
+    await screen.findByRole("heading", { name: "Decision saved" });
+
+    // After it: the proposal is still shown, but only the LLM-suggestions sentence is left.
+    expect(screen.getByRole("cell", { name: "MFA" })).toBeTruthy();
+    expect(screen.queryByText(/Nothing here is decided/)).toBeNull();
+    expect(screen.queryByText(/every mapping waits for a human/)).toBeNull();
+    expect(screen.queryByText("Unreviewed suggestions")).toBeNull();
+    expect(screen.getByText(/^The verdicts and confidences/).textContent).toBe(
+      "The verdicts and confidences come from an LLM verifier: they are suggestions, not answers.",
+    );
+  });
 });

@@ -97,8 +97,9 @@ type MapResultProps = {
 
 /**
  * What POST /map answered: the proposal and its review form, then the saved decision once
- * the reviewer has decided. An auto-accepted answer ("decided") is shown as a decision;
- * that cannot happen while auto-accept is off.
+ * the reviewer has decided (the proposal stays, without its "nothing is decided" note). An
+ * auto-accepted answer ("decided") is shown as a decision; that cannot happen while
+ * auto-accept is off.
  */
 function MapResult({ answer, decision, onDecided }: MapResultProps) {
   if (answer.status === "decided") {
@@ -106,7 +107,7 @@ function MapResult({ answer, decision, onDecided }: MapResultProps) {
   }
   return (
     <>
-      <ProposalView proposal={answer.pending.proposal} />
+      <ProposalView proposal={answer.pending.proposal} decided={decision !== null} />
       {decision === null ? (
         <ReviewForm pending={answer.pending} onDecided={onDecided} />
       ) : (

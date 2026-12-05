@@ -553,6 +553,67 @@ def none_fit_lines(table: dict[str, Any]) -> list[str]:
     ]
 
 
+def step5_numbers(
+    step4: dict[str, Any], step5: dict[str, Any], report: dict[str, Any]
+) -> dict[str, Any]:
+    """The numbers behind "step 5 in plain words" (owner, 2026-12-05), from saved results.
+
+    step4 / step5: sets_for() of each step; report: step 5's DEV threshold file.
+    Differences are paired bootstraps, step 5 minus step 4.
+    """
+    k = step4["combined"]["config"]["k_max"]
+    r1 = {
+        name: paired_bootstrap(step4[name]["cases"], step5[name]["cases"], k)["recall@1"]
+        for name in ("combined", "pool")
+    }
+    return {
+        "caught": report["none_fit"]["gold_not_in_top10"],
+        "false_alarms": report["none_fit"]["gold_in_top10"],
+        "chosen_threshold": report["chosen_threshold"],
+        "precision_target": report["precision_target"],
+        "recall1_combined": r1["combined"],
+        "recall1_pool": r1["pool"],
+        "recall10": step5["combined"]["metrics"]["recall@10"],
+    }
+
+
+def step5_plain_lines(n: dict[str, Any]) -> list[str]:
+    """Step 5 in plain words: what none_fit caught, what it cost, and the bottleneck.
+
+    Pure: n comes from step5_numbers. Used in docs/ABLATION.md and the README.
+    """
+
+    def share(group: dict[str, Any]) -> str:
+        """'38% (50/131)'."""
+        return f"{group['share']:.0%} ({group['none_fit_true']}/{group['cases']})"
+
+    def diff(d: dict[str, float]) -> str:
+        """'-0.018 [-0.041, +0.004] (no clear difference)'; a CI below zero: clearly worse."""
+        word = verdict(d["low"], d["high"])
+        word = "clearly worse" if word == "worse" else word
+        return f"{d['diff']:+.3f} [{d['low']:+.3f}, {d['high']:+.3f}] ({word})"
+
+    if n["chosen_threshold"] is None:
+        auto = (
+            "**Auto-accept: still not reached.** No threshold's precision CI lower bound "
+            f"reaches {n['precision_target']}, so every mapping goes to human review."
+        )
+    else:
+        auto = f"**Auto-accept threshold: {n['chosen_threshold']}.**"
+    return [
+        f"- **What `none_fit` caught:** when no gold topic was among the 10 candidates, the "
+        f"verifier said that no candidate fits in {share(n['caught'])} of those cases. When "
+        f"a gold topic was there, it said so in {share(n['false_alarms'])}: false alarms.",
+        f"- {auto}",
+        f"- **Known cost, recall@1 vs step 4:** {diff(n['recall1_pool'])} on the ISO 27001 "
+        f"+ CWE pool, and {diff(n['recall1_combined'])} on combined DEV.",
+        f"- **Bottleneck: retrieval.** Step 5's recall@10 on combined DEV is "
+        f"{n['recall10']:.4f}. The verifier only re-orders the top 10, so a gold topic that "
+        "retrieval never found cannot be recovered; improving retrieval recall@10 is future "
+        "work.",
+    ]
+
+
 def threshold_sections() -> list[str]:
     """The threshold table of every LLM-verifier step that has been scored."""
     return [line for label in THRESHOLD_FILES for line in threshold_section(label)]
@@ -699,6 +760,25 @@ def main() -> int:
         + "."
         + reranker_cost_note(),
     ]
+    if "step 4" in step_sets and "step 5" in step_sets:
+        report = json.loads(
+            (config.RESULTS_DIR / THRESHOLD_FILES["step 5"]).read_text(encoding="utf-8")
+        )
+        numbers = step5_numbers(step_sets["step 4"], step_sets["step 5"], report)
+        decision = ""
+        for label, _change, _sets, _vs_prev, _vs_base, keep, _claim, _ref in rows:
+            if label == "step 5":
+                decision = keep
+        lines += [
+            "",
+            "## Step 5 in plain words",
+            "",
+            f"Decision by the declared rule (table above): **{decision}**. Step 5 adds no "
+            "model and no API call over step 4, so a kept step 5 is the adopted step and the "
+            "final TEST run uses it.",
+            "",
+            *step5_plain_lines(numbers),
+        ]
     lines += [
         "",
         "## Pre-declared steps",

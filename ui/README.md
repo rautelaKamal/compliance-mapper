@@ -142,8 +142,8 @@ body sent. The sample data in `tests/fixtures.ts` is made up.
 | file | covers |
 |---|---|
 | `tests/proposal-view.test.tsx` | candidates render in final order with verdict, confidence and retriever rank; the "unreviewed" note; the verifier-error case; opening a topic's sections |
-| `tests/map-control.test.tsx` | the rule is sent trimmed; results and review form appear; blank rule not sent; 422 list and 502 shown; the saved decision replaces the form |
-| `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action; 404, 409, 422 (text and list) and 413 answers shown |
+| `tests/map-control.test.tsx` | the rule is sent trimmed; results and review form appear; blank rule not sent; 422 list and 502 shown; the saved decision replaces the form, and the proposal's note then no longer says nothing is decided |
+| `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action, and the message going away once the form changes; 404, 409, 422 (text and list) and 413 answers shown |
 | `tests/review-queue.test.tsx` | list in the API's order, empty queue, error, deciding removes an item, refresh, two saves that finish out of order |
 | `tests/topic-detail.test.tsx` | name, linked sections table, links open in a new tab, a non-http address is not a link, 404 |
 | `tests/lib.test.ts` | the pure helpers: request body builder, error text (including the 401 title), detail parsing, formatting |

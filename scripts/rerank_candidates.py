@@ -129,11 +129,11 @@ def top10_mismatches(name: str, result: dict[str, Any]) -> int:
     return sum(1 for c in result["cases"] if [r[0] for r in c["retrieved"]] != saved[c["case_id"]])
 
 
-def split_info(standard: str) -> dict[str, Any]:
-    """Describe the DEV split used, in the same form as run_eval records it."""
+def split_info(standard: str, part: str = "dev") -> dict[str, Any]:
+    """Describe the split half used ("dev" or "test"), in the same form as run_eval records it."""
     path, split = find_split(config.REPO_ROOT / "splits", standard)
     return {
-        "part": "dev",
+        "part": part,
         "file": str(path.relative_to(config.REPO_ROOT)),
         "sha256": file_sha256(path),
         "status": split.status,

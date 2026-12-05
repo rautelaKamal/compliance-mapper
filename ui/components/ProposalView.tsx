@@ -8,16 +8,19 @@ import { TopicDetailView } from "./TopicDetailView";
 // Columns of the candidate table, so a details row can span all of them.
 const COLUMN_COUNT = 7;
 
+type ProposalViewProps = { proposal: MappingProposal; decided?: boolean };
+
 /**
  * Shows one proposal: the "unreviewed" warning, who judged the candidates (or why nobody
- * did), and the candidates in their final order.
+ * did), and the candidates in their final order. `decided` is true once a reviewer's decision
+ * on it was saved, so the warning no longer says that nothing is decided.
  */
-export function ProposalView({ proposal }: { proposal: MappingProposal }) {
+export function ProposalView({ proposal, decided = false }: ProposalViewProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="panel">
       <h2 id={headingId}>Suggested topics</h2>
-      <UnreviewedNote autoAcceptThreshold={proposal.auto_accept_threshold} />
+      <UnreviewedNote autoAcceptThreshold={proposal.auto_accept_threshold} decided={decided} />
       <p className="query-text">
         <strong>Control:</strong> {proposal.query}
       </p>
@@ -27,11 +30,26 @@ export function ProposalView({ proposal }: { proposal: MappingProposal }) {
   );
 }
 
+type UnreviewedNoteProps = { autoAcceptThreshold: number | null; decided: boolean };
+
 /**
  * The plain warning that nothing here is decided yet. It is shown with every proposal
- * because auto-accept is off: a human must accept, reject or correct each mapping.
+ * because auto-accept is off: a human must accept, reject or correct each mapping. Once the
+ * reviewer's decision is saved (`decided`), that would be false, so only the sentence about
+ * the LLM verifier's suggestions stays.
  */
-export function UnreviewedNote({ autoAcceptThreshold }: { autoAcceptThreshold: number | null }) {
+export function UnreviewedNote({ autoAcceptThreshold, decided }: UnreviewedNoteProps) {
+  if (decided) {
+    return (
+      <div className="message message-warning">
+        <p className="message-title">Reviewed suggestions</p>
+        <p>
+          The verdicts and confidences come from an LLM verifier: they are suggestions, not
+          answers.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="message message-warning">
       <p className="message-title">Unreviewed suggestions</p>

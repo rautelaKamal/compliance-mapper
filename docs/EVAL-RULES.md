@@ -82,7 +82,9 @@ at least 100 expert cases** (at least 200 in total).
 - **Each TEST half (NIST, and the pooled ISO 27001 + CWE) is scored exactly once, at
   the end of the project**, with the final configuration chosen on DEV. It is never used
   to choose settings. **All weekly results are DEV only.**
-- `run_eval --split test` refuses to run without `--final-test-run` and a `--reason`.
+- `run_eval --split test` refuses to run without `--final-test-run` and a `--reason`;
+  since 2026-12-05 (change log) so do `run_eval --split all`, `cache_candidates --split
+  test` and `verify_candidates --split test`.
   Test results go to `results/test/`, and every test run is appended to
   `results/test/test-runs.log` with its reason. A test run outside the one final
   confirmation must also get a change-log entry here explaining why.
@@ -271,3 +273,16 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   zero. It adds no model and no API call over step 4, so the cost tie-break does not
   apply. One run only; the TEST half stays locked until the final run, which uses
   whichever of steps 4 and 5 is adopted.
+- 2026-12-05 — owner decisions, after step 5 was scored and before any TEST number (§4,
+  §6): step 5 is adopted by the declared rule. The final TEST run scores the baseline,
+  step 1b and step 5 only, each with its DEV configuration; **no step 4 on TEST**. Every
+  command that reads TEST cases needs `--final-test-run` and `--reason`: `run_eval
+  --split test` and, from now on, `run_eval --split all` (it contains the TEST half),
+  `cache_candidates --split test` and `verify_candidates --split test`. Each TEST result
+  and each cached TEST candidate file is written once and logged in
+  `results/test/test-runs.log` (`verify_candidates` dry runs and partial attempts score
+  nothing and are not logged). No threshold is chosen on TEST: step 5's TEST table quotes
+  the DEV choice (none). The report is written and reviewed before the run, in the same
+  format as DEV (`scripts/make_test_report.py`), TEST outputs stay unread until step 5 is
+  scored, and **nothing is changed after the TEST numbers are seen**. The plan and exact
+  commands: `docs/TEST-RUN.md`.

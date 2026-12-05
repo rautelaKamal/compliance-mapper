@@ -61,9 +61,18 @@ export function ReviewForm({ pending, onDecided }: Props) {
     }
   }
 
+  /**
+   * Hide the message about what is missing once the reviewer changes the form: it may no
+   * longer be true, and "Save decision" checks the form again anyway.
+   */
+  function clearProblem() {
+    setProblem(null);
+  }
+
   /** Tick or untick one proposed topic for "accept". */
   function toggleTicked(creId: string) {
     setTicked(ticked.includes(creId) ? ticked.filter((id) => id !== creId) : [...ticked, creId]);
+    clearProblem();
   }
 
   return (
@@ -81,7 +90,10 @@ export function ReviewForm({ pending, onDecided }: Props) {
           value={reviewer}
           required
           autoComplete="name"
-          onChange={(event) => setReviewer(event.target.value)}
+          onChange={(event) => {
+            setReviewer(event.target.value);
+            clearProblem();
+          }}
         />
       </div>
       <fieldset>
@@ -94,7 +106,10 @@ export function ReviewForm({ pending, onDecided }: Props) {
               name={`${formId}-action`}
               value={choice.value}
               checked={action === choice.value}
-              onChange={() => setAction(choice.value)}
+              onChange={() => {
+                setAction(choice.value);
+                clearProblem();
+              }}
             />
             <label htmlFor={`${formId}-${choice.value}`}>{choice.label}</label>
           </div>
@@ -108,14 +123,25 @@ export function ReviewForm({ pending, onDecided }: Props) {
           onToggle={toggleTicked}
         />
       )}
-      {action === "correct" && <TopicPicker topics={correctTopics} onChange={setCorrectTopics} />}
+      {action === "correct" && (
+        <TopicPicker
+          topics={correctTopics}
+          onChange={(topics) => {
+            setCorrectTopics(topics);
+            clearProblem();
+          }}
+        />
+      )}
       <div className="field">
         <label htmlFor={`${formId}-note`}>Note (optional)</label>
         <textarea
           id={`${formId}-note`}
           rows={3}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => {
+            setNote(event.target.value);
+            clearProblem();
+          }}
         />
       </div>
       {problem !== null && (

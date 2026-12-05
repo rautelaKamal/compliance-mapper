@@ -136,6 +136,50 @@ describe("ReviewForm request bodies", () => {
     );
     expect(fake).not.toHaveBeenCalled();
   });
+
+  test("the missing-name message goes away as soon as a name is typed", async () => {
+    const { fake, user } = setup({});
+
+    await user.click(screen.getByRole("button", SAVE));
+    expect(screen.getByRole("alert").textContent).toBe("Enter the reviewer's name.");
+
+    await typeReviewer(user, "rev-1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  test("changing the action, the ticks, the note or the corrected topics also removes it", async () => {
+    const { fake, user } = setup({
+      "GET /api/topics/444-444": { status: 200, body: topicDetail("444-444", "Password policy") },
+    });
+    await typeReviewer(user, "rev-1");
+
+    await user.click(screen.getByRole("button", SAVE));
+    expect(screen.getByRole("alert").textContent).toBe("Choose accept, reject or correct.");
+    await user.click(screen.getByLabelText(/^Accept/));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByRole("button", SAVE));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Tick at least one proposed topic to accept.",
+    );
+    await user.click(screen.getByLabelText(/^MFA \(111-111\)/));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByLabelText(/^Correct/));
+    await user.click(screen.getByRole("button", SAVE));
+    expect(screen.getByRole("alert").textContent).toBe("Add at least one topic id and check it.");
+    await user.type(screen.getByLabelText("Note (optional)"), "x");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByRole("button", SAVE));
+    expect(screen.getByRole("alert").textContent).toBe("Add at least one topic id and check it.");
+    await user.type(screen.getByLabelText("Topic id"), "444-444");
+    await user.click(screen.getByRole("button", { name: "Check and add" }));
+    await screen.findByRole("list", { name: "Checked topics" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sentRequests(fake)).toEqual(["GET /api/topics/444-444"]);
+  });
 });
 
 describe("ReviewForm API errors", () => {

@@ -167,8 +167,15 @@ def test_format_table_shows_the_headline_numbers() -> None:
     assert "0.3333" in table and "0.5000" in table and "0.3889" in table
 
 
+# --split all reads the TEST half too, so it needs the unlock (EVAL-RULES section 4).
+ALL = ("--split", "all", "--final-test-run", "--reason", "unit test")
+
+
 def run_cli(tmp_path: Path, run_name: str, *extra: str) -> Path:
-    """Run the CLI on the tiny fixture with the numpy backend and fake embedder."""
+    """Run the CLI on the tiny fixture with the numpy backend and fake embedder.
+
+    extra must include the --split part (and the unlock for test or all).
+    """
     exit_code = main(
         [
             "--standard",
@@ -183,7 +190,7 @@ def run_cli(tmp_path: Path, run_name: str, *extra: str) -> Path:
             str(FIXTURE),
             "--results-dir",
             str(tmp_path),
-            *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
+            *("--splits-dir", str(FIXTURE / "splits")),
             *extra,
         ]
     )
@@ -193,7 +200,7 @@ def run_cli(tmp_path: Path, run_name: str, *extra: str) -> Path:
 
 
 def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = run_cli(tmp_path, "tiny-asvs")
+    path = run_cli(tmp_path, "tiny-asvs", *ALL)
     result = json.loads(path.read_text(encoding="utf-8"))
     assert result["config"] == {
         "search": "numpy",
@@ -215,13 +222,15 @@ def test_cli_end_to_end_on_fixture(tmp_path: Path, capsys: pytest.CaptureFixture
 
 
 def test_cli_two_runs_give_identical_bytes(tmp_path: Path) -> None:
-    first = run_cli(tmp_path / "one", "same").read_bytes()
-    second = run_cli(tmp_path / "two", "same").read_bytes()
+    first = run_cli(tmp_path / "one", "same", *ALL).read_bytes()
+    second = run_cli(tmp_path / "two", "same", *ALL).read_bytes()
     assert first == second
 
 
 def test_cli_limit_keeps_the_first_n_cases(tmp_path: Path) -> None:
-    result = json.loads(run_cli(tmp_path, "limited", "--limit", "2").read_text(encoding="utf-8"))
+    result = json.loads(
+        run_cli(tmp_path, "limited", "--limit", "2", *ALL).read_text(encoding="utf-8")
+    )
     assert [c["case_id"] for c in result["cases"]] == ["ASVS:V2.2.1", "ASVS:V6.1.1"]
 
 
@@ -233,6 +242,7 @@ def test_cli_fails_loudly_for_a_standard_without_cases(tmp_path: Path) -> None:
                 *("--backend", "numpy", "--embedder", "fake"),
                 *("--data-dir", str(FIXTURE), "--results-dir", str(tmp_path)),
                 *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
+                *("--final-test-run", "--reason", "unit test"),
             ]
         )
     assert not (tmp_path / "x.json").exists()
@@ -249,6 +259,7 @@ def test_cli_runs_as_a_module(tmp_path: Path) -> None:
             *("--backend", "numpy", "--embedder", "fake"),
             *("--data-dir", str(FIXTURE), "--results-dir", str(tmp_path)),
             *("--split", "all", "--splits-dir", str(FIXTURE / "splits")),
+            *("--final-test-run", "--reason", "unit test"),
         ],
         cwd=REPO_ROOT,
         capture_output=True,
@@ -264,6 +275,15 @@ def test_cli_test_half_is_locked_without_the_flag(tmp_path: Path) -> None:
         run_cli(tmp_path, "peek", "--split", "test")
 
 
+def test_cli_split_all_is_locked_too_and_logged(tmp_path: Path) -> None:
+    """--split all contains the TEST half, so it needs the same flag and reason."""
+    with pytest.raises(SystemExit, match="--split all reads it"):
+        run_cli(tmp_path, "peek-all", "--split", "all")
+    run_cli(tmp_path, "all-run", *ALL)
+    log = (tmp_path / "test" / "test-runs.log").read_text(encoding="utf-8")
+    assert "\tall-run\t" in log and "reason=unit test" in log
+
+
 def test_cli_final_test_run_goes_to_results_test_and_is_logged(tmp_path: Path) -> None:
     path = run_cli(
         tmp_path, "weekly", "--split", "test", "--final-test-run", "--reason", "unit test"
@@ -274,6 +294,15 @@ def test_cli_final_test_run_goes_to_results_test_and_is_logged(tmp_path: Path) -
     assert [c["case_id"] for c in result["cases"]] == split["test"]
     log = (tmp_path / "test" / "test-runs.log").read_text(encoding="utf-8")
     assert "\tweekly\t" in log and "reason=unit test" in log
+
+
+def test_cli_a_test_run_is_never_scored_twice(tmp_path: Path) -> None:
+    args = ("--split", "test", "--final-test-run", "--reason", "unit test")
+    path = run_cli(tmp_path, "once", *args)
+    before = path.read_bytes(), (tmp_path / "test" / "test-runs.log").read_bytes()
+    with pytest.raises(SystemExit, match="already scored"):
+        run_cli(tmp_path, "once", *args)
+    assert (path.read_bytes(), (tmp_path / "test" / "test-runs.log").read_bytes()) == before
 
 
 def test_cli_dev_split_scores_only_dev_cases(tmp_path: Path) -> None:
@@ -291,7 +320,7 @@ def test_cli_test_run_needs_a_reason(tmp_path: Path) -> None:
 def test_cli_dev_runs_are_logged_as_trials(tmp_path: Path) -> None:
     run_cli(tmp_path, "trial-1", "--split", "dev")
     run_cli(tmp_path, "trial-2", "--split", "dev")
-    run_cli(tmp_path, "not-a-trial", "--split", "all")
+    run_cli(tmp_path, "not-a-trial", *ALL)
     lines = (tmp_path / "dev-trials.log").read_text(encoding="utf-8").splitlines()
     assert [json.loads(x)["run_name"] for x in lines] == ["trial-1", "trial-2"]
     assert json.loads(lines[0])["config"]["split"]["part"] == "dev"

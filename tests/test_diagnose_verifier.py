@@ -130,3 +130,23 @@ def test_update_readme_replaces_only_the_marked_block(tmp_path: Any) -> None:
     path.write_text(f"before\n{README_START}\nold\n{README_END}\nafter\n", encoding="utf-8")
     update_readme(path, f"{README_START}\nnew\n{README_END}")
     assert path.read_text(encoding="utf-8") == f"before\n{README_START}\nnew\n{README_END}\nafter\n"
+
+
+def test_step5_plain_lines_state_catch_rate_cost_and_bottleneck() -> None:
+    from scripts.make_ablation import step5_plain_lines
+
+    numbers = {
+        "caught": {"share": 0.3817, "none_fit_true": 50, "cases": 131},
+        "false_alarms": {"share": 0.0569, "none_fit_true": 7, "cases": 123},
+        "chosen_threshold": None,
+        "precision_target": 0.7,
+        "recall1_combined": {"diff": -0.0184, "low": -0.041, "high": 0.004},
+        "recall1_pool": {"diff": -0.0353, "low": -0.074, "high": -0.005},
+        "recall10": 0.4519,
+    }
+    text = "\n".join(step5_plain_lines(numbers))
+    assert "38% (50/131)" in text and "6% (7/123): false alarms" in text
+    assert "**Auto-accept: still not reached.**" in text
+    assert "-0.035 [-0.074, -0.005] (clearly worse) on the ISO 27001 + CWE pool" in text
+    assert "-0.018 [-0.041, +0.004] (no clear difference) on combined DEV" in text
+    assert "recall@10 on combined DEV is 0.4519" in text and "future work" in text

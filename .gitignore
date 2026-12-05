@@ -11,3 +11,5 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 .claude/
+# Screenshots and page snapshots from browser checks; never committed.
+.playwright-mcp/

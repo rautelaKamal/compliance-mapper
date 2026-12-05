@@ -69,7 +69,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--split",
         required=True,
         choices=list(SPLIT_PARTS),
-        help="dev = tuning half; test = locked half (needs --final-test-run); all = both",
+        help="dev = tuning half; test = locked half; all = both (test, all: --final-test-run)",
     )
     parser.add_argument(
         "--final-test-run",
@@ -164,6 +164,40 @@ def make_search(
     )
 
 
+# The split parts that read TEST cases: "test", and "all" (= DEV + TEST, the week-1 runs).
+TEST_READING_PARTS = ("test", "all")
+
+
+def refuse_locked_test(part: str, final_test_run: bool, reason: str) -> None:
+    """Stop unless a run that reads the TEST half is the declared final one (EVAL-RULES §4).
+
+    The TEST half is locked: --split test, and --split all (which contains it), need
+    --final-test-run and a non-empty --reason, which is written to
+    results/test/test-runs.log. The same check guards scripts.cache_candidates and
+    scripts.verify_candidates. DEV is not affected.
+    """
+    if part in TEST_READING_PARTS and not final_test_run:
+        raise SystemExit(
+            f"the TEST half is locked: --split {part} reads it; add --final-test-run "
+            "(once per project)"
+        )
+    if part in TEST_READING_PARTS and not reason.strip():
+        raise SystemExit("a TEST run needs --reason (it is written to results/test/test-runs.log)")
+
+
+def refuse_existing_test_result(path: Path) -> None:
+    """Stop before anything is loaded if this TEST result was already written (scored once).
+
+    A second TEST scoring of the same run would overwrite the file and add a second log
+    line; re-scoring is a deliberate act: the owner deletes the file first.
+    """
+    if path.exists():
+        raise SystemExit(
+            f"STOP: {path} exists: this TEST run was already scored. Nothing was run. To "
+            "score it again, delete the file deliberately first (the log keeps the line)."
+        )
+
+
 def apply_split(
     cases: list[EvalCase], args: argparse.Namespace
 ) -> tuple[list[EvalCase], dict[str, Any]]:
@@ -172,10 +206,7 @@ def apply_split(
     The test half is locked: it is only scored with --final-test-run, and those results go
     to results/test/ and are logged in results/test/test-runs.log.
     """
-    if args.split == "test" and not args.final_test_run:
-        raise SystemExit("the TEST half is locked: add --final-test-run (once per project)")
-    if args.split == "test" and not args.reason.strip():
-        raise SystemExit("a TEST run needs --reason (it is written to results/test/test-runs.log)")
+    refuse_locked_test(args.split, args.final_test_run, args.reason)
     path, split = find_split(args.splits_dir, args.standard)
     keep = select_case_ids(split, args.split)
     known = {c.case_id for c in cases}
@@ -222,6 +253,19 @@ def log_test_run(results_dir: Path, run_name: str, metrics: dict[str, Any], reas
         f.write(f"{stamp}\t{run_name}\trecall@5={metrics['recall@5']:.4f}\treason={reason}\n")
 
 
+def log_test_access(results_dir: Path, name: str, note: str, reason: str) -> None:
+    """Append one line for a TEST-half step that reads TEST cases but scores nothing.
+
+    Example: caching step 1b's TEST candidates for the LLM step. Same log and the same
+    tab-separated form as log_test_run, with a short note in place of the recall@5 field.
+    """
+    log = results_dir / "test" / "test-runs.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).isoformat(timespec="seconds")
+    with log.open("a", encoding="utf-8") as f:
+        f.write(f"{stamp}\t{name}\t{note}\treason={reason}\n")
+
+
 def apply_query_text(cases: list[EvalCase], mode: str, standard: str) -> list[EvalCase]:
     """Return the cases with the chosen query text.
 
@@ -240,6 +284,9 @@ def apply_query_text(cases: list[EvalCase], mode: str, standard: str) -> list[Ev
 def main(argv: list[str] | None = None) -> int:
     """Build cases for the standard, run them through the chosen search, write and print."""
     args = parse_args(argv)
+    refuse_locked_test(args.split, args.final_test_run, args.reason)
+    if args.split == "test":
+        refuse_existing_test_result(args.results_dir / "test" / f"{args.run_name}.json")
     topics_path, sections_path = data_paths(args.data_dir)
     sections = read_sections(sections_path)
     cases = build_eval_cases(sections, args.standard)
@@ -275,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
             result = run_eval(cases, search_fn, args.standard, K_MAX, args.run_name, run_config)
 
     write_result(result, output_path)
-    if args.split == "test":
+    if args.split in TEST_READING_PARTS:
         log_test_run(args.results_dir, args.run_name, result["metrics"], args.reason)
     if args.split == "dev":
         log_dev_trial(args.results_dir, result)

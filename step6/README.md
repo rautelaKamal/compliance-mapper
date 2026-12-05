@@ -83,6 +83,22 @@ Output. `step6/push_step6.ipynb` uploads them without retraining:
    read token and checks the hashes once more; then the training version's Output can be
    deleted.
 
+### What happened on 2026-12-06 (owner's notes)
+
+- **Kaggle secrets did not work**, in the training run or the push notebook:
+  `UserSecretsClient().get_secret("HF_TOKEN")` raised `BackendError` "No user secrets
+  exist for kernel id ... and label HF_TOKEN", although the secret's label was exactly
+  `HF_TOKEN` and it was ticked for the notebook. Workaround used for the push: the owner
+  edited the push notebook's secret cell in the interactive session to read the token
+  with `getpass.getpass()` instead (typed in, never printed or saved in the notebook).
+  A committed (Save Version) run cannot prompt, so a training run on Kaggle needs a
+  working secret or `--no-hub` plus a separate push.
+- **A fine-grained, repo-scoped write token was refused for the upload**: the Hub
+  answered 403 on `.../xet-write-token` (the upload goes through the Hub's Xet storage,
+  which that token was not allowed to use). A temporary classic write token worked; the
+  owner deleted it after the upload. The read token in `.env` (fine-grained, scoped to the
+  repo) is enough for `scripts.fetch_step6_model`.
+
 ## Run on Colab (fallback)
 
 1. colab.research.google.com > File > Upload notebook > `step6/train_step6.ipynb`.

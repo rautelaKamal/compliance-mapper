@@ -1,6 +1,7 @@
 # Step 6: a fine-tuned embedding model (the plan, declared before any training)
 
-Owner decision, 2026-12-05. Status: **declared, not trained.** This file was written and
+Owner decision, 2026-12-05. Status (2026-12-06): **trained; the DEV recall@10 gate
+passed (`docs/STEP6-RESULTS.md`); step 6b is running.** This file was written and
 committed before any training run and before any TEST number. It is the plain-words
 version of step 6's declaration in `docs/ABLATION.md` ("Pre-declared steps"); the rules
 it changes are in `docs/EVAL-RULES.md` (change log, 2026-12-05). Nothing here is changed
@@ -140,11 +141,18 @@ training data's SHA-256, the base revision, and the output weights' SHA-256.
   fine-grained and scoped to that repo only: the write token (Kaggle secret `HF_TOKEN`)
   uploads, the read token (`HF_TOKEN` in this repo's `.env`) downloads. The script never
   creates a repo; it checks the repo exists and is private before any GPU work.
+  What actually worked on 2026-12-06 (`step6/README.md`, owner's notes): the Kaggle
+  secret could not be read, and the fine-grained write token was refused by the Hub's Xet
+  upload, so `step6/push_step6.ipynb` pushed the saved zips with a temporary classic
+  write token typed in with `getpass` (deleted afterwards). The fine-grained read token
+  in `.env` works for the downloads.
 - The Kaggle notebook stays private. Its output zips also hold the weights: they are
   deleted once the Hub copy is downloaded and its hashes match
   (`scripts/fetch_step6_model.py`).
-- The laptop holds one model at a time while it is evaluated, under `data/models/`
-  (gitignored), and deletes it before the next one (disk).
+- The laptop holds the models only while they are evaluated, under `data/models/`
+  (gitignored), and deletes each once its candidates are cached (disk). (On 2026-12-06
+  all three were downloaded first, about 3.3 GB, since the disk then had room; each was
+  deleted after its candidates were cached.)
 - Tests and CI never download them. The CI eval gate stays on base `bge-m3`
   (`docs/EVAL-GATE.md`).
 - The embeddings of the fine-tuned model are stored under its own model name, next to the
@@ -175,8 +183,9 @@ recall@10 is the most that any later step can reach.
 ## Step 6b
 
 - The step-5 verifier, unchanged: prompt `v4`, Groq `openai/gpt-oss-120b`, the same
-  settings, cache rules, pacing and stop rules. One Groq run, about 2 days (Groq's daily
-  token limit).
+  settings, cache rules, pacing and stop rules. One Groq run paced by Groq's daily token
+  limit: step 5's run used 273,149 input and 202,319 output tokens (its threshold file),
+  so plan for about 3 calendar days.
 - Its candidates: step 1b with the seed-1 model, the top 10 of each DEV case.
 - The auto-accept threshold is chosen by the same rule as before (`docs/EVAL-RULES.md`
   §6), on step 6b's DEV answers.
@@ -232,13 +241,37 @@ and the recorded versions and hashes, whatever the result (`docs/EVAL-RULES.md` 
 the DEV comparison, the gate, and step 6b if it runs.
 
 - 2026-12-06: Kaggle Version 1 of `step6/train_step6.ipynb` (commit 2a01148) ran
-  `STAGE = "all"` and ended with "done": the six grid runs and seeds 1, 2 and 3 were
-  trained and zipped into that version's Output, with `grid.json`, `hard_negatives.json`
+  `STAGE = "all"` and ended with "done": 8 training runs, the six grid runs (seed 1; the
+  pick is exported as seed 1) and seeds 2 and 3 with the pick's settings, were trained;
+  the three seeds were zipped into that version's Output, with `grid.json`, `hard_negatives.json`
   and the three manifests. No seed was pushed to the Hub: the committed run did not read
   the `HF_TOKEN` secret, and the notebook then swallowed the error and the script treated
   a missing token as "zips only". Fixed for later runs: the notebook prints why a secret
   cannot be read, and a training stage stops before any GPU work without a token
   (`hub_token_problem`). The trained weights are uploaded without retraining by
   `step6/push_step6.ipynb` (`scripts/push_step6_weights.py`), checked against the
-  manifests before and against the Hub after the upload. Grid results, validation
-  recall@10 and hashes: added here from the manifests once they are on the laptop.
+  manifests before and against the Hub after the upload. Grid results (validation
+  recall@10 only, never DEV), the pick, the seeds, versions and hashes:
+  `docs/STEP6-TRAINING.md`, generated from the manifests committed in
+  `step6/runs/kaggle-v1/`.
+- 2026-12-06: `step6/push_step6.ipynb` (commit 242d62e) uploaded seeds 1, 2 and 3 from
+  Version 1's Output to the private repo; each line read "uploaded; every file matches
+  the manifest and the Hub's record". The Kaggle secret never worked, so the token was
+  typed in with `getpass`; the fine-grained write token got 403 on the Hub's Xet upload,
+  so a temporary classic write token was used and then deleted (`step6/README.md`).
+- 2026-12-06: `scripts.fetch_step6_model` downloaded seeds 1, 2 and 3 to the laptop with
+  the read token; every file's SHA-256 matched its manifest.
+- 2026-12-06: for each seed, `scripts.embed_topics --model-path ... --model-name
+  step6-seed<n>` re-embedded `exclude:NIST 800-53 v5`, `exclude:ISO 27001` and
+  `exclude:CWE` (522 topics each; reports `results/embed_step6-seed<n>_*.json`);
+  `scripts.check_index_leakage --model step6-seed<n>` found no NIST title or statement
+  line in the NIST variant (its positive control, with nothing excluded, found all 300
+  titles); `scripts.cache_candidates --model-path ... --model-name step6-seed<n>` cached
+  the DEV top 50 (`data/processed/candidates/step6-seed<n>/`). The model folders were then
+  deleted. The candidate files of seed 1 are pinned by SHA-256 for step 6b
+  (`scripts/verify_candidates.py`, `STEP6B`).
+- 2026-12-06: `scripts.compare_step6` wrote `docs/STEP6-RESULTS.md` and one
+  `results/dev-trials.log` line per seed and standard (9). **Gate (seed 1, combined-DEV
+  recall@10 vs base step 1b): passed** (the value and its paired CI are in
+  `docs/STEP6-RESULTS.md`). Cold review before this report: the gate was re-derived
+  independently and every number in the report recomputed. So step 6b runs.

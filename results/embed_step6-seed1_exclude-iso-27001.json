@@ -1,0 +1,17 @@
+{
+  "batch_size": 16,
+  "embed_seconds": 71.586,
+  "exclude_standard": "ISO 27001",
+  "model": "step6-seed1",
+  "model_dir": "step6-seed1",
+  "model_load_seconds": 12.923,
+  "mps_allocated_mb": 2152.625,
+  "n_texts": 522,
+  "peak_rss_mb": 622.1,
+  "texts_per_sec": 7.29,
+  "total_seconds": 73.164,
+  "variant": "exclude:ISO 27001",
+  "weights_sha256": {
+    "model.safetensors": "9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529"
+  }
+}

@@ -490,6 +490,10 @@ ADDS_COST: dict[str, str] = {
     "stored and maintained and carry a licence question (NOTICE.md)",
 }
 NOT_ADOPTED = "kept, no difference; not adopted: equal on combined DEV, costlier"
+# What a declared step without results has done so far (shown instead of "not run yet").
+NOT_RUN = {
+    "step 6": "step 6a's retrieval gate ran, `docs/STEP6-RESULTS.md`; step 6b not scored yet"
+}
 
 
 def decide(low: float, high: float, adds_cost: bool) -> str:
@@ -890,7 +894,8 @@ def main() -> int:
         "",
         *[
             f"- **{label}** (declared {date}; "
-            f"{'run, see table above' if has_results(runs) else 'not run yet'}): {text}"
+            f"{'run, see table above' if has_results(runs) else NOT_RUN.get(label, 'not run yet')}"
+            f"): {text}"
             for label, date, _short, text, runs in DECLARED
         ],
         "",

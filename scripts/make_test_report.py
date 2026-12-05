@@ -448,6 +448,9 @@ def report_lines(
         "5.10), an exception accepted by the owner (CLAUDE.md, 2026-12-03).",
         "- recall@10 bounds what re-ordering the top 10 can reach: a gold topic the retriever "
         "never found cannot be moved up by the verifier.",
+        "- A few sections of other standards quote an eval standard's title (e.g. two ASVS "
+        "sections quote CWE titles), so that text is in the index as other standards' text, "
+        "which the leakage rule allows; it is the same for every step compared here.",
         "",
     ]
 

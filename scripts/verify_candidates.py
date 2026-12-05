@@ -1,4 +1,7 @@
-"""Steps 4 and 5: the LLM verifier judges step 1b's top 10 for every case of one half.
+"""Steps 4, 5 and 6b: the LLM verifier judges the top 10 candidates of every case of one half.
+
+Steps 4 and 5 use step 1b's candidates; step 6b uses step 5's verifier on the candidates
+of step 6a (step 1b with the fine-tuned bge-m3 of seed 1), pinned by their SHA-256.
 
 Run:
   uv run python -m scripts.verify_candidates --dry-run       # NO calls: exact call count
@@ -122,6 +125,14 @@ class Step:
     method: str  # the run_config "method"
     # TEST result files (results/test/), or None: the step is never run on TEST
     test_run_prefix: str | None = None
+    # DEV candidates: data/processed/candidates/<folder>/ (step 1b's, or a fine-tuned model's)
+    candidates: str = "step1b"
+    retriever: str = "step 1b (RRF k=60, depth 50, full-text on title only)"
+    # The embedding model behind the candidates (None: the base model, config.embed_model_name)
+    embed_model: str | None = None
+    embed_weights_sha256: str | None = None
+    # Pinned candidate files {file name: SHA-256}, checked before any call (None: not pinned)
+    candidates_sha256: tuple[tuple[str, str], ...] | None = None
 
 
 STEP4 = Step("step 4", PROMPT_VERSION, "w2_dev_s4_verify", "hybrid+llm-verifier")
@@ -133,7 +144,31 @@ STEP5 = Step(
     "hybrid+llm-verifier+abstain",
     test_run_prefix="w2_test_s5_abstain",
 )
-VERIFIER_STEPS = {4: STEP4, 5: STEP5}
+# Step 6b (docs/STEP6.md, declared 2026-12-05): step 5's verifier, unchanged (prompt v4,
+# same model and settings), on the DEV candidates of step 6a, i.e. step 1b retrieval with
+# the fine-tuned bge-m3 of seed 1 (the adoption candidate). Run because the recall@10
+# gate passed. No TEST names yet: they are added only if step 6b is adopted.
+STEP6B = Step(
+    "step 6",
+    PROMPT_VERSION_ABSTAIN,
+    "w2_dev_s6b_finetuned-abstain",
+    "fine-tuned hybrid+llm-verifier+abstain",
+    candidates="step6-seed1",
+    retriever="step 6a: step 1b (RRF k=60, depth 50, full-text on title only) with the "
+    "fine-tuned bge-m3 of seed 1 (step6-seed1)",
+    embed_model="step6-seed1",
+    embed_weights_sha256="9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529",
+    # The DEV candidates cached on 2026-12-06 (docs/STEP6.md run log), frozen for the run.
+    candidates_sha256=(
+        (
+            "nist-800-53-v5.jsonl",
+            "de5710b2db225d4be023682bc2a7fea1cd1fef52419158dbfb4eb1d1f96686a0",
+        ),
+        ("iso-27001.jsonl", "7831855e448b8369da5e29a9618f5802d37cfc4105855fc6e6daa3a7a2609cd7"),
+        ("cwe.jsonl", "ed93fea8216745ff3294ab003c6ef755cde6fc7e46f48dee3c2b9276080937be"),
+    ),
+)
+VERIFIER_STEPS = {4: STEP4, 5: STEP5, 6: STEP6B}
 
 
 def model_slug(model: str) -> str:
@@ -258,12 +293,51 @@ def id_stripping(query: str, texts: list[str]) -> dict[str, Any]:
     return {"removed": removed, "texts_checked": 1 + len(texts), "texts_ok": ok}
 
 
+def candidates_folder(step: Step, part: str) -> Path:
+    """Where a step's candidates are: the TEST folder on TEST, else the step's DEV folder.
+
+    The TEST folder holds step 1b's TEST candidates only, so a step with other candidates
+    (step 6b) is refused on TEST: it would otherwise score base candidates under its name.
+    """
+    if part == "test":
+        if step.candidates != "step1b":
+            raise SystemExit(f"{step.label}: no TEST candidates of {step.candidates} exist")
+        return candidate_dir("test")
+    return config.PROCESSED_DIR / "candidates" / step.candidates
+
+
+def pinned_input_problems(step: Step, folder: Path) -> list[str]:
+    """Why a pinned step's candidate folder is not the one declared (empty list = it is).
+
+    For step 6b: each candidate file has its recorded SHA-256, and meta.json names the same
+    model, the DEV split and the same weights, so a re-cached folder can never be mixed in.
+    """
+    if step.candidates_sha256 is None:
+        return []
+    problems = []
+    for name, digest in step.candidates_sha256:
+        path = folder / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            problems.append(f"{name} is missing or differs from the pinned SHA-256")
+    meta_path = folder / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    if meta.get("model") != step.embed_model or meta.get("split") != "dev":
+        problems.append("meta.json does not name the pinned model and the DEV split")
+    if (meta.get("weights_sha256") or {}).get("model.safetensors") != step.embed_weights_sha256:
+        problems.append("meta.json records other weights than the pinned ones")
+    return problems
+
+
 def build_items(
     standard: str, provider: str, model: str, step: Step = STEP4, part: str = "dev"
 ) -> list[dict[str, Any]]:
-    """One item per case of one standard and half (no calls)."""
+    """One item per case of one standard and half (no calls); pinned inputs checked first."""
+    folder = candidates_folder(step, part)
+    problems = pinned_input_problems(step, folder)
+    if problems:
+        raise SystemExit(f"{step.label}: STOP before any call: {problems}")
     texts = topic_texts_for(standard)
-    rows = read_jsonl(candidate_dir(part) / f"{slug_of(standard)}.jsonl")
+    rows = read_jsonl(folder / f"{slug_of(standard)}.jsonl")
     return [make_item(standard, row, texts, provider, model, step) for row in rows]
 
 
@@ -292,8 +366,9 @@ def print_plan(items: list[dict[str, Any]], part: str = "dev") -> list[dict[str,
         return todo
     ceiling = [recall_at_k(it["shown_ids"], it["row"]["gold_cre_ids"], K) for it in items]
     print(
-        f"ceiling: re-ordering only the top {K} can reach at most recall@5 = step 1b's "
-        f"recall@{K} on combined DEV = {statistics.mean(ceiling):.4f} (n={len(ceiling)})"
+        f"ceiling: re-ordering only the top {K} can reach at most recall@5 = the "
+        f"candidates' recall@{K} on combined DEV = {statistics.mean(ceiling):.4f} "
+        f"(n={len(ceiling)})"
     )
     return todo
 
@@ -591,15 +666,27 @@ def run_config_for(
     step: Step = STEP4,
     part: str = "dev",
 ) -> dict[str, Any]:
-    """The run_config written into one standard's step-4 or step-5 result file."""
+    """The run_config written into one standard's step-4, 5 or 6b result file.
+
+    "model" is the embedding model behind the candidates: the base model, or step 6b's
+    fine-tuned seed (with its weights' SHA-256 and the pinned candidate file's SHA-256).
+    """
     prompts_sha = hashlib.sha256("\n\n".join(it["prompt"] for it in mine).encode()).hexdigest()
     return {
         "search": "db",
-        "model": config.embed_model_name(),
+        "model": step.embed_model or config.embed_model_name(),
+        **(
+            {
+                "embed_weights_sha256": step.embed_weights_sha256,
+                "candidates_sha256": dict(step.candidates_sha256)[f"{slug_of(standard)}.jsonl"],
+            }
+            if step.candidates_sha256 is not None
+            else {}
+        ),
         "query_text": "title+statement" if standard == "NIST 800-53 v5" else "section",
         "split": split_info(standard, part),
         "method": step.method,
-        "retriever": "step 1b (RRF k=60, depth 50, full-text on title only)",
+        "retriever": step.retriever,
         "llm_provider": provider,
         "llm_model": model,
         "llm_temperature": sent_temperature(model),  # None: none sent (fixed sampling)
@@ -834,7 +921,7 @@ def non_negative_int(text: str) -> int:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command-line options (argv=None reads sys.argv)."""
-    parser = argparse.ArgumentParser(description="LLM verifier (steps 4 and 5; DEV or TEST)")
+    parser = argparse.ArgumentParser(description="LLM verifier (steps 4, 5, 6b; DEV or TEST)")
     parser.add_argument("--dry-run", action="store_true", help="count calls; make none")
     parser.add_argument(
         "--max-calls",
@@ -849,7 +936,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=int,
         choices=sorted(VERIFIER_STEPS),
         default=4,
-        help="4: prompt v3 (default); 5: prompt v4, abstain (none_fit)",
+        help="4: prompt v3 (default); 5: prompt v4, abstain (none_fit); 6: step 5's "
+        "verifier on the fine-tuned seed 1's candidates (step 6b)",
     )
     parser.add_argument(
         "--split",

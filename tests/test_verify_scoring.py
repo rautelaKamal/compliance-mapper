@@ -430,3 +430,60 @@ def test_step_4_has_no_test_names_and_dev_names_are_unchanged() -> None:
         "w2_dev_s5_abstain-m_cwe"
     )
     assert verify_candidates.threshold_file("m").parent == config.RESULTS_DIR
+
+
+def test_step_6b_reads_the_fine_tuned_candidates_with_its_declared_names() -> None:
+    from scripts.compare_steps import runs_of
+    from scripts.make_ablation import THRESHOLD_FILES
+
+    step6 = verify_candidates.VERIFIER_STEPS[6]
+    assert step6.prompt_version == verify_candidates.STEP5.prompt_version  # step 5's prompt
+    assert verify_candidates.candidates_folder(step6, "dev").name == "step6-seed1"
+    assert verify_candidates.candidates_folder(verify_candidates.STEP5, "dev").name == "step1b"
+    model = "openai/gpt-oss-120b"
+    assert verify_candidates.threshold_file(model, step6).name == THRESHOLD_FILES["step 6"]
+    names = {verify_candidates.run_name(model, s, step6) for s in STANDARDS}
+    assert names == set(runs_of("step 6").values())
+    with pytest.raises(SystemExit, match="not run on TEST"):
+        verify_candidates.run_name(model, "CWE", step6, "test")
+
+
+def test_step_6b_records_the_fine_tuned_model_not_the_base_one(results_dir: Path) -> None:
+    step6 = verify_candidates.VERIFIER_STEPS[6]
+    items = [{"prompt": "p"}]
+    cfg = verify_candidates.run_config_for(items, "CWE", "groq", "m", 0, step6)
+    assert cfg["model"] == "step6-seed1"
+    assert cfg["embed_weights_sha256"].startswith("9e65ee6d")
+    assert cfg["candidates_sha256"].startswith("ed93fea8")  # cwe.jsonl, as pinned
+    base = verify_candidates.run_config_for(items, "CWE", "groq", "m", 0, verify_candidates.STEP5)
+    assert base["model"] == config.embed_model_name() and "candidates_sha256" not in base
+
+
+def test_pinned_inputs_must_match_their_hashes_and_meta(tmp_path: Path) -> None:
+    import hashlib
+    from dataclasses import replace
+
+    (tmp_path / "cwe.jsonl").write_text("{}\n")
+    digest = hashlib.sha256(b"{}\n").hexdigest()
+    meta = {"model": "m1", "split": "dev", "weights_sha256": {"model.safetensors": "w1"}}
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    step = replace(
+        verify_candidates.STEP5,
+        embed_model="m1",
+        embed_weights_sha256="w1",
+        candidates_sha256=(("cwe.jsonl", digest),),
+    )
+    assert verify_candidates.pinned_input_problems(step, tmp_path) == []
+    (tmp_path / "cwe.jsonl").write_text("{} \n")  # re-cached: another order or score
+    assert verify_candidates.pinned_input_problems(step, tmp_path) == [
+        "cwe.jsonl is missing or differs from the pinned SHA-256"
+    ]
+    assert verify_candidates.pinned_input_problems(verify_candidates.STEP5, tmp_path) == []
+
+
+def test_step_6b_is_refused_on_test_before_any_folder_is_read() -> None:
+    with pytest.raises(SystemExit, match="no TEST candidates of step6-seed1"):
+        verify_candidates.candidates_folder(verify_candidates.VERIFIER_STEPS[6], "test")
+    assert verify_candidates.candidates_folder(verify_candidates.STEP5, "test").name == (
+        "step1b-test"
+    )

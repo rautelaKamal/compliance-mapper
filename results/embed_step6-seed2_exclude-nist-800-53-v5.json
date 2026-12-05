@@ -1,0 +1,17 @@
+{
+  "batch_size": 16,
+  "embed_seconds": 54.848,
+  "exclude_standard": "NIST 800-53 v5",
+  "model": "step6-seed2",
+  "model_dir": "step6-seed2",
+  "model_load_seconds": 9.711,
+  "mps_allocated_mb": 2152.625,
+  "n_texts": 522,
+  "peak_rss_mb": 876.1,
+  "texts_per_sec": 9.52,
+  "total_seconds": 57.48,
+  "variant": "exclude:NIST 800-53 v5",
+  "weights_sha256": {
+    "model.safetensors": "c5228b340825217bba1fc32de3c49316deda2955d264252bc33cf0d81e0df113"
+  }
+}

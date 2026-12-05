@@ -1,0 +1,700 @@
+{
+  "base_model": {
+    "id": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181"
+  },
+  "base_model_val_recall_at_10": 0.32626190476190475,
+  "created_at_utc": "2026-12-05T19:35:39+00:00",
+  "created_by": "scripts/train_step6.py",
+  "data": {
+    "pairs_sha256": "088f6bcad2706ea86a5d1f59c1962bc310a23441997bd719e5b9a90b1b0e5194",
+    "topics": 522,
+    "topics_sha256": "017447bb456f2ca7172f8db8e7b87d35f602cff8437a257093d195f6c18a5e1b",
+    "train_pairs": 904,
+    "train_sections": 516,
+    "train_standards": [
+      "ASVS",
+      "ENISA",
+      "NIST SSDF",
+      "OWASP AI Exchange",
+      "OWASP Cheat Sheets",
+      "OWASP Top 10 2021",
+      "OWASP Top10 for LLM",
+      "SAMM"
+    ],
+    "val_pairs": 142,
+    "val_sections": 100,
+    "validation_standards": [
+      "BIML",
+      "MITRE ATLAS",
+      "NIST 800-63",
+      "NIST AI 100-2",
+      "OWASP Top10 for ML"
+    ]
+  },
+  "environment": {
+    "cuda_version": "13.0",
+    "gpu_capability": "7.5",
+    "gpu_memory_gib": 14.56,
+    "gpu_name": "Tesla T4",
+    "packages": {
+      "accelerate": "1.16.0",
+      "datasets": "5.0.1",
+      "huggingface-hub": "1.33.0",
+      "numpy": "2.1.3",
+      "safetensors": "0.8.0",
+      "sentence-transformers": "6.3.0",
+      "tokenizers": "0.23.3",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.24.1"
+    },
+    "platform": "kaggle",
+    "python": "3.13.16"
+  },
+  "grid": [
+    {
+      "epochs": 1,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.4521060943603517,
+          "step": 5
+        },
+        {
+          "loss": 2.4258916854858397,
+          "step": 10
+        },
+        {
+          "loss": 2.2101806640625,
+          "step": 15
+        },
+        {
+          "loss": 2.562772750854492,
+          "step": 20
+        },
+        {
+          "loss": 2.1193063735961912,
+          "step": 25
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.67
+      },
+      "seed": 1,
+      "steps": 29,
+      "train_seconds": 56.0,
+      "training_loss": 2.437703412154625,
+      "val_recall_at_10": 0.4179285714285714
+    },
+    {
+      "epochs": 1,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.277165985107422,
+          "step": 5
+        },
+        {
+          "loss": 2.1104385375976564,
+          "step": 10
+        },
+        {
+          "loss": 1.9388862609863282,
+          "step": 15
+        },
+        {
+          "loss": 2.2025424957275392,
+          "step": 20
+        },
+        {
+          "loss": 1.7967611312866212,
+          "step": 25
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 29,
+      "train_seconds": 58.2,
+      "training_loss": 2.132120099560968,
+      "val_recall_at_10": 0.44042857142857145
+    },
+    {
+      "epochs": 2,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.5834625244140623,
+          "step": 5
+        },
+        {
+          "loss": 2.6094491958618162,
+          "step": 10
+        },
+        {
+          "loss": 2.2377784729003904,
+          "step": 15
+        },
+        {
+          "loss": 2.547513961791992,
+          "step": 20
+        },
+        {
+          "loss": 2.098845291137695,
+          "step": 25
+        },
+        {
+          "loss": 1.6373228073120116,
+          "step": 30
+        },
+        {
+          "loss": 1.5714352607727051,
+          "step": 35
+        },
+        {
+          "loss": 1.5946375846862793,
+          "step": 40
+        },
+        {
+          "loss": 1.7168468475341796,
+          "step": 45
+        },
+        {
+          "loss": 1.2365898132324218,
+          "step": 50
+        },
+        {
+          "loss": 1.5070661544799804,
+          "step": 55
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 58,
+      "train_seconds": 114.8,
+      "training_loss": 1.9838938877500336,
+      "val_recall_at_10": 0.44376190476190475
+    },
+    {
+      "epochs": 2,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.4521060943603517,
+          "step": 5
+        },
+        {
+          "loss": 2.266681671142578,
+          "step": 10
+        },
+        {
+          "loss": 1.9691110610961915,
+          "step": 15
+        },
+        {
+          "loss": 2.173910903930664,
+          "step": 20
+        },
+        {
+          "loss": 1.705313491821289,
+          "step": 25
+        },
+        {
+          "loss": 1.154099178314209,
+          "step": 30
+        },
+        {
+          "loss": 1.0079379081726074,
+          "step": 35
+        },
+        {
+          "loss": 1.0232561111450196,
+          "step": 40
+        },
+        {
+          "loss": 1.1314004898071288,
+          "step": 45
+        },
+        {
+          "loss": 0.7517646789550781,
+          "step": 50
+        },
+        {
+          "loss": 0.9793873786926269,
+          "step": 55
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 58,
+      "train_seconds": 115.5,
+      "training_loss": 1.5483028703722461,
+      "val_recall_at_10": 0.48876190476190473
+    },
+    {
+      "epochs": 3,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.637986755371094,
+          "step": 5
+        },
+        {
+          "loss": 2.813507080078125,
+          "step": 10
+        },
+        {
+          "loss": 2.312910461425781,
+          "step": 15
+        },
+        {
+          "loss": 2.5577417373657227,
+          "step": 20
+        },
+        {
+          "loss": 2.044698715209961,
+          "step": 25
+        },
+        {
+          "loss": 1.5675168991088868,
+          "step": 30
+        },
+        {
+          "loss": 1.4782095909118653,
+          "step": 35
+        },
+        {
+          "loss": 1.4511098861694336,
+          "step": 40
+        },
+        {
+          "loss": 1.561874771118164,
+          "step": 45
+        },
+        {
+          "loss": 1.0927839279174805,
+          "step": 50
+        },
+        {
+          "loss": 1.3055853843688965,
+          "step": 55
+        },
+        {
+          "loss": 0.9600849151611328,
+          "step": 60
+        },
+        {
+          "loss": 1.1559730529785157,
+          "step": 65
+        },
+        {
+          "loss": 1.0810002326965331,
+          "step": 70
+        },
+        {
+          "loss": 1.0935869216918945,
+          "step": 75
+        },
+        {
+          "loss": 1.0101163864135743,
+          "step": 80
+        },
+        {
+          "loss": 0.8722057342529297,
+          "step": 85
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        },
+        {
+          "anchors_with_masked_candidates": 311,
+          "batches": 29,
+          "epoch": 3,
+          "masked_candidates": 639,
+          "rows_not_trained": 16,
+          "rows_trained": 888
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 87,
+      "train_seconds": 173.2,
+      "training_loss": 1.617190957069397,
+      "val_recall_at_10": 0.4637619047619047
+    },
+    {
+      "epochs": 3,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.551167297363281,
+          "step": 5
+        },
+        {
+          "loss": 2.4484716415405274,
+          "step": 10
+        },
+        {
+          "loss": 2.032819366455078,
+          "step": 15
+        },
+        {
+          "loss": 2.203483009338379,
+          "step": 20
+        },
+        {
+          "loss": 1.7083015441894531,
+          "step": 25
+        },
+        {
+          "loss": 1.1432502746582032,
+          "step": 30
+        },
+        {
+          "loss": 0.9744705200195313,
+          "step": 35
+        },
+        {
+          "loss": 0.9833490371704101,
+          "step": 40
+        },
+        {
+          "loss": 1.0420684814453125,
+          "step": 45
+        },
+        {
+          "loss": 0.6798034191131592,
+          "step": 50
+        },
+        {
+          "loss": 0.8880672454833984,
+          "step": 55
+        },
+        {
+          "loss": 0.48391427993774416,
+          "step": 60
+        },
+        {
+          "loss": 0.6730117321014404,
+          "step": 65
+        },
+        {
+          "loss": 0.6270407199859619,
+          "step": 70
+        },
+        {
+          "loss": 0.5805812835693359,
+          "step": 75
+        },
+        {
+          "loss": 0.4942084789276123,
+          "step": 80
+        },
+        {
+          "loss": 0.4682281970977783,
+          "step": 85
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        },
+        {
+          "anchors_with_masked_candidates": 311,
+          "batches": 29,
+          "epoch": 3,
+          "masked_candidates": 639,
+          "rows_not_trained": 16,
+          "rows_trained": 888
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 87,
+      "train_seconds": 172.8,
+      "training_loss": 1.2086360317537155,
+      "val_recall_at_10": 0.5154285714285715
+    }
+  ],
+  "hard_negatives": {
+    "fallback_count": 0,
+    "mined_with": "base model, fp16, before any training",
+    "pairs": 904,
+    "top_n": 50
+  },
+  "hub_repo": null,
+  "model_files_sha256": {
+    "1_Pooling/config.json": "3025df12a1b175b53c881060f91cf18728671aeea841112a12e020c7540307b9",
+    "2_Normalize/config.json": "cdb09dfca347a56aa2d691744e38d5ad3c7cbc2834e7181272b9a15328b82524",
+    "config.json": "d039009c93262da70900c5574d8f7dc75f65d5492fa8fe1553c4df9447bc4daf",
+    "config_sentence_transformers.json": "e1d288bfc7c427dbcbf0d9df6a0b6ad6722c4980c4321a825da1aae897a9c850",
+    "model.safetensors": "9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529",
+    "modules.json": "3d02572a0455b832de67fb8e63a54981bc7e8b46e337c95e917bd8122a533bfd",
+    "sentence_bert_config.json": "3084164002c0bca01b0259c5327123803fce32e660a57feb93184ffead186fc8",
+    "tokenizer.json": "45885ab5cd9f8d0becc7075cecb177574d1cf4d086a891cac2b745f681d2b3c3",
+    "tokenizer_config.json": "13660843154d3fde0f9954ad198b5a8bbf0d21cd4fc83aa4f37678d224c8481f"
+  },
+  "recipe": {
+    "adam_betas": [
+      0.9,
+      0.999
+    ],
+    "adam_epsilon": 1e-08,
+    "batch_sampler": "no_duplicates (sentence-transformers BatchSamplers.NO_DUPLICATES)",
+    "batch_size": 32,
+    "false_negative_mask": "MaskedCachedMNRL (scripts/train_step6.py): for each anchor, every in-batch candidate (other rows' positives, every row's hard negative) whose topic is a gold topic of the anchor's section gets score -inf, except the anchor's own positive; scale, similarity and mini-batch size unchanged",
+    "grid": {
+      "epochs": [
+        1,
+        2,
+        3
+      ],
+      "learning_rates": [
+        1e-05,
+        2e-05
+      ]
+    },
+    "grid_seed": 1,
+    "hard_negative_rule": "base model, before training: highest-ranked topic in the top 50 of the anchor's corpus that is neither gold nor a direct parent or child of a gold topic; else the highest-ranked non-gold topic",
+    "hard_negatives_per_pair": 1,
+    "loss": "CachedMultipleNegativesRankingLoss",
+    "loss_scale": 20.0,
+    "lr_scheduler": "linear",
+    "max_grad_norm": 1.0,
+    "max_seq_length": 512,
+    "mini_batch_size": 8,
+    "mixed_precision": "fp16",
+    "optimizer": "adamw_torch_fused (AdamW)",
+    "prompts": null,
+    "retrained_on_train_plus_val": false,
+    "selection_rule": "highest val recall@10; tie -> fewer epochs, then lower learning rate",
+    "similarity": "cosine",
+    "spread_seeds": [
+      2,
+      3
+    ],
+    "val_metric": "dense-only recall@10: the model being evaluated embeds each validation section's text and every topic text of corpus_for(topics, None, validation_standards); topics are ranked by cosine similarity (ties by cre_id); recall@10 = share of the section's gold_cre_ids in the top 10 (compliance_mapper.metrics.recall_at_k), averaged over validation sections. No full-text search, no RRF.",
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.0
+  },
+  "repo": {
+    "commit": "2a011486cb4daf343096c2cbb8efa17d1a5a2479",
+    "dirty": false
+  },
+  "role": "adoption candidate: the grid's pick, seed 1",
+  "saved_dtype": "float16",
+  "seed": 1,
+  "selected_config": {
+    "epochs": 3,
+    "learning_rate": 2e-05
+  },
+  "smoke": false,
+  "this_run": {
+    "epochs": 3,
+    "learning_rate": 2e-05,
+    "loss_log": [
+      {
+        "loss": 3.551167297363281,
+        "step": 5
+      },
+      {
+        "loss": 2.4484716415405274,
+        "step": 10
+      },
+      {
+        "loss": 2.032819366455078,
+        "step": 15
+      },
+      {
+        "loss": 2.203483009338379,
+        "step": 20
+      },
+      {
+        "loss": 1.7083015441894531,
+        "step": 25
+      },
+      {
+        "loss": 1.1432502746582032,
+        "step": 30
+      },
+      {
+        "loss": 0.9744705200195313,
+        "step": 35
+      },
+      {
+        "loss": 0.9833490371704101,
+        "step": 40
+      },
+      {
+        "loss": 1.0420684814453125,
+        "step": 45
+      },
+      {
+        "loss": 0.6798034191131592,
+        "step": 50
+      },
+      {
+        "loss": 0.8880672454833984,
+        "step": 55
+      },
+      {
+        "loss": 0.48391427993774416,
+        "step": 60
+      },
+      {
+        "loss": 0.6730117321014404,
+        "step": 65
+      },
+      {
+        "loss": 0.6270407199859619,
+        "step": 70
+      },
+      {
+        "loss": 0.5805812835693359,
+        "step": 75
+      },
+      {
+        "loss": 0.4942084789276123,
+        "step": 80
+      },
+      {
+        "loss": 0.4682281970977783,
+        "step": 85
+      }
+    ],
+    "masking": [
+      {
+        "anchors_with_masked_candidates": 307,
+        "batches": 29,
+        "epoch": 1,
+        "masked_candidates": 644,
+        "rows_not_trained": 19,
+        "rows_trained": 885
+      },
+      {
+        "anchors_with_masked_candidates": 313,
+        "batches": 29,
+        "epoch": 2,
+        "masked_candidates": 662,
+        "rows_not_trained": 21,
+        "rows_trained": 883
+      },
+      {
+        "anchors_with_masked_candidates": 311,
+        "batches": 29,
+        "epoch": 3,
+        "masked_candidates": 639,
+        "rows_not_trained": 16,
+        "rows_trained": 888
+      }
+    ],
+    "peak_gpu_memory_gib": {
+      "allocated": 10.4,
+      "reserved": 10.68
+    },
+    "seed": 1,
+    "steps": 87,
+    "train_seconds": 172.8,
+    "training_loss": 1.2086360317537155,
+    "val_recall_at_10": 0.5154285714285715
+  }
+}

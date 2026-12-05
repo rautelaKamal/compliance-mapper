@@ -3,7 +3,18 @@
 
 from collections.abc import Callable
 
-from scripts.make_ablation import ADDS_COST, NOT_ADOPTED, adoption_chain, chosen_line, decide
+from scripts.make_ablation import (
+    ADDS_COST,
+    CWE,
+    DECLARED,
+    ISO,
+    NIST,
+    NOT_ADOPTED,
+    THRESHOLD_FILES,
+    adoption_chain,
+    chosen_line,
+    decide,
+)
 
 TIE = (-0.03, 0.05)  # CI includes zero
 WORSE = (-0.15, -0.03)  # CI entirely below zero
@@ -110,3 +121,26 @@ def test_chosen_threshold_line_shows_its_coverage() -> None:
     line = chosen_line(report)
     assert "**Chosen threshold: 0.7** (coverage 0.2500: 1 of 4 cases auto-accepted" in line
     assert "precision 1.0000 [0.750, 1.000], 95% Wilson CI" in line
+
+
+def test_step_6_is_declared_after_step_5_and_its_row_is_step_6b() -> None:
+    # Step 6 (declared 2026-12-05): its runs are step 6b's (the step-5 verifier on the
+    # fine-tuned retriever's candidates), with their own threshold file.
+    labels = [label for label, *_rest in DECLARED]
+    assert labels.index("step 6") == labels.index("step 5") + 1
+    runs = {label: step_runs for label, _date, _short, _text, step_runs in DECLARED}["step 6"]
+    assert set(runs) == {NIST, ISO, CWE}
+    prefix = "w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_"
+    assert all(name.startswith(prefix) for name in runs.values())
+    assert THRESHOLD_FILES["step 6"] == f"{prefix}threshold.json"
+
+
+def test_step_6_adds_cost_so_only_a_clear_gain_over_step_5_is_adopted() -> None:
+    # Step 5 (no cost over step 4) is the reference; step 6b replaces the public model.
+    assert "step 6" in ADDS_COST and "step 5" not in ADDS_COST
+    for ci_vs_step5, expected in ((TIE, NOT_ADOPTED), (WORSE, "drop"), (BETTER, "keep")):
+        asked: list[tuple[str, str]] = []
+        ci = fake_ci({("step 5", "step 4"): TIE, ("step 6", "step 5"): ci_vs_step5}, asked)
+        chain = adoption_chain(["step 4", "step 5", "step 6"], ci, costly=ADDS_COST)
+        assert chain[-1] == ("step 6", expected, "step 5")
+        assert asked == [("step 5", "step 4"), ("step 6", "step 5")]

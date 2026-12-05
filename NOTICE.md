@@ -23,6 +23,9 @@ clearly forbids reuse is not committed (see "Left out" and
 - `splits/*.json` and `results/*.json`: case ids, made of the standard's name and the
   section id; NIST 800-53 ids include the control title.
 - `tests/`, and a few strings in `compliance_mapper/` and `scripts/`: short examples.
+- Step 6's training data (written by `scripts/build_training_pairs.py`, described in
+  `docs/STEP6-DATA.md`): section texts and topic texts of the training standards only.
+  It holds no ISO 27001, Cloud Controls Matrix or ETSI text (`docs/STEP6.md`).
 
 ## Sources and licences
 
@@ -109,3 +112,25 @@ them; generated reports may shorten them, and topic texts join them with other e
 4. **MITRE ATLAS.** The atlas.mitre.org site needs JavaScript, so its own terms page was
    not read; the licence above is the one of its data repository. Apache 2.0 asks that
    recipients get a copy of the licence; this file links to it and does not copy it.
+5. **Model weights trained on this text (step 6, owner, 2026-12-05).** Step 6 fine-tunes
+   `BAAI/bge-m3` on the section texts and topic texts of its training standards
+   (`docs/STEP6.md`; the list: `docs/STEP6-DATA.md`). Every standard under CC BY-SA in
+   the table above has expert links (`docs/data-summary.md`), so all of them are
+   training standards: ASVS, BIML, OWASP Cheat Sheets, OWASP Proactive Controls, OWASP
+   Top 10 2021, OWASP Top10 for LLM, OWASP Top10 for ML, OWASP Web Security Testing
+   Guide (WSTG) and SAMM. The other training standards are under the terms in the same
+   table: NIST SP 800-63, NIST SSDF and NIST AI 100-2 (the NIST statement; AI 100-2 is
+   question 1), ENISA, MITRE ATLAS (Apache 2.0) and OWASP AI Exchange (CC0). Five of these
+   (BIML, OWASP Top10 for ML, NIST 800-63, NIST AI 100-2, MITRE ATLAS) are validation
+   standards: they only score the grid points and never enter a training input; they are
+   listed here to be safe. Whether
+   weights trained on CC BY-SA text are "adapted material" that share-alike would reach
+   is an open question; this check does not settle it. The base model's own licence also
+   applies to weights made from it; it is not checked here. Until the question is
+   settled: the weights are **not published**; the only durable copy is a **private**
+   Hugging Face Hub repo of the owner's (the private Kaggle notebook's output zips are
+   deleted once that copy is verified), plus the copy on the laptop while it is
+   evaluated (`data/models/`, gitignored); they are never committed to git and never
+   downloaded in tests or CI. The training data holds no ISO 27001, Cloud Controls Matrix
+   or ETSI text. DevSecOps Maturity Model (GPL-3.0), PCI DSS and CAPEC have automatic
+   links only in OpenCRE (`docs/data-summary.md`), so none of their text is in it.

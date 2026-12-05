@@ -15,7 +15,7 @@ Edge-case rules, decided once here so every caller behaves the same:
   count again), so a duplicate can never raise a score. Duplicate gold ids count once.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 
 def check_k(k: int) -> None:
@@ -45,6 +45,47 @@ def recall_at_k(retrieved_ids: Sequence[str], gold_ids: Sequence[str], k: int) -
     gold = gold_set(gold_ids)
     top_k = set(retrieved_ids[:k])
     return len(gold & top_k) / len(gold)
+
+
+def direct_neighbours(parents: Mapping[str, Sequence[str]]) -> dict[str, set[str]]:
+    """Return {cre_id: its DIRECT parents and DIRECT children} from a {cre_id: parents} map.
+
+    OpenCRE's topic tree is stored child -> parents (Topic.parent_cre_ids), so a topic's
+    children are the topics that list it as a parent. Only one step up or down counts:
+    grandparents, grandchildren and siblings are not neighbours. A topic listed as its own
+    parent is ignored. Used by hierarchy_recall_at_k (a secondary metric, step 6).
+    """
+    neighbours: dict[str, set[str]] = {cre_id: set() for cre_id in parents}
+    for child, child_parents in parents.items():
+        for parent in child_parents:
+            if parent == child:
+                continue
+            neighbours.setdefault(child, set()).add(parent)
+            neighbours.setdefault(parent, set()).add(child)
+    return neighbours
+
+
+def hierarchy_recall_at_k(
+    retrieved_ids: Sequence[str],
+    gold_ids: Sequence[str],
+    k: int,
+    neighbours: Mapping[str, set[str]],
+) -> float:
+    """Return the share of gold topics found in the top k, where a direct neighbour also counts.
+
+    SECONDARY metric (owner, 2026-12-05), never the headline: a gold topic counts as found
+    if it, or one of its direct parents or children (neighbours, from direct_neighbours),
+    is in the first k retrieved ids. Per case = found gold / all gold, like recall_at_k.
+    Why: a direct parent or child of a gold topic is close in meaning, so this shows how
+    many misses land one step away in the tree. One retrieved topic can count for several
+    gold topics (e.g. the parent of two of them).
+    It is never lower than recall_at_k for the same inputs.
+    """
+    check_k(k)
+    gold = gold_set(gold_ids)
+    top_k = set(retrieved_ids[:k])
+    found = [g for g in gold if g in top_k or neighbours.get(g, set()) & top_k]
+    return len(found) / len(gold)
 
 
 def first_hit_rank(retrieved_ids: Sequence[str], gold_ids: Sequence[str], k_max: int) -> int | None:

@@ -63,7 +63,9 @@ class BgeM3Embedder:
     """BAAI/bge-m3 dense embeddings, fp16 on MPS (half the memory), fp32 on CPU.
 
     The model is loaded once in __init__ and texts are encoded in small batches so an
-    8 GB laptop does not run out of memory.
+    8 GB laptop does not run out of memory. The dtype is always set explicitly: a model
+    folder saved in fp16 (step 6's fine-tuned models) would otherwise load as fp16 on CPU,
+    because transformers takes the dtype from the model's config by default.
     """
 
     def __init__(
@@ -78,11 +80,10 @@ class BgeM3Embedder:
         self.device = device or pick_device()
         self.batch_size = batch_size
         self.model_name = model_name
-        kwargs: dict[str, Any] = {}
-        if self.device == "mps":
-            import torch
+        import torch
 
-            kwargs["model_kwargs"] = {"torch_dtype": torch.float16}
+        dtype = torch.float16 if self.device == "mps" else torch.float32
+        kwargs: dict[str, Any] = {"model_kwargs": {"torch_dtype": dtype}}
         self.model = SentenceTransformer(model_name, device=self.device, **kwargs)
         self.model.max_seq_length = max_seq_length
         dim = self.model.get_embedding_dimension()

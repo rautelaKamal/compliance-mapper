@@ -130,6 +130,8 @@ def test_main_writes_the_report_and_only_the_readme_test_block(repo: Path) -> No
     assert "### NIST TEST (n=4)" in text and "### combined TEST (n=12)" in text
     assert "### ISO 27001 TEST (n=4)" in text and "### CWE TEST (n=4)" in text
     assert "## Diagnostics (never the headline)" in text
+    assert "## Secondary: hierarchy-aware recall@5 (never the headline)" in text
+    assert "| step 5 vs baseline | +0.0000 [+0.000, +0.000] no clear difference |" in text
     assert "of the 4 NIST TEST cases, 4 have the same top 10 as in the week-1 run" in text
     assert "Run log of `docs/TEST-RUN.md`" in text and "nothing was changed" not in text
     assert "### step 5 vs baseline (B - A)" in text
@@ -172,3 +174,10 @@ def test_ranking_differences_counts_shared_cases_with_another_top_10() -> None:
     b = fake_result("b", CWE, "test", hit=False)
     assert make_test_report.ranking_differences(a, a) == (4, 0)
     assert make_test_report.ranking_differences(a, b) == (4, 4)
+
+
+def test_hierarchy_recall_counts_a_direct_parent_and_is_never_below_strict() -> None:
+    result = fake_result("h", CWE, "test", hit=False)  # top 1 is "x", never a gold topic
+    neighbours = {"g0": {"x"}, "x": {"g0"}}  # "x" is g0's direct parent or child
+    values = make_test_report.hierarchy_by_case(result, neighbours)
+    assert values[f"{CWE}:S-0"] == 1.0 and values[f"{CWE}:S-1"] == 0.0

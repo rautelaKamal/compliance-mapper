@@ -1,0 +1,712 @@
+{
+  "anchor_drops": {
+    "rule": "id-only anchor: no word is left once compliance_mapper.prompt_ids.strip_ids has removed the ids from the section text; the section gives no pair but stays in the topic texts",
+    "sections": [
+      {
+        "section_id": "5.1.1.1",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.1.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.2.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.3.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.4.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.5.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.1.7.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.1",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.10",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.3",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.5",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.6",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.8",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "5.2.9",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "6.1.2.3",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "6.1.3",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "6.1.4",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "7.1",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "7.1.1",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "7.1.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "7.2",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "7.2.1",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "A.3",
+        "standard": "NIST 800-63"
+      },
+      {
+        "section_id": "C1",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C10",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C2",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C3",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C4",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C5",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C6",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C7",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C8",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "C9",
+        "standard": "OWASP Proactive Controls"
+      },
+      {
+        "section_id": "WSTG-APPE-D",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-06",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-07",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-08",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHN-09",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHZ-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHZ-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHZ-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ATHZ-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-BUSL-$$",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-BUSL-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-BUSL-08",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-BUSL-09",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-05",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-07",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-09",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CLNT-12",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-06",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-07",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CONF-10",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CRYP-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CRYP-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CRYP-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-CRYP-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ERRH-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-ERRH-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-IDNT-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INFO-##",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-00",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-05",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-06",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-07",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-09",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-10",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-11",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-12",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-13",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-INPV-18",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-01",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-02",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-03",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-04",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-05",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-06",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      },
+      {
+        "section_id": "WSTG-SESS-07",
+        "standard": "OWASP Web Security Testing Guide (WSTG)"
+      }
+    ]
+  },
+  "automatic_links_not_used": {
+    "ASVS": 0,
+    "BIML": 0,
+    "ENISA": 0,
+    "MITRE ATLAS": 0,
+    "NIST 800-63": 0,
+    "NIST AI 100-2": 0,
+    "NIST SSDF": 0,
+    "OWASP AI Exchange": 0,
+    "OWASP Cheat Sheets": 1,
+    "OWASP Proactive Controls": 0,
+    "OWASP Top 10 2021": 0,
+    "OWASP Top10 for LLM": 0,
+    "OWASP Top10 for ML": 0,
+    "OWASP Web Security Testing Guide (WSTG)": 0,
+    "SAMM": 0
+  },
+  "command": "uv run python -m scripts.build_training_pairs",
+  "date": "2026-12-05",
+  "drops": {
+    "by_rule": {
+      "b": 0,
+      "c": 0,
+      "d": 0,
+      "e": 2
+    },
+    "rules": {
+      "b": "a DEV or TEST case id, as a plain substring",
+      "c": "a NIST '<control id> <title>' string (any case), or the control id as a whole token",
+      "d": "a CWE id of an eval case (CWE-<n>, CWE <n>, CWE:<n>, CWE<n>) as a whole token",
+      "e": "an eval case title of 4 or more words (NIST, CWE, ISO 27001), any case"
+    },
+    "sections": [
+      {
+        "eval_standards": [
+          "CWE"
+        ],
+        "rules": [
+          "e"
+        ],
+        "section_id": "V12.3.3",
+        "standard": "ASVS"
+      },
+      {
+        "eval_standards": [
+          "CWE"
+        ],
+        "rules": [
+          "e"
+        ],
+        "section_id": "V5.5.3",
+        "standard": "ASVS"
+      }
+    ]
+  },
+  "excluded_standards": [
+    "CWE",
+    "Cloud Controls Matrix",
+    "ETSI",
+    "ISO 27001",
+    "NIST 800-53 v5"
+  ],
+  "files": {
+    "pairs.jsonl": {
+      "bytes": 278393,
+      "lines": 1046,
+      "sha256": "088f6bcad2706ea86a5d1f59c1962bc310a23441997bd719e5b9a90b1b0e5194"
+    },
+    "topics.jsonl": {
+      "bytes": 248465,
+      "lines": 522,
+      "sha256": "017447bb456f2ca7172f8db8e7b87d35f602cff8437a257093d195f6c18a5e1b"
+    }
+  },
+  "leakage_checks": {
+    "checks_by_rule": {
+      "b": 509,
+      "c": 600,
+      "d": 116,
+      "e": 221
+    },
+    "eval_case_ids": 509,
+    "long_titles_checked": {
+      "CWE": 92,
+      "ISO 27001": 45,
+      "NIST 800-53 v5": 84
+    },
+    "short_titles_counted": {
+      "CWE": {
+        "found": 0,
+        "occurrences": 0,
+        "titles": 24
+      },
+      "ISO 27001": {
+        "found": 7,
+        "occurrences": 36,
+        "titles": 48
+      },
+      "NIST 800-53 v5": {
+        "found": 11,
+        "occurrences": 24,
+        "titles": 214
+      }
+    }
+  },
+  "per_standard": {
+    "ASVS": {
+      "anchor_sections": 275,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 2,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 275,
+      "split": "train",
+      "topic_sections": 275
+    },
+    "BIML": {
+      "anchor_sections": 20,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 21,
+      "split": "val",
+      "topic_sections": 20
+    },
+    "ENISA": {
+      "anchor_sections": 38,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 68,
+      "split": "train",
+      "topic_sections": 38
+    },
+    "MITRE ATLAS": {
+      "anchor_sections": 44,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 65,
+      "split": "val",
+      "topic_sections": 44
+    },
+    "NIST 800-63": {
+      "anchor_sections": 1,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 24,
+      "id_only_pairs_not_made": 78,
+      "pairs": 1,
+      "split": "val",
+      "topic_sections": 25
+    },
+    "NIST AI 100-2": {
+      "anchor_sections": 28,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 45,
+      "split": "val",
+      "topic_sections": 28
+    },
+    "NIST SSDF": {
+      "anchor_sections": 44,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 46,
+      "split": "train",
+      "topic_sections": 44
+    },
+    "OWASP AI Exchange": {
+      "anchor_sections": 64,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 65,
+      "split": "train",
+      "topic_sections": 64
+    },
+    "OWASP Cheat Sheets": {
+      "anchor_sections": 49,
+      "automatic_links_not_used": 1,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 390,
+      "split": "train",
+      "topic_sections": 49
+    },
+    "OWASP Proactive Controls": {
+      "anchor_sections": 0,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 10,
+      "id_only_pairs_not_made": 76,
+      "pairs": 0,
+      "split": "train",
+      "topic_sections": 10
+    },
+    "OWASP Top 10 2021": {
+      "anchor_sections": 10,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 17,
+      "split": "train",
+      "topic_sections": 10
+    },
+    "OWASP Top10 for LLM": {
+      "anchor_sections": 6,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 13,
+      "split": "train",
+      "topic_sections": 6
+    },
+    "OWASP Top10 for ML": {
+      "anchor_sections": 7,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 10,
+      "split": "val",
+      "topic_sections": 7
+    },
+    "OWASP Web Security Testing Guide (WSTG)": {
+      "anchor_sections": 0,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 59,
+      "id_only_pairs_not_made": 118,
+      "pairs": 0,
+      "split": "train",
+      "topic_sections": 59
+    },
+    "SAMM": {
+      "anchor_sections": 30,
+      "automatic_links_not_used": 0,
+      "dropped_sections": 0,
+      "id_only_anchor_sections": 0,
+      "id_only_pairs_not_made": 0,
+      "pairs": 30,
+      "split": "train",
+      "topic_sections": 30
+    }
+  },
+  "standards_without_pairs": [
+    "CAPEC",
+    "DevSecOps Maturity Model (DSOMM)",
+    "PCI DSS",
+    "Secure Headers"
+  ],
+  "totals": {
+    "all": {
+      "anchor_sections": 616,
+      "pairs": 1046,
+      "standards": 15
+    },
+    "dropped_sections": 2,
+    "id_only_anchor_sections": 93,
+    "id_only_pairs_not_made": 272,
+    "topic_sections": 709,
+    "topics": 522,
+    "topics_with_training_sections": 414,
+    "train": {
+      "anchor_sections": 516,
+      "pairs": 904,
+      "standards": 10
+    },
+    "val": {
+      "anchor_sections": 100,
+      "pairs": 142,
+      "standards": 5
+    }
+  },
+  "training_standards": [
+    "ASVS",
+    "BIML",
+    "ENISA",
+    "MITRE ATLAS",
+    "NIST 800-63",
+    "NIST AI 100-2",
+    "NIST SSDF",
+    "OWASP AI Exchange",
+    "OWASP Cheat Sheets",
+    "OWASP Proactive Controls",
+    "OWASP Top 10 2021",
+    "OWASP Top10 for LLM",
+    "OWASP Top10 for ML",
+    "OWASP Web Security Testing Guide (WSTG)",
+    "SAMM"
+  ],
+  "validation": {
+    "max_percent": 17,
+    "min_percent": 13,
+    "rule": "sort the training standards by name, shuffle with random.Random(seed), walk that order skipping a standard with no pairs and adding a standard only if the running pair total stays at most max_percent of all pairs, and stop once it is at least min_percent",
+    "seed": 20261205,
+    "standards": [
+      "BIML",
+      "MITRE ATLAS",
+      "NIST 800-63",
+      "NIST AI 100-2",
+      "OWASP Top10 for ML"
+    ],
+    "walk_order": [
+      "MITRE ATLAS",
+      "NIST AI 100-2",
+      "ENISA",
+      "OWASP Cheat Sheets",
+      "OWASP Web Security Testing Guide (WSTG)",
+      "BIML",
+      "NIST 800-63",
+      "OWASP AI Exchange",
+      "OWASP Top10 for ML",
+      "OWASP Top 10 2021",
+      "SAMM",
+      "OWASP Proactive Controls",
+      "NIST SSDF",
+      "OWASP Top10 for LLM",
+      "ASVS"
+    ]
+  }
+}

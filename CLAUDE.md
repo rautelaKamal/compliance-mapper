@@ -26,6 +26,11 @@ current week's scope.
 
 Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.
 
+One exception to fine-tuning (owner, 2026-12-05): **step 6**, the pre-declared fine-tuned
+embedding model (`docs/STEP6.md`, declared in `docs/ABLATION.md`). Training runs on a free
+Kaggle or Colab GPU (`step6/`). Its weights are never in git and never downloaded in tests
+or CI; the CI eval gate stays on base `BAAI/bge-m3`. No other fine-tuning.
+
 ## Hard constraints
 
 - **Machine**: M1 MacBook Air, 8 GB RAM. Load one model at a time. Batch embeddings

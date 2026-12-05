@@ -13,3 +13,5 @@ data/processed/*
 .claude/
 # Screenshots and page snapshots from browser checks; never committed.
 .playwright-mcp/
+# Local model weights (step 6 fine-tuned bge-m3 folders); never committed.
+data/models/

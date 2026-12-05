@@ -4,6 +4,15 @@ Owner decision, 2026-12-05. Status: **declared, not run.** This file is committe
 reviewed before the first TEST command; it is not changed after any TEST number is seen,
 except to record what happened (dated, under "Run log").
 
+**ON HOLD (owner, 2026-12-05) until step 6 is decided** (`docs/STEP6.md`; the change log
+of `docs/EVAL-RULES.md`). No command below is run before then. If step 6b is adopted,
+the run scores the baseline, step 1b and step 6b in place of step 5, and step 6b's exact
+commands are added to this file, and step 6b to `scripts/make_test_report.py`'s
+`TEST_STEPS`, before the run (reviewed like the rest). Otherwise this plan stands as written.
+Either way the run happens once, and nothing is changed after a TEST number is seen. The
+report also shows the secondary hierarchy-aware recall@5 (`docs/EVAL-RULES.md` §5),
+labelled secondary.
+
 ## What is run, and what is not
 
 - **Steps:** the baseline, step 1b and step 5 (the adopted step, `docs/ABLATION.md`),

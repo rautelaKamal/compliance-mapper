@@ -32,8 +32,9 @@ from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config
-from compliance_mapper.bootstrap import paired_bootstrap, verdict
+from compliance_mapper.bootstrap import bootstrap_ci, paired_bootstrap, verdict
 from compliance_mapper.llm_client import MODELS
+from compliance_mapper.metrics import direct_neighbours, hierarchy_recall_at_k
 from compliance_mapper.pooling import pool_results
 from compliance_mapper.records import read_topics
 from compliance_mapper.week1_report import Parents, parent_map
@@ -300,6 +301,54 @@ def diagnostics_table(test: dict[str, dict[str, dict[str, Any]]], parents: Paren
     return lines
 
 
+def hierarchy_by_case(result: dict[str, Any], neighbours: dict[str, set[str]]) -> dict[str, float]:
+    """{case_id: hierarchy-aware recall@5} of one result (SECONDARY metric, EVAL-RULES §5).
+
+    A gold topic counts as found if it or a direct parent or child is in the top 5.
+    """
+    return {
+        c["case_id"]: hierarchy_recall_at_k(
+            [r[0] for r in c["retrieved"]], c["gold_cre_ids"], 5, neighbours
+        )
+        for c in result["cases"]
+    }
+
+
+def hierarchy_cell(result: dict[str, Any], neighbours: dict[str, set[str]]) -> str:
+    """'0.4123 [0.351, 0.475]': mean hierarchy-aware recall@5 with its bootstrap CI."""
+    values = list(hierarchy_by_case(result, neighbours).values())
+    low, high = bootstrap_ci(values)
+    return f"{sum(values) / len(values):.4f} [{low:.3f}, {high:.3f}]"
+
+
+def hierarchy_diff_cell(
+    a: dict[str, Any], b: dict[str, Any], neighbours: dict[str, set[str]]
+) -> str:
+    """Paired B - A of hierarchy-aware recall@5 over the same case ids, CI and verdict."""
+    by_a, by_b = hierarchy_by_case(a, neighbours), hierarchy_by_case(b, neighbours)
+    if set(by_a) != set(by_b):
+        raise ValueError("paired comparison needs the same cases in both runs")
+    diffs = [by_b[case_id] - by_a[case_id] for case_id in sorted(by_a)]
+    low, high = bootstrap_ci(diffs)
+    mean = sum(diffs) / len(diffs)
+    return f"{mean:+.4f} [{low:+.3f}, {high:+.3f}] {verdict(low, high)}"
+
+
+def hierarchy_lines(test: dict[str, dict[str, dict[str, Any]]], parents: Parents) -> list[str]:
+    """The secondary hierarchy-aware recall@5 per step and set, and its paired differences."""
+    neighbours = direct_neighbours(parents)
+    head = " | ".join(name for _key, name in SETS)
+    lines = [f"| step | {head} |", "|---|" + "---|" * len(SETS)]
+    for label, _change, _runs in TEST_STEPS:
+        cells = " | ".join(hierarchy_cell(test[label][key], neighbours) for key, _n in SETS)
+        lines.append(f"| {label} | {cells} |")
+    lines += ["", "| comparison (B - A), combined TEST | paired difference [CI] |", "|---|---|"]
+    for a, b in COMPARISONS:
+        diff = hierarchy_diff_cell(test[a]["combined"], test[b]["combined"], neighbours)
+        lines.append(f"| {b} vs {a} | {diff} |")
+    return lines
+
+
 def week1_line(baseline_nist: dict[str, Any], week1: dict[str, Any]) -> str:
     """The caveat on the baseline's NIST TEST number, with the week-1 ranking check.
 
@@ -380,6 +429,14 @@ def report_lines(
         "policy cases** leaves out the 'XX-1 Policy and Procedures' cases.",
         "",
         *diagnostics_table(test, parents),
+        "",
+        "## Secondary: hierarchy-aware recall@5 (never the headline)",
+        "",
+        "Declared on 2026-12-05, before any TEST number (EVAL-RULES §5): a gold topic also "
+        "counts as found when one of its DIRECT parents or children in OpenCRE's topic tree "
+        "is in the top 5. Strict recall@5 above stays the primary metric and the headline.",
+        "",
+        *hierarchy_lines(test, parents),
         "",
         "## Caveats",
         "",

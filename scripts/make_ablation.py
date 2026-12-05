@@ -339,11 +339,105 @@ DECLARED: list[tuple[str, str, str, str, dict[str, str]]] = [
             CWE: "w2_dev_s5_abstain-openai-gpt-oss-120b_cwe",
         },
     ),
+    (
+        "step 6",
+        "2026-12-05",
+        "fine-tuned bge-m3 in step 1b, then step 5's verifier on its top 10 = step 6b "
+        "(pre-declared; runs only if retrieval recall@10 clearly improves)",
+        "**Fine-tuned embedding model** (owner, 2026-12-05; declared before any training and "
+        "before any TEST number; full plan: `docs/STEP6.md`). The last step: the final TEST "
+        "run is on hold until step 6 is decided, then happens once, whatever step 6 shows; "
+        "no further step is added. **Training data:** expert (`Linked To`) links only, of "
+        "every standard except the eval standards NIST 800-53 v5, ISO 27001 and CWE, and "
+        "except Cloud Controls Matrix and ETSI (licence: their text never leaves this "
+        "machine; `compliance_mapper/restricted.py`). One pair = (a section's text -> one of "
+        "its expert topics). Automatic links are not used: they are machine-made, the "
+        "answer key excludes them, and some are derived through other standards' links. "
+        "Pair counts per standard, the train/validation split, automatic-link counts and "
+        "every leakage drop: `docs/STEP6-DATA.md` (`scripts/build_training_pairs.py`). A "
+        "section whose text is only an id (no word left after "
+        "`compliance_mapper.prompt_ids.strip_ids`, e.g. WSTG and Proactive Controls ids) is "
+        "not used as an anchor, since it would teach id -> topic; it stays in the topic "
+        "texts, as in the index. "
+        "**Topic texts in training:** the index's format (`compliance_mapper/topic_text.py`),"
+        " built from training-standard sections only (every NIST 800-53 v5, ISO 27001, CWE, "
+        "Cloud Controls Matrix and ETSI section removed), also without the validation "
+        "standards and without the anchor's own standard (as the `exclude:<X>` index does "
+        "at evaluation, so the model cannot learn to match copied text). **Leakage:** no DEV "
+        "or TEST case id, and no id or title of a NIST 800-53 v5, ISO 27001 or CWE eval "
+        "case (titles of 4 or more words; shorter titles are generic phrases and are only "
+        "counted), anywhere in the training data; a section that breaks this is dropped and "
+        "listed. `tests/test_training_leakage.py` checks the committed data in CI; the ISO "
+        "27001 title check needs the licence-restricted titles, so it runs locally only and "
+        "skips in CI. **Model:** `BAAI/bge-m3` at revision "
+        "5617a9f61b028005a4858fdac845db406aefb181 (the pinned one), fine-tuned with "
+        "CachedMultipleNegativesRankingLoss (in-batch negatives plus one hard negative; "
+        "batch 32, mini-batch 8 (4 if the smoke run runs out of GPU memory: the same loss "
+        "in exact arithmetic, declared 2026-12-05 before any training; the manifest records "
+        "which), no duplicate texts in a batch; any in-batch candidate "
+        "whose topic is a gold topic of the anchor, other than the anchor's own positive, "
+        "is masked out of the loss, so no gold topic is ever used as a negative), max "
+        "sequence length 512, "
+        "AdamW with a linear schedule and 10% warmup, fp16. **Hard negatives** are mined "
+        "with the BASE model: per training pair, the highest-ranked topic in the base "
+        "model's top 50 that is neither a gold topic of the section nor a direct parent or "
+        "child of one (if there is none, the highest-ranked non-gold topic). **Model "
+        "selection** on a held-out validation split of the TRAINING standards, never DEV: "
+        "whole training standards are held out (a seeded rule picks standards totalling 13 "
+        "to 17% of the training pairs, skipping standards left without pairs; the chosen "
+        "ones are listed in `docs/STEP6-DATA.md`). Validation recall@10 is dense only: the "
+        "model embeds each validation section and every topic text of the validation corpus "
+        "(training topic texts without the validation standards), cosine similarity, top "
+        "10, share of the section's gold topics found, averaged over sections. "
+        "Grid, declared now: epochs {1, 2, 3} x learning rate {1e-5, 2e-5} with seed 1; "
+        "pick by validation recall@10; ties go to fewer epochs, then the lower learning "
+        "rate. No retraining on train + validation. **Seeds:** seed 1 (the grid's pick) is "
+        "the adoption candidate; seeds 2 and 3 use the same settings and are reported as "
+        "spread; the best seed is never picked. **Compute and storage:** a free Kaggle or "
+        "Colab GPU notebook (`step6/train_step6.ipynb`, `step6/README.md`). Recorded per "
+        "seed: package versions, seed, training-data SHA-256, base revision and the output "
+        "weights' SHA-256 (`docs/STEP6.md`, run log). The weights are not in git and not "
+        "published: the durable copy is a private Hugging Face Hub repo of the owner's; "
+        "the private Kaggle notebook's output zips are deleted once the Hub copy is "
+        "verified; the laptop holds one model at a time while it is evaluated (`data/models/`, "
+        "gitignored). **DEV comparison** (free, no LLM): step 1b with each fine-tuned seed "
+        "vs step 1b with base bge-m3, each held-out index re-embedded with the new model; "
+        "recall@5, @10, @20, @50 and MRR with paired bootstrap CIs, per standard (NIST, ISO "
+        "27001, CWE), pool and combined DEV, plus the secondary hierarchy-aware recall@5 "
+        "(EVAL-RULES §5); report `docs/STEP6-RESULTS.md` (`scripts/compare_step6.py`). "
+        "**Gate:** only if seed 1's combined-DEV recall@10 beats base step 1b with the "
+        "paired 95% CI entirely above zero is step 6b run: the step-5 verifier (prompt "
+        "`v4`, the same model and settings, one Groq run of about 2 days) on seed 1's DEV "
+        "candidates, with the threshold chosen by the same EVAL-RULES §6 rule. The run "
+        "names of this entry are step 6b's. **Adoption:** step 6b is compared with step 5, "
+        "the last adopted step, on combined-DEV recall@5 with the paired CI (EVAL-RULES §6)."
+        " It adds cost (it replaces the public bge-m3 with a model trained here, whose "
+        "weights must be stored and maintained and carry a licence question, `NOTICE.md`), "
+        "so it is adopted only if that CI is entirely above zero; a CI that includes zero "
+        "is not adopted, one entirely below zero is dropped. If recall@10 does not clearly "
+        "improve, step 6b is not run, step 6 is not adopted (recorded in "
+        "`docs/STEP6-RESULTS.md`; this entry then stays 'not run yet'), and the final TEST "
+        "run uses step 5. **TEST:** if step 6b is adopted, the final TEST run scores the "
+        "baseline, step 1b and step 6b (in place of step 5), and its exact commands are "
+        "added to `docs/TEST-RUN.md` before the run; otherwise `docs/TEST-RUN.md` stands as "
+        "written. Either way the TEST run happens once, and nothing is changed after a TEST "
+        "number is seen. "
+        + DEV_OPTIMISM_NOTE
+        + " Same leakage caveat as step 4 for the LLM (it may have seen OpenCRE in "
+        "pre-training).",
+        {
+            NIST: "w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_nist-800-53-v5",
+            ISO: "w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_iso-27001",
+            CWE: "w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_cwe",
+        },
+    ),
 ]
 # The auto-accept threshold file of each LLM-verifier step (written by verify_candidates).
+# A step's table is shown only once its file exists (step 6 has none until step 6b runs).
 THRESHOLD_FILES = {
     "step 4": "w2_dev_s4_verify-openai-gpt-oss-120b_threshold.json",
     "step 5": "w2_dev_s5_abstain-openai-gpt-oss-120b_threshold.json",
+    "step 6": "w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_threshold.json",
 }
 THRESHOLD_FILE = THRESHOLD_FILES["step 4"]
 
@@ -391,6 +485,9 @@ ADDS_COST: dict[str, str] = {
     "step 4": "adds one LLM API call per query",
     # step 5 is not listed: it makes the same calls as step 4, with the same model and
     # candidates (one more answer field), so over step 4 it adds no model and no API call.
+    # step 6 (declared 2026-12-05): its row is step 6b, compared with step 5.
+    "step 6": "replaces the public bge-m3 with a model trained here, whose weights must be "
+    "stored and maintained and carry a licence question (NOTICE.md)",
 }
 NOT_ADOPTED = "kept, no difference; not adopted: equal on combined DEV, costlier"
 
@@ -756,7 +853,10 @@ def main() -> int:
     lines += [
         "",
         "Cost added by a step (used only by the adoption rule): "
-        + "; ".join(f"{label}: {cost}" for label, cost in ADDS_COST.items())
+        + "; ".join(
+            f"{label}: {cost}" + ("" if label in step_sets else " (declared, not run yet)")
+            for label, cost in ADDS_COST.items()
+        )
         + "."
         + reranker_cost_note(),
     ]
@@ -774,8 +874,9 @@ def main() -> int:
             "## Step 5 in plain words",
             "",
             f"Decision by the declared rule (table above): **{decision}**. Step 5 adds no "
-            "model and no API call over step 4, so a kept step 5 is the adopted step and the "
-            "final TEST run uses it.",
+            "model and no API call over step 4, so a kept step 5 is the adopted step, and the "
+            "final TEST run uses it unless step 6 (pre-declared below; `docs/STEP6.md`) is "
+            "adopted.",
             "",
             *step5_plain_lines(numbers),
         ]

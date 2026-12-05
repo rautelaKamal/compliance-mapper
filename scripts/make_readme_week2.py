@@ -93,8 +93,9 @@ def block() -> str:
         "95% bootstrap CI. Paired differences, the keep/adopt decisions and the other steps "
         "tried: [`docs/ABLATION.md`](docs/ABLATION.md). The TEST half is scored once, at "
         'the end of the project ("Final TEST results" below). '
-        f"{ADOPTED_LLM_STEP.capitalize()} is the adopted step: the final TEST run uses it, "
-        "and the auto-accept result below is its own (DEV).",
+        f"{ADOPTED_LLM_STEP.capitalize()} is the adopted step so far: the final TEST run "
+        "uses it unless the pre-declared step 6 is adopted ([`docs/STEP6.md`]"
+        "(docs/STEP6.md)), and the auto-accept result below is its own (DEV).",
         "",
         auto_accept_line(report),
         "",

@@ -78,10 +78,14 @@ at least 100 expert cases** (at least 200 in total).
   control family (20 families, each split within one case of half), ASVS by chapter, the
   pool by standard (`compliance_mapper/splits.py`). The split files are committed and
   never regenerated (`scripts/make_splits.py` refuses to overwrite).
-- **All week-2+ tuning, comparisons and choices use the DEV half only.**
+- **All week-2+ tuning, comparisons and choices use the DEV half only.** Step 6's
+  training settings (epochs, learning rate) are chosen earlier still, on a validation
+  split of its training standards, which holds no DEV or TEST case; DEV is only used to
+  score step 6 (change log, 2026-12-05; `docs/STEP6.md`).
 - **Each TEST half (NIST, and the pooled ISO 27001 + CWE) is scored exactly once, at
   the end of the project**, with the final configuration chosen on DEV. It is never used
-  to choose settings. **All weekly results are DEV only.**
+  to choose settings. **All weekly results are DEV only.** Since 2026-12-05 the final
+  TEST run is on hold until step 6 is decided (change log).
 - `run_eval --split test` refuses to run without `--final-test-run` and a `--reason`;
   since 2026-12-05 (change log) so do `run_eval --split all`, `cache_candidates --split
   test` and `verify_candidates --split test`.
@@ -104,6 +108,14 @@ at least 100 expert cases** (at least 200 in total).
   NIST case has exactly one gold topic, so it equals "was the right topic in the top 5".
 - Also shown in every results row, never as the headline: recall@1, recall@10 and MRR,
   each with its CI.
+- **Secondary metric (declared 2026-12-05, before any TEST number): hierarchy-aware
+  recall@5.** A gold topic counts as found if it, or a **direct** parent or child of it
+  in OpenCRE's topic tree (`Is Part Of` / `Contains`; not `Related`, not siblings), is in
+  the top 5. Per case: found gold topics / all gold topics; averaged over cases. It is
+  always labelled secondary: strict recall@5 stays the primary metric and the headline,
+  and it decides nothing. Reported for the step-6 DEV comparison and in the final TEST
+  report. (Near miss @10, §7, is a different diagnostic: top 10, siblings included,
+  misses only.)
 
 ## 6. Error bars and the improvement rule
 
@@ -286,3 +298,36 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   format as DEV (`scripts/make_test_report.py`), TEST outputs stay unread until step 5 is
   scored, and **nothing is changed after the TEST numbers are seen**. The plan and exact
   commands: `docs/TEST-RUN.md`.
+- 2026-12-05 — owner decisions, before any step-6 training and before any TEST number
+  (§4, §5, §6, §8): **the final TEST run is on hold until step 6 is decided.** Step 6, a
+  fine-tuned embedding model, is one last pre-declared step (declaration: "Pre-declared
+  steps" in `docs/ABLATION.md`; the full plan in plain words: `docs/STEP6.md`). **After
+  step 6 the TEST run happens once, whatever step 6 shows; no more steps.**
+  1. **No DEV or TEST in training (§4).** The training data holds no NIST 800-53 v5, ISO
+     27001 or CWE section, no DEV or TEST case id and no id or title of an eval case of
+     those standards (`tests/test_training_leakage.py`). The training settings (epochs,
+     learning rate) are chosen on a validation split of the training standards, never on
+     DEV. DEV is only used to score the declared comparison. ASVS (the easy case, §3) is
+     a training standard, so no ASVS row is scored with a fine-tuned model.
+  2. **Gate.** Step 1b with the fine-tuned model (seed 1, the declared candidate; seeds 2
+     and 3 are spread only) vs step 1b with base bge-m3, on **combined-DEV recall@10**
+     with the paired 95% CI. Recall@10, not recall@5, because the verifier only re-orders
+     the top 10, so retrieval recall@10 is the most any later step can reach. Only if
+     the CI is entirely above zero is **step 6b** run: the step-5 verifier (prompt `v4`,
+     the same model and settings) on seed 1's DEV candidates. Otherwise step 6 is not
+     adopted.
+  3. **Step 6b is judged by §6, unchanged:** vs step 5, the last adopted step, on
+     combined-DEV recall@5 with the paired CI. It adds cost (a model trained here, whose
+     weights must be stored and maintained and carry a licence question, `NOTICE.md`),
+     so it is adopted only if that CI is entirely above zero.
+  4. **Consequence for TEST (§4).** If step 6b is adopted, the final TEST run scores the
+     baseline, step 1b and step 6b (in place of step 5), and its exact commands are added
+     to `docs/TEST-RUN.md` before the run. Otherwise `docs/TEST-RUN.md` stands as
+     written (baseline, step 1b, step 5). Either way the run happens once, and nothing is
+     changed after the TEST numbers are seen.
+  5. **Secondary metric (§5): hierarchy-aware recall@5,** declared before any TEST
+     number. Reported for the step-6 DEV comparison and in the final TEST report, always
+     labelled secondary; strict recall@5 stays the primary metric and the headline.
+  6. **Multiple comparisons (§8).** Every training run (the six grid points and seeds 2
+     and 3) is logged in `docs/STEP6.md` ("Run log") with its validation recall@10,
+     whatever the result.

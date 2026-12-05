@@ -6,8 +6,14 @@ so the index can never contain the text we are testing with.
 
 The live service (week 3) has its own variant, topic_text.LIVE_VARIANT, built with every
 standard's text by embed_live_variant. No eval reads it.
+
+Step 6 (a fine-tuned bge-m3) stores its own copy of the same variants under its own model
+NAME (e.g. 'step6-seed1'), loaded from a local folder (data/models/, never committed).
+Rows are keyed by (cre_id, variant, model), so the base model's rows are never touched,
+and search reads only the rows of the model it is given (compliance_mapper/search.py).
 """
 
+import hashlib
 import json
 import re
 import time
@@ -190,9 +196,98 @@ def embed_and_store(
     }
 
 
-def write_report(report: dict[str, Any], results_dir: Path) -> Path:
-    """Write the report to results/embed_<variant-slug>.json (sorted keys, 2-space indent)."""
-    path = results_dir / f"embed_{variant_slug(report['variant'])}.json"
+def write_report(report: dict[str, Any], results_dir: Path, model_tag: str = "") -> Path:
+    """Write the report to results/embed_<variant-slug>.json (sorted keys, 2-space indent).
+
+    With a model_tag (a fine-tuned model's name, step 6) the file is
+    results/embed_<model-tag-slug>_<variant-slug>.json instead, so it never overwrites
+    the base model's report of the same variant.
+    """
+    prefix = f"embed_{variant_slug(model_tag)}_" if model_tag else "embed_"
+    path = results_dir / f"{prefix}{variant_slug(report['variant'])}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+# Names a fine-tuned model may not be stored under: its rows would mix with (or replace)
+# the base model's or the tests' fake rows.
+FAKE_MODEL_NAME = "fake"
+
+
+def refuse_reserved_model_name(model_name: str, base_model: str) -> None:
+    """Raise ValueError if a fine-tuned model would be stored under a name already in use.
+
+    embed_variant replaces every row of (variant, model name). Storing the fine-tuned
+    vectors under the base model's id would silently overwrite the base index that every
+    adopted step reads; under 'fake' they would mix with test rows.
+    """
+    reserved = {base_model, FAKE_MODEL_NAME}
+    if not model_name.strip() or model_name in reserved:
+        raise ValueError(
+            f"--model-name {model_name!r} is reserved or empty; use a new name such as "
+            "'step6-seed1' (reserved: " + ", ".join(sorted(reserved)) + ")"
+        )
+
+
+def require_local_model_dir(model_path: Path) -> list[Path]:
+    """Check a fine-tuned model folder before loading it; return its .safetensors files.
+
+    It must be an existing sentence-transformers folder (modules.json) with safetensors
+    weights. Why check first: sentence-transformers reads a path that does not exist as a
+    Hugging Face model id and would try to download it, and a folder holding only pickle
+    weights (pytorch_model.bin) could run code when loaded.
+    """
+    if not model_path.is_dir():
+        raise ValueError(f"model folder {model_path} does not exist")
+    if not (model_path / "modules.json").is_file():
+        raise ValueError(f"{model_path} has no modules.json: not a sentence-transformers folder")
+    weights = sorted(model_path.rglob("*.safetensors"))
+    if not weights:
+        raise ValueError(f"{model_path} has no .safetensors weights")
+    return weights
+
+
+def file_sha256(path: Path) -> str:
+    """The sha256 of one file, read in 1 MB chunks so a 1 GB weights file needs no 1 GB of RAM.
+
+    Same value as `shasum -a 256 <file>`, so it can be compared with the hash recorded
+    when the model was trained (docs/STEP6.md, run log).
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def weights_sha256s(model_path: Path) -> dict[str, str]:
+    """{relative file name: sha256} of every .safetensors file in a fine-tuned model folder.
+
+    Recorded next to the stored vectors and the cached candidates, so a number can be traced
+    to the exact weights that made it after the folder is deleted (the disk holds one model
+    at a time).
+    """
+    return {
+        path.relative_to(model_path).as_posix(): file_sha256(path)
+        for path in require_local_model_dir(model_path)
+    }
+
+
+# The only standards a fine-tuned model (step 6) may build an 'exclude:<X>' index for: the
+# eval standards, which are kept out of its training data (docs/STEP6.md). Every other
+# standard, ASVS included, may be in its training data, so it is never scored with it.
+FINE_TUNED_EVAL_STANDARDS = ("NIST 800-53 v5", "ISO 27001", "CWE")
+
+
+def refuse_trained_standards(exclude_standards: list[str]) -> None:
+    """Raise ValueError if a fine-tuned model is asked to index a standard it may be trained on.
+
+    Its index would then be scored on sections the model has already seen in training.
+    """
+    other = [s for s in exclude_standards if s not in FINE_TUNED_EVAL_STANDARDS]
+    if other:
+        raise ValueError(
+            f"a fine-tuned model indexes only {', '.join(FINE_TUNED_EVAL_STANDARDS)}; "
+            f"refused: {', '.join(other)} (it may be in the training data)"
+        )

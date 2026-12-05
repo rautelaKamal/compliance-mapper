@@ -1,0 +1,99 @@
+{
+  "chosen_threshold": null,
+  "grid": [
+    {
+      "accepted": 195,
+      "coverage": 0.767717,
+      "precision": 0.425641,
+      "precision_ci": [
+        0.358337,
+        0.495818
+      ],
+      "sent_to_review": 59,
+      "threshold": 0.5
+    },
+    {
+      "accepted": 195,
+      "coverage": 0.767717,
+      "precision": 0.425641,
+      "precision_ci": [
+        0.358337,
+        0.495818
+      ],
+      "sent_to_review": 59,
+      "threshold": 0.6
+    },
+    {
+      "accepted": 194,
+      "coverage": 0.76378,
+      "precision": 0.427835,
+      "precision_ci": [
+        0.360278,
+        0.498194
+      ],
+      "sent_to_review": 60,
+      "threshold": 0.7
+    },
+    {
+      "accepted": 183,
+      "coverage": 0.720472,
+      "precision": 0.453552,
+      "precision_ci": [
+        0.383115,
+        0.525898
+      ],
+      "sent_to_review": 71,
+      "threshold": 0.8
+    },
+    {
+      "accepted": 126,
+      "coverage": 0.496063,
+      "precision": 0.555556,
+      "precision_ci": [
+        0.468424,
+        0.639399
+      ],
+      "sent_to_review": 128,
+      "threshold": 0.9
+    }
+  ],
+  "llm_model": "openai/gpt-oss-120b",
+  "llm_provider": "groq",
+  "malformed_answers": 0,
+  "n_cases": 254,
+  "none_fit": {
+    "gold_in_top10": {
+      "cases": 123,
+      "none_fit_true": 7,
+      "share": 0.056911,
+      "share_ci": [
+        0.027838,
+        0.112823
+      ]
+    },
+    "gold_not_in_top10": {
+      "cases": 131,
+      "none_fit_true": 50,
+      "share": 0.381679,
+      "share_ci": [
+        0.302984,
+        0.467117
+      ]
+    },
+    "malformed_left_out": 0,
+    "none_fit_true_but_top1_match": 0
+  },
+  "precision_ci_method": "wilson",
+  "precision_target": 0.7,
+  "prompt_template_sha256": "e89475fad12cf4ab88ec842a4efc1869c204c7fca4453e27290e30dac6b73381",
+  "prompt_version": "v4",
+  "rule": "auto-accept = none_fit is false AND the #1 after verification has verdict match AND confidence >= threshold; it is correct if it is one of the case's gold topics; a malformed answer is never accepted. Precision = correct accepted / accepted (95% CI: Wilson score interval for a proportion, z = 1.96; unlike a bootstrap it does not collapse to [1, 1] when a few accepted cases are all correct); coverage = accepted / all 254 DEV cases. Chosen threshold = the lowest in the grid whose precision 95% CI lower bound >= 0.7; coverage always reported; target never lowered",
+  "set": "combined DEV",
+  "step": "step 5",
+  "tokens": {
+    "input_tokens": 273149,
+    "output_tokens": 202319,
+    "thinking_tokens": 156499
+  },
+  "verifier_failures": []
+}

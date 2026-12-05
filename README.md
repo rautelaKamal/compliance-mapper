@@ -26,10 +26,11 @@ recall@5 worse (rules: [`docs/EVAL-RULES.md`](docs/EVAL-RULES.md)).
 | baseline | dense search (week 1) | 0.1489 [0.108, 0.194] | 0.2871 [0.236, 0.340] | 0.2200 [0.176, 0.264] |
 | step 1b | + full-text (title only), RRF | 0.1529 [0.112, 0.198] | 0.3663 [0.308, 0.423] | 0.2566 [0.215, 0.300] |
 | step 4 | + LLM verifier re-orders the top 10 | 0.3297 [0.274, 0.387] | 0.4473 [0.387, 0.509] | 0.4052 [0.347, 0.463] |
+| step 5 | + the verifier may say no candidate fits | 0.3114 [0.257, 0.366] | 0.4463 [0.387, 0.508] | 0.3926 [0.337, 0.449] |
 
-Combined DEV, 254 cases (NIST 800-53 v5 dev + ISO 27001 dev + CWE dev). Brackets: 95% bootstrap CI. Paired differences, the keep/adopt decisions and the other steps tried: [`docs/ABLATION.md`](docs/ABLATION.md). The TEST half is locked until the end of the project.
+Combined DEV, 254 cases (NIST 800-53 v5 dev + ISO 27001 dev + CWE dev). Brackets: 95% bootstrap CI. Paired differences, the keep/adopt decisions and the other steps tried: [`docs/ABLATION.md`](docs/ABLATION.md). The TEST half is locked until the end of the project. Step 5 is the adopted step: the final TEST run uses it, and the auto-accept result below is its own.
 
-**Auto-accept is not reached:** no confidence threshold gets the precision's 95% CI lower bound to 0.70, so every mapping goes to human review. Best row: threshold 0.9, precision 0.562 [0.476, 0.645] (Wilson), coverage 0.504 (128 of 254 cases).
+**Auto-accept is not reached:** no confidence threshold gets the precision's 95% CI lower bound to 0.70, so every mapping goes to human review. Best row: threshold 0.9, precision 0.556 [0.468, 0.639] (Wilson), coverage 0.496 (126 of 254 cases).
 
 Why auto-accept falls short (retrieval vs model overconfidence): [`docs/verifier-diagnosis.md`](docs/verifier-diagnosis.md).
 
@@ -127,10 +128,14 @@ providers. Scored runs never use the fallback, the tracing or the live index.
   about half of the DEV cases, and no re-ordering can fix a missing one
   ([`docs/verifier-diagnosis.md`](docs/verifier-diagnosis.md)).
 - **Let the verifier say "none of these fit".** Without it, the model calls a candidate a
-  "match" even when no candidate is right (same page). Step 5 ("abstain") tests this on
-  DEV ([`docs/ABLATION.md`](docs/ABLATION.md)).
+  "match" even when no candidate is right (same page). Step 5 ("abstain") tested this on
+  DEV and was adopted. The verifier said that no candidate fits in 50 of the 131 cases
+  with no gold topic among the 10 candidates, and in 7 of the 123 cases with one.
+  Recall@5 hardly moved and auto-accept is still not reached
+  ([`docs/ABLATION.md`](docs/ABLATION.md), from `scripts/make_ablation.py`).
 - **Query-rewrite retry** (roadmap, week 3): not built, because it is unmeasured and adds
-  an LLM call. It needs the abstain signal first, to know when to retry.
+  an LLM call. Step 5's `none_fit` answer is the signal it would retry on; the retry
+  itself would be a new declared step.
 
 ## MCP server
 

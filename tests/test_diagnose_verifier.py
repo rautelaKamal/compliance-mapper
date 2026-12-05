@@ -115,6 +115,14 @@ def test_cell_formats_value_and_ci() -> None:
     assert cell(result, "mrr") == "0.4052 [0.347, 0.463]"
 
 
+def test_the_adopted_llm_step_is_in_the_table_and_has_a_threshold_file() -> None:
+    from scripts.make_ablation import THRESHOLD_FILES
+    from scripts.make_readme_week2 import ADOPTED_LLM_STEP, STEPS
+
+    assert ADOPTED_LLM_STEP in [label for label, _change in STEPS]
+    assert ADOPTED_LLM_STEP in THRESHOLD_FILES
+
+
 def test_update_readme_replaces_only_the_marked_block(tmp_path: Any) -> None:
     from scripts.make_readme_week2 import README_END, README_START
 

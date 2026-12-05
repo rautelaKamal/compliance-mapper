@@ -597,3 +597,12 @@ def test_check_private_hub_repo_never_creates_and_refuses_unless_private() -> No
 def test_the_default_hub_repo_is_the_owners_existing_repo() -> None:
     assert t.DEFAULT_HUB_REPO == "kamalsky1/compliance-mapper-bge-m3-ft"
     assert t.parse_args(["--stage", "check"]).hub_repo == t.DEFAULT_HUB_REPO
+
+
+def test_a_training_stage_needs_a_token_unless_no_hub_is_chosen() -> None:
+    for stage in ("mine", "grid", "seeds", "all"):
+        assert "no HF_TOKEN" in (t.hub_token_problem(stage, False, False) or "")
+        assert t.hub_token_problem(stage, True, False) is None
+        assert t.hub_token_problem(stage, False, True) is None  # --no-hub, on purpose
+    for stage in ("check", "smoke"):
+        assert t.hub_token_problem(stage, False, False) is None

@@ -745,6 +745,24 @@ def check_private_hub_repo(api: Any, repo_id: str) -> None:
         raise ValueError(f"refusing to upload: Hub repo {repo_id} is not private")
 
 
+def hub_token_problem(stage: str, token_present: bool, no_hub: bool) -> str | None:
+    """Why this stage may not start without an HF token (None = it may start).
+
+    A training stage (mine, grid, seeds, all) must be able to push the weights to the
+    private Hub repo, the declared durable copy (docs/STEP6.md): without a token it stops
+    before any GPU work, unless --no-hub says on purpose that only the output zips are
+    wanted. The data check and the smoke run never push, so they may run without one
+    (the smoke run still checks the repo when a token is there).
+    """
+    if stage in ("check", "smoke") or token_present or no_hub:
+        return None
+    return (
+        "no HF_TOKEN: a training stage must push the weights to the private Hub repo. "
+        "Attach the HF_TOKEN secret to this notebook (Kaggle: Add-ons > Secrets), or pass "
+        "--no-hub on purpose to keep only the output zips"
+    )
+
+
 def push_seed_folder(api: Any, seed_dir: Path, repo_id: str) -> None:
     """Upload one seed folder to a PRIVATE Hub model repo; refuse if the repo is not private.
 
@@ -1285,6 +1303,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=DEFAULT_HUB_REPO,
         help=f"existing private Hub repo id (never created); default {DEFAULT_HUB_REPO}",
     )
+    parser.add_argument(
+        "--no-hub",
+        action="store_true",
+        help="train without pushing to the Hub (output zips only); only on purpose",
+    )
     return parser.parse_args(argv)
 
 
@@ -1299,21 +1322,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.output_dir is None:
         raise SystemExit("--output-dir is required for every stage except check")
     smoke = args.stage == "smoke"
+    token = os.environ.get("HF_TOKEN")
+    problem = hub_token_problem(args.stage, bool(token), args.no_hub)
+    if problem:
+        raise SystemExit(problem)
     settings = Settings(
         output_dir=args.output_dir / "smoke" if smoke else args.output_dir,
         work_dir=args.work_dir / "smoke" if smoke else args.work_dir,
         mini_batch_size=args.mini_batch_size,
-        hub_repo=None if smoke or not os.environ.get("HF_TOKEN") else args.hub_repo,
+        hub_repo=None if smoke or args.no_hub or not token else args.hub_repo,
         smoke=smoke,
     )
     if smoke:
         data = smoke_data(data)
-    token = os.environ.get("HF_TOKEN")
-    if settings.hub_repo is not None and token:
+    if token and not args.no_hub:
         from huggingface_hub import HfApi
 
-        check_private_hub_repo(HfApi(token=token), settings.hub_repo)
-        log(f"Hub repo {settings.hub_repo}: exists and is private; checked before any GPU work")
+        check_private_hub_repo(HfApi(token=token), args.hub_repo)
+        log(f"Hub repo {args.hub_repo}: exists and is private; checked before any GPU work")
+    elif smoke:
+        log("WARNING: no HF_TOKEN in this run: a training stage will refuse to start")
     environment = prepare_gpu()
     gpu, memory, cuda = (environment[k] for k in ("gpu_name", "gpu_memory_gib", "cuda_version"))
     log(f"GPU: {gpu} ({memory} GiB), CUDA {cuda}")

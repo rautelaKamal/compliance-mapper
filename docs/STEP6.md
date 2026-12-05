@@ -231,4 +231,14 @@ Dated entries only: each training run (grid point or seed) with its validation r
 and the recorded versions and hashes, whatever the result (`docs/EVAL-RULES.md` §8), then
 the DEV comparison, the gate, and step 6b if it runs.
 
-Nothing trained yet.
+- 2026-12-06: Kaggle Version 1 of `step6/train_step6.ipynb` (commit 2a01148) ran
+  `STAGE = "all"` and ended with "done": the six grid runs and seeds 1, 2 and 3 were
+  trained and zipped into that version's Output, with `grid.json`, `hard_negatives.json`
+  and the three manifests. No seed was pushed to the Hub: the committed run did not read
+  the `HF_TOKEN` secret, and the notebook then swallowed the error and the script treated
+  a missing token as "zips only". Fixed for later runs: the notebook prints why a secret
+  cannot be read, and a training stage stops before any GPU work without a token
+  (`hub_token_problem`). The trained weights are uploaded without retraining by
+  `step6/push_step6.ipynb` (`scripts/push_step6_weights.py`), checked against the
+  manifests before and against the Hub after the upload. Grid results, validation
+  recall@10 and hashes: added here from the manifests once they are on the laptop.

@@ -59,6 +59,30 @@ The script reads `step6/data` only. It never reads DEV or TEST cases (`splits/`)
    If the Hub push failed for a seed (the log says so), download that seed's zip from
    the Output tab instead and tell the lead before deleting anything.
 
+## Pushing a finished run (no training)
+
+If a training version finished but its log says a seed was "not pushed" (Kaggle Version 1,
+2026-12-06: the `HF_TOKEN` secret was not read), the weights are only in that version's
+Output. `step6/push_step6.ipynb` uploads them without retraining:
+
+1. Kaggle > Create > New Notebook > File > Import Notebook > `step6/push_step6.ipynb`.
+   Keep it private. `REPO_COMMIT` and `HUB_REPO` are already set.
+2. Right panel: **Add Input** > Your Work (Notebooks) > the training notebook >
+   **Version 1** (its Output is mounted under `/kaggle/input/`). Settings: Accelerator
+   **None** (no GPU needed), **Internet: on**.
+3. Add-ons > Secrets > attach `HF_TOKEN` (the write token) to THIS notebook.
+4. **Run All** in the editor (no Save Version needed). The second cell lists the zips it
+   found; the third prints `HF_TOKEN: read` or the reason it could not be read and stops.
+5. The last cell prints one line per seed: `uploaded; every file matches the manifest and
+   the Hub's record`, or `already on the Hub ...; skipped`, or `NOT uploaded: ...` with the
+   reason (nothing is uploaded for that seed). Each seed's zip is checked against its
+   manifest (every file's SHA-256, the seed, not a smoke run, the committed training data)
+   BEFORE the upload, and the Hub's own record of every file (LFS SHA-256 or git blob id)
+   is checked AFTER it.
+6. Tell the lead. On the laptop, `scripts.fetch_step6_model` downloads each seed with the
+   read token and checks the hashes once more; then the training version's Output can be
+   deleted.
+
 ## Run on Colab (fallback)
 
 1. colab.research.google.com > File > Upload notebook > `step6/train_step6.ipynb`.

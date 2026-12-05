@@ -547,11 +547,11 @@ def test_push_uploads_to_a_private_repo_only(tmp_path: Path) -> None:
     seed_dir.mkdir()
     private = FakeHub(private=True)
     t.push_seed_folder(private, seed_dir, "someone/bge-m3-step6")
-    assert private.calls == ["create", "info", "upload seed-1"]
+    assert private.calls == ["info", "upload seed-1"]  # never "create"
     public = FakeHub(private=False)
     with pytest.raises(ValueError, match="not private"):
         t.push_seed_folder(public, seed_dir, "someone/bge-m3-step6")
-    assert public.calls == ["create", "info"]
+    assert public.calls == ["info"]
 
 
 # --- The notebook ------------------------------------------------------------------------
@@ -577,7 +577,7 @@ class FakeHubApi:
         self.created: list[tuple[str, bool]] = []
 
     def create_repo(self, repo_id: str, repo_type: str, private: bool, exist_ok: bool) -> None:
-        """Remember the repo and the private flag it was created with."""
+        """Would create a repo: the script must never call it (the token cannot)."""
         self.created.append((repo_id, private))
 
     def model_info(self, repo_id: str) -> Any:
@@ -585,10 +585,15 @@ class FakeHubApi:
         return type("Info", (), {"private": self.private})()
 
 
-def test_ensure_private_hub_repo_creates_private_and_refuses_otherwise() -> None:
+def test_check_private_hub_repo_never_creates_and_refuses_unless_private() -> None:
     api = FakeHubApi(private=True)
-    t.ensure_private_hub_repo(api, "me/bge-m3-step6")
-    assert api.created == [("me/bge-m3-step6", True)]
+    t.check_private_hub_repo(api, t.DEFAULT_HUB_REPO)
+    assert api.created == []  # the owner's token cannot create repos
     for status in (False, None):
         with pytest.raises(ValueError, match="not private"):
-            t.ensure_private_hub_repo(FakeHubApi(private=status), "me/bge-m3-step6")
+            t.check_private_hub_repo(FakeHubApi(private=status), t.DEFAULT_HUB_REPO)
+
+
+def test_the_default_hub_repo_is_the_owners_existing_repo() -> None:
+    assert t.DEFAULT_HUB_REPO == "kamalsky1/compliance-mapper-bge-m3-ft"
+    assert t.parse_args(["--stage", "check"]).hub_repo == t.DEFAULT_HUB_REPO

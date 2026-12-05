@@ -23,12 +23,13 @@ The script reads `step6/data` only. It never reads DEV or TEST cases (`splits/`)
    corpus): `uv run --no-sync python -m scripts.train_step6 --stage check`
 3. **Kaggle:** an account with a verified phone number (Settings > Phone verification).
    Without it the GPU and Internet switches stay greyed out (see "Free limits").
-4. **A Hugging Face token** with write access to your own repos (required for the
-   declared run: the private Hub repo is the durable copy, `docs/STEP6.md` "Storage")
-   (huggingface.co > Settings > Access Tokens). Stored as a notebook secret named
-   `HF_TOKEN`. With it, each seed is also uploaded to a **private** Hub repo (default
-   `<your user>/bge-m3-step6`; the script refuses to upload if that repo exists and is
-   public). Without it, the weights only go to the notebook's output zips.
+4. **The private Hub repo and a write token** (required for the declared run: the
+   private Hub repo is the durable copy, `docs/STEP6.md` "Storage"). The repo is the
+   owner's existing private `kamalsky1/compliance-mapper-bge-m3-ft` (the notebook's
+   `HUB_REPO`); the script never creates a repo. The write token is fine-grained and
+   scoped to that repo only, stored as a notebook secret named `HF_TOKEN`. The script
+   refuses to upload unless the repo is private. Without a token, the weights only go to
+   the notebook's output zips.
 
 ## Run on Kaggle (recommended)
 
@@ -37,8 +38,9 @@ The script reads `step6/data` only. It never reads DEV or TEST cases (`splits/`)
 2. Right panel > Settings: **Accelerator: GPU T4 x2** (the script uses one of the two
    T4s), **Internet: on**.
 3. Add-ons > Secrets > add `HF_TOKEN` (the WRITE token), and tick it for this notebook.
-   Keep the notebook private (Kaggle's default). The run checks the Hub repo is private
-   and writable before any GPU work.
+   Keep the notebook private (Kaggle's default). The run checks that the Hub repo exists
+   and is private before any GPU work (write access shows only at the first upload: a
+   failed upload is logged, the seed's zip kept, and training goes on).
 4. First cell: set `REPO_COMMIT` (if the lead has not), keep `STAGE = "smoke"`, and
    **Run All**. The smoke run takes a few minutes; it ends with "done" and lists
    `step6-out/smoke/`. Look at its log line "peak GPU memory": if the run stopped with
@@ -51,7 +53,7 @@ The script reads `step6/data` only. It never reads DEV or TEST cases (`splits/`)
    files (`grid.json`, `hard_negatives.json`, the three `step6-seed-N-manifest.json`) for
    the run log. The weights are fetched from the private Hub repo on the laptop, one seed
    at a time, with their hashes checked: `uv run --no-sync python -m
-   scripts.fetch_step6_model --repo <user>/bge-m3-step6 --seed 1`. Once all three seeds
+   scripts.fetch_step6_model --seed 1` (read token `HF_TOKEN` in the repo's `.env`). Once all three seeds
    are verified that way, delete the notebook version's output (it holds the weight
    zips too), so the Hub repo stays the only durable copy (`docs/STEP6.md`, "Storage").
    If the Hub push failed for a seed (the log says so), download that seed's zip from
@@ -183,7 +185,7 @@ In the output folder (`/kaggle/working/step6-out` or `/content/step6-out`):
 | `smoke/...` | the same files for the smoke run (`"smoke": true`) |
 
 With `HF_TOKEN`, each `seed-N/` folder is also uploaded to the private Hub repo as
-`seed-N/` (`--hub-repo` or `HUB_REPO` to choose its name).
+`seed-N/` (`--hub-repo` or `HUB_REPO`; default the owner's existing repo).
 
 **Manifest fields** (`seed-N/manifest.json`): `created_by`, `created_at_utc`, `smoke`,
 `seed`, `role` (seed 1 = adoption candidate, 2 and 3 = spread only), `base_model` (id and
@@ -281,5 +283,6 @@ disk; use it only if Kaggle is unavailable, keep the tab active, and use the Hub
 - `N GPUs visible`: the run cell sets `CUDA_VISIBLE_DEVICES=0`; run the script through it.
 - `this torch build cannot run on ...`: choose a T4.
 - `CUDA out of memory`: `MINI_BATCH_SIZE = 4` (above).
-- `refusing to upload: Hub repo ... is not private`: make that repo private on the Hub, or
-  choose another name with `HUB_REPO`.
+- `refusing to upload: Hub repo ... is not private`: make that repo private on the Hub.
+- `RepositoryNotFoundError` or 401/403 at the start: the token cannot read the repo, or
+  the repo name is wrong (the script never creates it).

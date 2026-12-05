@@ -110,7 +110,9 @@ RECORDED_PACKAGES = (
     "numpy",
 )
 
-HUB_REPO_NAME = "bge-m3-step6"  # under the token owner's account unless --hub-repo is given
+# The owner's existing private model repo (owner, 2026-12-06). The tokens are fine-grained
+# and scoped to it alone: the write token cannot create repos, so the script never does.
+DEFAULT_HUB_REPO = "kamalsky1/compliance-mapper-bge-m3-ft"
 VAL_METRIC = (
     "dense-only recall@10: the model being evaluated embeds each validation section's text "
     "and every topic text of corpus_for(topics, None, validation_standards); topics are "
@@ -730,14 +732,15 @@ def git_commit(repo_root: Path) -> dict[str, Any]:
     return {"commit": head, "dirty": bool(status.strip())}
 
 
-def ensure_private_hub_repo(api: Any, repo_id: str) -> None:
-    """Create the Hub repo as private (or find it) and refuse unless it is private.
+def check_private_hub_repo(api: Any, repo_id: str) -> None:
+    """Refuse unless the EXISTING Hub repo is private; never create a repo.
 
-    Called before any GPU work, so a read-only token, a network problem or a public repo
-    stops the run at the start, not after hours of training. create_repo needs write
-    access; an existing repo keeps its visibility, hence the check.
+    Called before any GPU work, so a missing repo, a token that cannot read it, a network
+    problem or a public repo stops the run at the start, not after hours of training.
+    The owner's token is scoped to one existing repo and cannot create repos. Write access
+    cannot be checked without writing; a failed upload later is logged and its zip kept
+    (export_seed).
     """
-    api.create_repo(repo_id=repo_id, repo_type="model", private=True, exist_ok=True)
     if api.model_info(repo_id).private is not True:
         raise ValueError(f"refusing to upload: Hub repo {repo_id} is not private")
 
@@ -745,11 +748,11 @@ def ensure_private_hub_repo(api: Any, repo_id: str) -> None:
 def push_seed_folder(api: Any, seed_dir: Path, repo_id: str) -> None:
     """Upload one seed folder to a PRIVATE Hub model repo; refuse if the repo is not private.
 
-    api is a huggingface_hub.HfApi holding the token (never printed). create_repo with
-    private=True makes a new repo private, but leaves an existing repo's visibility as it
-    is, so the repo is checked after creation and nothing is uploaded to a public one.
+    api is a huggingface_hub.HfApi holding the token (never printed). The repo must
+    already exist; it is checked again just before the upload, so nothing is ever
+    uploaded to a public repo.
     """
-    ensure_private_hub_repo(api, repo_id)
+    check_private_hub_repo(api, repo_id)
     api.upload_folder(
         repo_id=repo_id,
         repo_type="model",
@@ -1260,15 +1263,6 @@ def stage_seeds(
         export_seed(settings, seed, record, context)
 
 
-def default_hub_repo(token: str | None) -> str | None:
-    """Return '<token owner>/bge-m3-step6' if a token is set, else None (no push)."""
-    if not token:
-        return None
-    from huggingface_hub import HfApi
-
-    return f"{HfApi(token=token).whoami()['name']}/{HUB_REPO_NAME}"
-
-
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Parse the command line (see the module docstring)."""
     parser = argparse.ArgumentParser(description="Step 6: fine-tune bge-m3 (docs/STEP6.md).")
@@ -1287,7 +1281,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="memory only (the cached loss is the same); use 4 if 8 runs out of GPU memory",
     )
     parser.add_argument(
-        "--hub-repo", help="private Hub repo id; default <token owner>/bge-m3-step6"
+        "--hub-repo",
+        default=DEFAULT_HUB_REPO,
+        help=f"existing private Hub repo id (never created); default {DEFAULT_HUB_REPO}",
     )
     return parser.parse_args(argv)
 
@@ -1307,7 +1303,7 @@ def main(argv: list[str] | None = None) -> int:
         output_dir=args.output_dir / "smoke" if smoke else args.output_dir,
         work_dir=args.work_dir / "smoke" if smoke else args.work_dir,
         mini_batch_size=args.mini_batch_size,
-        hub_repo=None if smoke else (args.hub_repo or default_hub_repo(os.environ.get("HF_TOKEN"))),
+        hub_repo=None if smoke or not os.environ.get("HF_TOKEN") else args.hub_repo,
         smoke=smoke,
     )
     if smoke:
@@ -1316,8 +1312,8 @@ def main(argv: list[str] | None = None) -> int:
     if settings.hub_repo is not None and token:
         from huggingface_hub import HfApi
 
-        ensure_private_hub_repo(HfApi(token=token), settings.hub_repo)
-        log(f"Hub repo {settings.hub_repo}: private and writable; checked before any GPU work")
+        check_private_hub_repo(HfApi(token=token), settings.hub_repo)
+        log(f"Hub repo {settings.hub_repo}: exists and is private; checked before any GPU work")
     environment = prepare_gpu()
     gpu, memory, cuda = (environment[k] for k in ("gpu_name", "gpu_memory_gib", "cuda_version"))
     log(f"GPU: {gpu} ({memory} GiB), CUDA {cuda}")

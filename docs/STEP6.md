@@ -63,6 +63,11 @@ topic texts at evaluation contain it too. Counts: `docs/STEP6-DATA.md`.
   shorter titles are generic phrases, so they are only counted, not dropped.
 - A section that breaks this is dropped, and every drop is listed in
   `docs/STEP6-DATA.md`.
+- No Cloud Controls Matrix, ETSI, ISO 27001 or PCI DSS section text (whole texts of 4 or
+  more words, and any run of 8 consecutive words) is in an anchor or a topic-section text
+  (local tests in `tests/test_training_leakage.py`; those texts are never committed).
+  Topic NAMES are OpenCRE's own text and are kept (owner, 2026-12-06), including the
+  name of topic 847-247, which is the same as a Cloud Controls Matrix domain title.
 - `tests/test_training_leakage.py` checks the committed training data in CI. The ISO 27001
   title check needs the ISO titles, which are licence-restricted and never committed, so
   that one check runs locally only and skips in CI.
@@ -130,9 +135,11 @@ training data's SHA-256, the base revision, and the output weights' SHA-256.
 ## Storage
 
 - The weights are not in git and not published.
-- The durable copy is a PRIVATE Hugging Face Hub repo of the owner's (the upload needs
-  the owner's write token as the Kaggle secret `HF_TOKEN`; the run checks the repo is
-  private and writable before any GPU work).
+- The durable copy is the owner's existing PRIVATE Hugging Face Hub repo
+  `kamalsky1/compliance-mapper-bge-m3-ft` (owner, 2026-12-06). The owner's tokens are
+  fine-grained and scoped to that repo only: the write token (Kaggle secret `HF_TOKEN`)
+  uploads, the read token (`HF_TOKEN` in this repo's `.env`) downloads. The script never
+  creates a repo; it checks the repo exists and is private before any GPU work.
 - The Kaggle notebook stays private. Its output zips also hold the weights: they are
   deleted once the Hub copy is downloaded and its hashes match
   (`scripts/fetch_step6_model.py`).

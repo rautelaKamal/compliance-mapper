@@ -1,6 +1,6 @@
 """Download one step-6 seed from the owner's PRIVATE Hugging Face repo and check it.
 
-Run: uv run --no-sync python -m scripts.fetch_step6_model --repo <user>/bge-m3-step6 --seed 1
+Run: uv run --no-sync python -m scripts.fetch_step6_model --seed 1   # [--repo <user>/<name>]
 
 The read token comes only from HF_TOKEN in this repo's .env (env_file.read_key: never the
 shell, never printed). scripts/train_step6.py uploads each seed as seed-<n>/ holding
@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from compliance_mapper import config, env_file
+from scripts.train_step6 import DEFAULT_HUB_REPO
 
 MODELS_DIR = config.REPO_ROOT / "data" / "models"
 DATA_MANIFEST = config.REPO_ROOT / "step6" / "data" / "manifest.json"
@@ -117,7 +118,11 @@ def download_seed(repo: str, seed: int, into: Path) -> Path:
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command-line options (argv=None reads sys.argv)."""
     parser = argparse.ArgumentParser(description="Fetch and check one step-6 seed")
-    parser.add_argument("--repo", required=True, help="the private Hub repo, <user>/<name>")
+    parser.add_argument(
+        "--repo",
+        default=DEFAULT_HUB_REPO,
+        help=f"the private Hub repo (default {DEFAULT_HUB_REPO})",
+    )
     parser.add_argument("--seed", type=int, required=True, choices=(1, 2, 3))
     return parser.parse_args(argv)
 

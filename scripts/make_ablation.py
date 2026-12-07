@@ -715,6 +715,71 @@ def step5_plain_lines(n: dict[str, Any]) -> list[str]:
     ]
 
 
+def step6_numbers(
+    step5: dict[str, Any], step6: dict[str, Any], report: dict[str, Any]
+) -> dict[str, Any]:
+    """The numbers behind "step 6 in plain words", from saved results.
+
+    step5 / step6: sets_for() of each step; report: step 6b's DEV threshold file.
+    Differences are paired bootstraps, step 6b minus step 5 (the last adopted step before
+    it), the same function as the table's Δ cells, so the combined recall@5 matches it.
+    """
+    k = step5["combined"]["config"]["k_max"]
+    paired = {
+        name: paired_bootstrap(step5[name]["cases"], step6[name]["cases"], k)
+        for name in ("combined", "nist", "pool")
+    }
+    return {
+        "recall5": {name: d["recall@5"] for name, d in paired.items()},
+        "recall1": {name: d["recall@1"] for name, d in paired.items()},
+        "recall10_step5": step5["combined"]["metrics"]["recall@10"],
+        "recall10_step6": step6["combined"]["metrics"]["recall@10"],
+        "caught": report["none_fit"]["gold_not_in_top10"],
+        "false_alarms": report["none_fit"]["gold_in_top10"],
+        "chosen_threshold": report["chosen_threshold"],
+        "precision_target": report["precision_target"],
+    }
+
+
+def step6_plain_lines(n: dict[str, Any]) -> list[str]:
+    """Step 6 in plain words: the gain over step 5, where it came from, and what did not change.
+
+    Pure: n comes from step6_numbers. Used in docs/ABLATION.md and the README.
+    """
+
+    def share(group: dict[str, Any]) -> str:
+        """'38% (41/108)'."""
+        return f"{group['share']:.0%} ({group['none_fit_true']}/{group['cases']})"
+
+    def diff(d: dict[str, float]) -> str:
+        """'+0.059 [+0.025, +0.097] (improvement)'; a CI below zero: clearly worse."""
+        word = verdict(d["low"], d["high"])
+        word = "clearly worse" if word == "worse" else word
+        return f"{d['diff']:+.3f} [{d['low']:+.3f}, {d['high']:+.3f}] ({word})"
+
+    if n["chosen_threshold"] is None:
+        auto = (
+            "**Auto-accept: still not reached.** No threshold's precision CI lower bound "
+            f"reaches {n['precision_target']}, so every mapping goes to human review."
+        )
+    else:
+        auto = f"**Auto-accept threshold: {n['chosen_threshold']}.**"
+    r5, r1 = n["recall5"], n["recall1"]
+    return [
+        f"- **Recall@5 vs step 5:** {diff(r5['combined'])} on combined DEV; "
+        f"{diff(r5['nist'])} on NIST dev and {diff(r5['pool'])} on the ISO 27001 + CWE pool.",
+        f"- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from "
+        f"{n['recall10_step5']:.4f} (step 5's candidates) to {n['recall10_step6']:.4f}; "
+        "the verifier and its prompt are unchanged.",
+        f"- **Recall@1 vs step 5:** {diff(r1['combined'])} on combined DEV and "
+        f"{diff(r1['pool'])} on the ISO 27001 + CWE pool.",
+        f"- **What `none_fit` caught:** when no gold topic was among the 10 candidates, the "
+        f"verifier said that no candidate fits in {share(n['caught'])} of those cases. When "
+        f"a gold topic was there, it said so in {share(n['false_alarms'])}: false alarms.",
+        f"- {auto}",
+    ]
+
+
 def threshold_sections() -> list[str]:
     """The threshold table of every LLM-verifier step that has been scored."""
     return [line for label in THRESHOLD_FILES for line in threshold_section(label)]
@@ -883,6 +948,31 @@ def main() -> int:
             "adopted.",
             "",
             *step5_plain_lines(numbers),
+        ]
+    if "step 5" in step_sets and "step 6" in step_sets:
+        report6 = json.loads(
+            (config.RESULTS_DIR / THRESHOLD_FILES["step 6"]).read_text(encoding="utf-8")
+        )
+        numbers6 = step6_numbers(step_sets["step 5"], step_sets["step 6"], report6)
+        decision6, reference6 = "", ""
+        for label, _change, _sets, _vs_prev, _vs_base, keep, _claim, ref in rows:
+            if label == "step 6":
+                decision6, reference6 = keep, ref
+        consequence = (
+            "It adds cost (a model trained here) and its paired CI is entirely above zero, "
+            "so it is adopted: the final TEST run scores the baseline, step 1b and step 6b "
+            "in place of step 5 (`docs/STEP6.md`, `docs/TEST-RUN.md`)."
+            if decision6 == "keep"
+            else "So it is not adopted: the final TEST run uses step 5."
+        )
+        lines += [
+            "",
+            "## Step 6 in plain words",
+            "",
+            f"Decision by the declared rule (table above): **{decision6}**, compared with "
+            f"{reference6} on combined-DEV recall@5. {consequence}",
+            "",
+            *step6_plain_lines(numbers6),
         ]
     lines += [
         "",

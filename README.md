@@ -27,10 +27,11 @@ recall@5 worse (rules: [`docs/EVAL-RULES.md`](docs/EVAL-RULES.md)).
 | step 1b | + full-text (title only), RRF | 0.1529 [0.112, 0.198] | 0.3663 [0.308, 0.423] | 0.2566 [0.215, 0.300] |
 | step 4 | + LLM verifier re-orders the top 10 | 0.3297 [0.274, 0.387] | 0.4473 [0.387, 0.509] | 0.4052 [0.347, 0.463] |
 | step 5 | + the verifier may say no candidate fits | 0.3114 [0.257, 0.366] | 0.4463 [0.387, 0.508] | 0.3926 [0.337, 0.449] |
+| step 6 | + fine-tuned bge-m3 in retrieval (step 6b) | 0.3454 [0.285, 0.402] | 0.5051 [0.442, 0.563] | 0.4424 [0.384, 0.498] |
 
-Combined DEV, 254 cases (NIST 800-53 v5 dev + ISO 27001 dev + CWE dev). Brackets: 95% bootstrap CI. Paired differences, the keep/adopt decisions and the other steps tried: [`docs/ABLATION.md`](docs/ABLATION.md). The TEST half is scored once, at the end of the project ("Final TEST results" below). Step 5 is the adopted step so far: the final TEST run uses it unless the pre-declared step 6 is adopted ([`docs/STEP6.md`](docs/STEP6.md)), and the auto-accept result below is its own (DEV).
+Combined DEV, 254 cases (NIST 800-53 v5 dev + ISO 27001 dev + CWE dev). Brackets: 95% bootstrap CI. Paired differences, the keep/adopt decisions and the other steps tried: [`docs/ABLATION.md`](docs/ABLATION.md). The TEST half is scored once, at the end of the project ("Final TEST results" below). Step 6 is the adopted step (the pre-declared last step, [`docs/STEP6.md`](docs/STEP6.md)): the final TEST run scores the baseline, step 1b and step 6b, and the auto-accept result below is step 6b's own (DEV).
 
-**Auto-accept is not reached:** no confidence threshold gets the precision's 95% CI lower bound to 0.70, so every mapping goes to human review. Best row: threshold 0.9, precision 0.556 [0.468, 0.639] (Wilson), coverage 0.496 (126 of 254 cases).
+**Auto-accept is not reached:** no confidence threshold gets the precision's 95% CI lower bound to 0.70, so every mapping goes to human review. Best row: threshold 0.9, precision 0.579 [0.492, 0.662] (Wilson), coverage 0.496 (126 of 254 cases).
 
 Step 5 in plain words (the same lines as in `docs/ABLATION.md`):
 
@@ -39,11 +40,19 @@ Step 5 in plain words (the same lines as in `docs/ABLATION.md`):
 - **Known cost, recall@1 vs step 4:** -0.035 [-0.074, -0.005] (clearly worse) on the ISO 27001 + CWE pool, and -0.018 [-0.041, +0.004] (no clear difference) on combined DEV.
 - **Bottleneck: retrieval.** Step 5's recall@10 on combined DEV is 0.4519. The verifier only re-orders the top 10, so a gold topic that retrieval never found cannot be recovered; improving retrieval recall@10 is future work.
 
+Step 6 in plain words (the same lines as in `docs/ABLATION.md`):
+
+- **Recall@5 vs step 5:** +0.059 [+0.025, +0.097] (improvement) on combined DEV; +0.073 [+0.020, +0.133] (improvement) on NIST dev and +0.038 [+0.011, +0.071] (improvement) on the ISO 27001 + CWE pool.
+- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from 0.4519 (step 5's candidates) to 0.5390; the verifier and its prompt are unchanged.
+- **Recall@1 vs step 5:** +0.034 [+0.003, +0.063] (improvement) on combined DEV and +0.025 [+0.005, +0.054] (improvement) on the ISO 27001 + CWE pool.
+- **What `none_fit` caught:** when no gold topic was among the 10 candidates, the verifier said that no candidate fits in 38% (41/108) of those cases. When a gold topic was there, it said so in 12% (17/146): false alarms.
+- **Auto-accept: still not reached.** No threshold's precision CI lower bound reaches 0.7, so every mapping goes to human review.
+
 Why auto-accept falls short (retrieval vs model overconfidence): [`docs/verifier-diagnosis.md`](docs/verifier-diagnosis.md).
 
 <!-- week2:end -->
 
-## Step 6: a fine-tuned embedding model (declared, not trained)
+## Step 6: a fine-tuned embedding model (adopted on DEV)
 
 Retrieval is the bottleneck: the verifier only re-orders the top 10, and the right topic
 is often not among them (step 5's recall@10 above). Step 6 is one last attempt at that,
@@ -67,14 +76,20 @@ happens once, whatever step 6 shows.
   recall@10 does step 5's verifier run on its candidates (step 6b), and step 6b is
   adopted only if it clearly beats step 5 on recall@5. If it is, the TEST run uses step
   6b in place of step 5.
+- **Result (DEV).** Seed 1 passed the recall@10 gate
+  ([`docs/STEP6-RESULTS.md`](docs/STEP6-RESULTS.md); training run:
+  [`docs/STEP6-TRAINING.md`](docs/STEP6-TRAINING.md)), and step 6b clearly beat step 5
+  on combined-DEV recall@5, so step 6 is adopted ("Step 6 in plain words" above;
+  [`docs/ABLATION.md`](docs/ABLATION.md)).
 
 Full plan: [`docs/STEP6.md`](docs/STEP6.md).
 
 ## Final TEST results
 
 The TEST half is scored once, at the end of the project, with the configuration chosen
-on DEV: baseline, step 1b and step 5, or step 6b in place of step 5 if step 6 is adopted
-(plan: [`docs/TEST-RUN.md`](docs/TEST-RUN.md); on hold until step 6 is decided).
+on DEV: baseline, step 1b and step 6b (step 6 was adopted on DEV; plan:
+[`docs/TEST-RUN.md`](docs/TEST-RUN.md), whose step-6b commands are added and reviewed
+before the run).
 
 <!-- test:start (generated by scripts/make_test_report.py) -->
 

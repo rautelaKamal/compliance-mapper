@@ -150,3 +150,33 @@ def test_step5_plain_lines_state_catch_rate_cost_and_bottleneck() -> None:
     assert "-0.035 [-0.074, -0.005] (clearly worse) on the ISO 27001 + CWE pool" in text
     assert "-0.018 [-0.041, +0.004] (no clear difference) on combined DEV" in text
     assert "recall@10 on combined DEV is 0.4519" in text and "future work" in text
+
+
+def test_step6_plain_lines_state_gain_source_recall1_none_fit_and_auto_accept() -> None:
+    from scripts.make_ablation import step6_plain_lines
+
+    numbers = {
+        "recall5": {
+            "combined": {"diff": 0.0588, "low": 0.025, "high": 0.097},
+            "nist": {"diff": 0.0733, "low": 0.020, "high": 0.133},
+            "pool": {"diff": 0.0379, "low": 0.011, "high": 0.071},
+        },
+        "recall1": {
+            "combined": {"diff": 0.034, "low": 0.003, "high": 0.063},
+            "nist": {"diff": 0.04, "low": -0.007, "high": 0.087},
+            "pool": {"diff": -0.02, "low": -0.05, "high": -0.001},
+        },
+        "recall10_step5": 0.4519,
+        "recall10_step6": 0.5390,
+        "caught": {"share": 0.3796, "none_fit_true": 41, "cases": 108},
+        "false_alarms": {"share": 0.1164, "none_fit_true": 17, "cases": 146},
+        "chosen_threshold": None,
+        "precision_target": 0.7,
+    }
+    text = "\n".join(step6_plain_lines(numbers))
+    assert "+0.059 [+0.025, +0.097] (improvement) on combined DEV" in text
+    assert "+0.073 [+0.020, +0.133] (improvement) on NIST dev" in text
+    assert "rose from 0.4519 (step 5's candidates) to 0.5390" in text
+    assert "-0.020 [-0.050, -0.001] (clearly worse) on the ISO 27001 + CWE pool" in text
+    assert "38% (41/108)" in text and "12% (17/146): false alarms" in text
+    assert "**Auto-accept: still not reached.**" in text

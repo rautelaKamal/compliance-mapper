@@ -1,7 +1,8 @@
 # Step 6: a fine-tuned embedding model (the plan, declared before any training)
 
-Owner decision, 2026-12-05. Status (2026-12-06): **trained; the DEV recall@10 gate
-passed (`docs/STEP6-RESULTS.md`); step 6b is running.** This file was written and
+Owner decision, 2026-12-05. Status (2026-12-07): **trained; the DEV recall@10 gate
+passed (`docs/STEP6-RESULTS.md`); step 6b ran and is adopted on DEV (`docs/ABLATION.md`,
+"Step 6 in plain words"); the final TEST run scores step 6b in place of step 5.** This file was written and
 committed before any training run and before any TEST number. It is the plain-words
 version of step 6's declaration in `docs/ABLATION.md` ("Pre-declared steps"); the rules
 it changes are in `docs/EVAL-RULES.md` (change log, 2026-12-05). Nothing here is changed
@@ -275,3 +276,15 @@ the DEV comparison, the gate, and step 6b if it runs.
   recall@10 vs base step 1b): passed** (the value and its paired CI are in
   `docs/STEP6-RESULTS.md`). Cold review before this report: the gate was re-derived
   independently and every number in the report recomputed. So step 6b runs.
+- 2026-12-06 to 2026-12-07: step 6b ran on DEV: `scripts.verify_candidates --step 6`
+  (prompt `v4`, Groq `openai/gpt-oss-120b`, the same settings as step 5) on seed 1's
+  pinned candidates, in Groq sessions paced by the daily token limit (02:37 on 2026-12-06
+  to 08:00 on 2026-12-07; one request timed out and was resumed). All 254 cases answered,
+  0 malformed answers, 0 verifier failures; results
+  `results/w2_dev_s6b_finetuned-abstain-openai-gpt-oss-120b_*.json` (3 lines in
+  `results/dev-trials.log`). **Adoption (EVAL-RULES §6, vs step 5 on combined-DEV
+  recall@5): the paired 95% CI is entirely above zero, so step 6 is adopted** (the value,
+  per-set differences, the threshold table and `none_fit` rates: `docs/ABLATION.md`).
+  Auto-accept is still not reached. The final TEST run therefore scores the baseline,
+  step 1b and step 6b; its step-6b commands are added to `docs/TEST-RUN.md` and reviewed
+  by a fresh agent before any TEST number is computed.

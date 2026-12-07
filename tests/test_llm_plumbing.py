@@ -491,12 +491,17 @@ def test_main_keeps_the_test_half_locked_before_reading_anything(
 ) -> None:
     monkeypatch.setattr(verify_candidates, "build_items", must_not_be_called)
     with pytest.raises(SystemExit, match="TEST half is locked"):
-        verify_candidates.main(["--dry-run", "--step", "5", "--split", "test"])
+        verify_candidates.main(["--dry-run", "--step", "6", "--split", "test"])
     with pytest.raises(SystemExit, match="needs --reason"):
-        verify_candidates.main(["--dry-run", "--step", "5", "--split", "test", "--final-test-run"])
+        verify_candidates.main(["--dry-run", "--step", "6", "--split", "test", "--final-test-run"])
     with pytest.raises(SystemExit, match="step 4 is not run on TEST"):
         verify_candidates.main(
             ["--dry-run", "--split", "test", "--final-test-run", "--reason", "r"]
+        )
+    # step 6 was adopted over step 5 on DEV, so step 6b runs on TEST in step 5's place
+    with pytest.raises(SystemExit, match="step 5 is not run on TEST"):
+        verify_candidates.main(
+            ["--dry-run", "--step", "5", "--split", "test", "--final-test-run", "--reason", "r"]
         )
 
 
@@ -513,11 +518,11 @@ def test_main_test_dry_run_counts_test_cases_and_shows_no_metric(
 
     monkeypatch.setattr(verify_candidates, "build_items", build)
     monkeypatch.setattr(env_file, "read_key", must_not_be_called)
-    args = ["--dry-run", "--step", "5", "--split", "test", "--final-test-run", "--reason", "r"]
+    args = ["--dry-run", "--step", "6", "--split", "test", "--final-test-run", "--reason", "r"]
     assert verify_candidates.main(args) == 0
     out = capsys.readouterr().out
     assert seen_parts == ["test", "test", "test"]
-    assert "step 5 on TEST" in out and "1 TEST cases, 0 cached, 1 to call" in out
+    assert "step 6 on TEST" in out and "1 TEST cases, 0 cached, 1 to call" in out
     assert "ceiling" not in out  # no TEST metric before the run is scored
     assert "API calls a full run would make: 3" in out
     assert list(tmp_path.iterdir()) == []

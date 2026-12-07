@@ -43,8 +43,8 @@ Step 5 in plain words (the same lines as in `docs/ABLATION.md`):
 Step 6 in plain words (the same lines as in `docs/ABLATION.md`):
 
 - **Recall@5 vs step 5:** +0.059 [+0.025, +0.097] (improvement) on combined DEV; +0.073 [+0.020, +0.133] (improvement) on NIST dev and +0.038 [+0.011, +0.071] (improvement) on the ISO 27001 + CWE pool.
-- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from 0.4519 (step 5's candidates) to 0.5390; the verifier and its prompt are unchanged.
-- **Recall@1 vs step 5:** +0.034 [+0.003, +0.063] (improvement) on combined DEV and +0.025 [+0.005, +0.054] (improvement) on the ISO 27001 + CWE pool.
+- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from 0.4519 (step 5's candidates) to 0.5390, +0.087 [+0.051, +0.128] (improvement); the verifier and its prompt are unchanged.
+- **Recall@1 vs step 5:** +0.034 [+0.003, +0.063] (improvement) on combined DEV; +0.040 [-0.007, +0.087] (no clear difference) on NIST dev and +0.025 [+0.005, +0.054] (improvement) on the ISO 27001 + CWE pool.
 - **What `none_fit` caught:** when no gold topic was among the 10 candidates, the verifier said that no candidate fits in 38% (41/108) of those cases. When a gold topic was there, it said so in 12% (17/146): false alarms.
 - **Auto-accept: still not reached.** No threshold's precision CI lower bound reaches 0.7, so every mapping goes to human review.
 
@@ -56,15 +56,17 @@ Why auto-accept falls short (retrieval vs model overconfidence): [`docs/verifier
 
 Retrieval is the bottleneck: the verifier only re-orders the top 10, and the right topic
 is often not among them (step 5's recall@10 above). Step 6 is one last attempt at that,
-declared before any training (owner, 2026-12-05). The final TEST run waits for it, then
-happens once, whatever step 6 shows.
+declared before any training (owner, 2026-12-05). It was adopted on DEV (below), so the
+final TEST run, scored once, uses step 6b.
 
 - **Training.** `BAAI/bge-m3` (the pinned revision) is fine-tuned on (section text ->
   expert topic) pairs, with expert links only, from every standard except the eval
   standards (NIST 800-53 v5, ISO 27001, CWE) and the licence-restricted ones (Cloud
-  Controls Matrix, ETSI). No DEV or TEST case, and no id or title of an eval standard's
-  section, is in the training data (checked by `tests/test_training_leakage.py`). Data
-  and counts: [`docs/STEP6-DATA.md`](docs/STEP6-DATA.md).
+  Controls Matrix, ETSI). No DEV or TEST case id, and no id or title (4 or more words)
+  of an eval case, is in the training data; shorter titles are generic phrases and are
+  only counted, and bare ISO 27001 ids such as "5.1" cannot be checked as text
+  ([`docs/STEP6.md`](docs/STEP6.md), `tests/test_training_leakage.py`). Data and counts:
+  [`docs/STEP6-DATA.md`](docs/STEP6-DATA.md).
 - **Where.** A free Kaggle or Colab GPU notebook:
   [`step6/README.md`](step6/README.md). The weights are not in git and not published
   (licence question: [`NOTICE.md`](NOTICE.md)).

@@ -166,6 +166,7 @@ def test_step6_plain_lines_state_gain_source_recall1_none_fit_and_auto_accept() 
             "nist": {"diff": 0.04, "low": -0.007, "high": 0.087},
             "pool": {"diff": -0.02, "low": -0.05, "high": -0.001},
         },
+        "recall10": {"diff": 0.0871, "low": 0.051, "high": 0.128},
         "recall10_step5": 0.4519,
         "recall10_step6": 0.5390,
         "caught": {"share": 0.3796, "none_fit_true": 41, "cases": 108},
@@ -176,7 +177,8 @@ def test_step6_plain_lines_state_gain_source_recall1_none_fit_and_auto_accept() 
     text = "\n".join(step6_plain_lines(numbers))
     assert "+0.059 [+0.025, +0.097] (improvement) on combined DEV" in text
     assert "+0.073 [+0.020, +0.133] (improvement) on NIST dev" in text
-    assert "rose from 0.4519 (step 5's candidates) to 0.5390" in text
+    assert "rose from 0.4519 (step 5's candidates) to 0.5390, +0.087 [+0.051, +0.128]" in text
+    assert "+0.040 [-0.007, +0.087] (no clear difference) on NIST dev" in text
     assert "-0.020 [-0.050, -0.001] (clearly worse) on the ISO 27001 + CWE pool" in text
     assert "38% (41/108)" in text and "12% (17/146): false alarms" in text
     assert "**Auto-accept: still not reached.**" in text

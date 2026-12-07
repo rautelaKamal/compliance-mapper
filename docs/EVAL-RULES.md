@@ -85,7 +85,8 @@ at least 100 expert cases** (at least 200 in total).
 - **Each TEST half (NIST, and the pooled ISO 27001 + CWE) is scored exactly once, at
   the end of the project**, with the final configuration chosen on DEV. It is never used
   to choose settings. **All weekly results are DEV only.** Since 2026-12-05 the final
-  TEST run is on hold until step 6 is decided (change log).
+  TEST run is on hold until step 6 is decided (change log); step 6 was adopted on DEV on
+  2026-12-07, so the run scores the baseline, step 1b and step 6b (change log).
 - `run_eval --split test` refuses to run without `--final-test-run` and a `--reason`;
   since 2026-12-05 (change log) so do `run_eval --split all`, `cache_candidates --split
   test` and `verify_candidates --split test`.
@@ -328,6 +329,13 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   5. **Secondary metric (§5): hierarchy-aware recall@5,** declared before any TEST
      number. Reported for the step-6 DEV comparison and in the final TEST report, always
      labelled secondary; strict recall@5 stays the primary metric and the headline.
+- 2026-12-07 — status note, no rule changed, before any TEST number: step 6b was scored
+  on DEV and adopted by item 3 of the entry above (its paired CI vs step 5 is entirely
+  above zero, `docs/ABLATION.md`). So by item 4 the final TEST run scores the baseline,
+  step 1b and step 6b, and "step 5" in the first 2026-12-05 entry reads "step 6b" for the
+  TEST run. Step 6b's commands were added to `docs/TEST-RUN.md` and reviewed by a fresh
+  agent before any TEST command. The comparison that adopted step 6 (step 6b vs step 5)
+  is DEV only: step 5 is not run on TEST.
   6. **Multiple comparisons (§8).** Every training run (the six grid points and seeds 2
      and 3) is logged in `docs/STEP6.md` ("Run log") with its validation recall@10,
      whatever the result.

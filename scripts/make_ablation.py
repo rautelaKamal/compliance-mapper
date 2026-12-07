@@ -732,6 +732,7 @@ def step6_numbers(
     return {
         "recall5": {name: d["recall@5"] for name, d in paired.items()},
         "recall1": {name: d["recall@1"] for name, d in paired.items()},
+        "recall10": paired["combined"]["recall@10"],
         "recall10_step5": step5["combined"]["metrics"]["recall@10"],
         "recall10_step6": step6["combined"]["metrics"]["recall@10"],
         "caught": report["none_fit"]["gold_not_in_top10"],
@@ -769,10 +770,10 @@ def step6_plain_lines(n: dict[str, Any]) -> list[str]:
         f"- **Recall@5 vs step 5:** {diff(r5['combined'])} on combined DEV; "
         f"{diff(r5['nist'])} on NIST dev and {diff(r5['pool'])} on the ISO 27001 + CWE pool.",
         f"- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from "
-        f"{n['recall10_step5']:.4f} (step 5's candidates) to {n['recall10_step6']:.4f}; "
-        "the verifier and its prompt are unchanged.",
-        f"- **Recall@1 vs step 5:** {diff(r1['combined'])} on combined DEV and "
-        f"{diff(r1['pool'])} on the ISO 27001 + CWE pool.",
+        f"{n['recall10_step5']:.4f} (step 5's candidates) to {n['recall10_step6']:.4f}, "
+        f"{diff(n['recall10'])}; the verifier and its prompt are unchanged.",
+        f"- **Recall@1 vs step 5:** {diff(r1['combined'])} on combined DEV; "
+        f"{diff(r1['nist'])} on NIST dev and {diff(r1['pool'])} on the ISO 27001 + CWE pool.",
         f"- **What `none_fit` caught:** when no gold topic was among the 10 candidates, the "
         f"verifier said that no candidate fits in {share(n['caught'])} of those cases. When "
         f"a gold topic was there, it said so in {share(n['false_alarms'])}: false alarms.",
@@ -852,7 +853,8 @@ def reranker_cost_note() -> str:
         return ""
     r = json.loads(path.read_text(encoding="utf-8"))
     return (
-        f" Measured in the step-3 run (`{path.name}`): {r['seconds_per_query_mean']} s per "
+        f" The reranker of steps 3 and 3b, measured in the step-3 run (`{path.name}`): "
+        f"{r['seconds_per_query_mean']} s per "
         f"query on average, model load {r['model_load_seconds']} s, peak RSS "
         f"{r['peak_rss_mb']:.0f} MB, MPS memory {r['mps_allocated_mb']:.0f} MB."
     )

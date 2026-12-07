@@ -172,17 +172,29 @@ def test_embed_loads_the_local_folder_and_names_rows_by_model_name(
 # ---- scripts.cache_candidates options -----------------------------------------------
 
 
-def test_a_fine_tuned_model_is_refused_on_the_test_half(
+def test_a_fine_tuned_model_on_the_test_half_needs_the_lock_and_its_fixed_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
     monkeypatch.setattr(cache_candidates, "BgeM3Embedder", must_not_load)
-    folder = str(fake_model_dir(tmp_path))
-    argv = ["--split", "test", "--final-test-run", "--reason", "r"]
+    model = ["--model-path", str(fake_model_dir(tmp_path)), "--model-name", NAME]
+    with pytest.raises(SystemExit, match="TEST half is locked"):
+        cache_candidates.main(["--split", "test", *model])
+    with pytest.raises(SystemExit, match="needs --reason"):
+        cache_candidates.main(["--split", "test", "--final-test-run", *model])
+    unlocked = ["--split", "test", "--final-test-run", "--reason", "r"]
     with pytest.raises(SystemExit):
-        cache_candidates.main([*argv, "--model-path", folder, "--model-name", NAME])
-    assert "runs on DEV only" in capsys.readouterr().err
+        cache_candidates.main([*unlocked, *model, "--out-dir", str(tmp_path / "out")])
+    assert "--out-dir is refused with --split test" in capsys.readouterr().err
+    # cached once only: existing TEST candidates stop the run before the model is loaded
+    test_dir = cache_candidates.fine_tuned_dir(NAME, None, "test")
+    test_dir.mkdir(parents=True)
+    (test_dir / "cwe.jsonl").write_text("{}\n")
+    with pytest.raises(SystemExit, match="TEST candidates already cached"):
+        cache_candidates.main([*unlocked, *model])
     assert not (tmp_path / "results").exists()  # nothing written, nothing logged
+    assert not cache_candidates.fine_tuned_dir(NAME, None, "dev").exists()
 
 
 def test_cache_options_are_checked_before_any_model(tmp_path: Path) -> None:
@@ -215,6 +227,41 @@ def test_cache_options_are_checked_before_any_model(tmp_path: Path) -> None:
             cache_candidates.parse_args(argv)
 
 
+def test_only_the_pinned_seed_with_its_weights_runs_on_the_test_half(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.verify_candidates import STEP6B
+
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
+    monkeypatch.setattr(cache_candidates, "BgeM3Embedder", must_not_load)
+    monkeypatch.setattr(cache_candidates, "connect", must_not_load)  # no TEST case is read
+    folder = str(fake_model_dir(tmp_path))
+    unlocked = ["--split", "test", "--final-test-run", "--reason", "r", "--model-path", folder]
+    with pytest.raises(SystemExit, match="is not the model of a TEST step"):
+        cache_candidates.main([*unlocked, "--model-name", NAME])
+    # seed 1's name on a folder with other weights (e.g. another seed's folder)
+    with pytest.raises(SystemExit, match="is not the pinned weights"):
+        cache_candidates.main([*unlocked, "--model-name", "step6-seed1"])
+    assert not (tmp_path / "results").exists()  # nothing written, nothing logged
+    # the TEST pin is the one step 6b's verifier checks
+    assert {STEP6B.embed_model: STEP6B.embed_weights_sha256} == cache_candidates.TEST_MODEL_WEIGHTS
+
+
+def test_a_fine_tuned_dev_run_never_overwrites_cached_candidates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cache_candidates, "BgeM3Embedder", must_not_load)
+    monkeypatch.setattr(cache_candidates, "connect", must_not_load)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "cwe.jsonl").write_text("{}\n")
+    argv = ["--model-path", str(fake_model_dir(tmp_path)), "--model-name", NAME]
+    with pytest.raises(SystemExit, match="never overwrites them"):
+        cache_candidates.main([*argv, "--out-dir", str(out)])
+    assert (out / "cwe.jsonl").read_text() == "{}\n"
+
+
 def test_fine_tuned_candidates_go_to_their_own_folder(tmp_path: Path) -> None:
     folder = str(fake_model_dir(tmp_path))
     args = cache_candidates.parse_args(["--model-path", folder, "--model-name", "step6-seed1"])
@@ -222,6 +269,10 @@ def test_fine_tuned_candidates_go_to_their_own_folder(tmp_path: Path) -> None:
     assert out == config.PROCESSED_DIR / "candidates" / "step6-seed1"
     assert out != cache_candidates.candidate_dir("dev")
     assert cache_candidates.fine_tuned_dir(NAME, tmp_path / "x") == tmp_path / "x"
+    # TEST: its own folder, never the DEV one (the pinned DEV files stay untouched)
+    test_out = cache_candidates.fine_tuned_dir("step6-seed1", None, "test")
+    assert test_out == config.PROCESSED_DIR / "candidates" / "step6-seed1-test"
+    assert test_out not in {out, cache_candidates.candidate_dir("test")}
 
 
 def test_the_base_model_is_still_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -291,11 +342,13 @@ def test_search_never_falls_back_to_another_models_rows(loaded_db: Connection) -
     assert hybrid("Missing Encryption", 3, "CWE")  # its own variant works
 
 
-def tiny_cases(sections: list[Section]) -> Callable[[str, str], list[EvalCase]]:
+def tiny_cases(
+    sections: list[Section], expected_part: str = "dev"
+) -> Callable[[str, str], list[EvalCase]]:
     """A split_cases stand-in: every tiny-fixture case of the standard (no split files)."""
 
     def split_cases(standard: str, part: str) -> list[EvalCase]:
-        assert part == "dev"
+        assert part == expected_part
         return build_eval_cases(sections, standard)
 
     return split_cases
@@ -343,6 +396,42 @@ def test_cache_runs_the_fine_tuned_model_on_dev_and_skips_the_top10_check(
     assert rows[0]["candidates"] == expected
     assert (out / "nist-800-53-v5.jsonl").exists()
     assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.db
+def test_cache_runs_the_fine_tuned_model_on_test_into_its_folder_and_logs_each_standard(
+    loaded_db: Connection,
+    tiny_sections: list[Section],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    standards = [NIST, "CWE"]
+    prepare_cache(loaded_db, tiny_sections, monkeypatch, standards)
+    monkeypatch.setattr(cache_candidates, "split_cases", tiny_cases(tiny_sections, "test"))
+    for standard in standards:
+        embed_variant(loaded_db, FakeEmbedder(), NAME, standard, batch_size=2)
+    monkeypatch.setattr(cache_candidates, "BgeM3Embedder", recorder([]))
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
+    weights = hashlib.sha256(WEIGHTS).hexdigest()
+    monkeypatch.setitem(cache_candidates.TEST_MODEL_WEIGHTS, NAME, weights)  # pinned here
+    unlocked = ["--split", "test", "--final-test-run", "--reason", "why"]
+    argv = [*unlocked, "--model-path", str(fake_model_dir(tmp_path)), "--model-name", NAME]
+    assert cache_candidates.main(argv) == 0
+    out = cache_candidates.fine_tuned_dir(NAME, None, "test")
+    assert out.name == f"{NAME}-test"
+    meta = json.loads((out / "meta.json").read_text())
+    assert (meta["model"], meta["split"]) == (NAME, "test")
+    assert meta["weights_sha256"] == {"model.safetensors": hashlib.sha256(WEIGHTS).hexdigest()}
+    assert [r["case_id"] for r in read_jsonl(out / "cwe.jsonl")] == ["CWE:311"]
+    log = (tmp_path / "results" / "test" / "test-runs.log").read_text().splitlines()
+    assert len(log) == 2 and all(line.endswith("\treason=why") for line in log)
+    assert all(f"cache_candidates {NAME} " in line for line in log)
+    assert not cache_candidates.fine_tuned_dir(NAME, None, "dev").exists()
+    monkeypatch.setattr(cache_candidates, "BgeM3Embedder", must_not_load)
+    with pytest.raises(SystemExit, match="TEST candidates already cached"):
+        cache_candidates.main(argv)  # once only
+    assert len((tmp_path / "results" / "test" / "test-runs.log").read_text().splitlines()) == 2
 
 
 @pytest.mark.db

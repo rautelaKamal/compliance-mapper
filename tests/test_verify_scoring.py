@@ -11,7 +11,7 @@ from compliance_mapper.eval_cases import EvalCase
 from compliance_mapper.llm_cache import write_cached
 from compliance_mapper.runner import run_eval
 from scripts import make_ablation, verify_candidates
-from scripts.cache_candidates import STANDARDS
+from scripts.cache_candidates import STANDARDS, slug_of
 from scripts.rerank_candidates import lookup_search
 from scripts.run_eval import K_MAX
 from scripts.verify_candidates import (
@@ -375,32 +375,54 @@ def test_ablation_shows_step_5_with_its_none_fit_table(tmp_path: Path, results_d
     assert make_ablation.threshold_section("step 4") == []  # not written in this test
 
 
-# --- The final TEST run (owner, 2026-12-05): step 5 only, results/test/, scored once ----
+# --- The final TEST run (owner, 2026-12-05): step 6b only (step 6 adopted on DEV on
+# 2026-12-07, in step 5's place), results/test/, scored once ---------------------------
 
 
 def write_dev_threshold(chosen: float | None) -> None:
-    """Step 5's DEV threshold table, which a TEST scoring quotes (it never chooses again)."""
-    path = verify_candidates.threshold_file("m", verify_candidates.STEP5, "dev")
+    """Step 6b's DEV threshold table, which a TEST scoring quotes (it never chooses again)."""
+    path = verify_candidates.threshold_file("m", verify_candidates.STEP6B, "dev")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"chosen_threshold": chosen}))
 
 
+def fake_candidate_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, part: str) -> Path:
+    """Fake step-6b candidate files of one half under a temporary data/processed/.
+
+    run_config_for records the SHA-256 of the candidate file it read, so the files must
+    exist (no real data is read). Returns the folder.
+    """
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
+    folder = verify_candidates.candidates_folder(verify_candidates.STEP6B, part)
+    folder.mkdir(parents=True)
+    for standard in STANDARDS:
+        (folder / f"{slug_of(standard)}.jsonl").write_text(f"{standard}\n")
+    return folder
+
+
 def test_test_scoring_writes_to_results_test_and_logs_there(
-    tmp_path: Path, results_dir: Path
+    tmp_path: Path, results_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import hashlib
+
     write_dev_threshold(0.8)
-    step5 = verify_candidates.STEP5
-    verify_candidates.score_and_write(scoring_items(tmp_path), "gemini", "m", step5, "test", "why")
+    folder = fake_candidate_files(tmp_path, monkeypatch, "test")
+    step6 = verify_candidates.STEP6B
+    verify_candidates.score_and_write(scoring_items(tmp_path), "gemini", "m", step6, "test", "why")
     test_dir = results_dir / "test"
-    outputs = [p.name for p in verify_candidates.output_files("m", step5, "test")]
+    outputs = [p.name for p in verify_candidates.output_files("m", step6, "test")]
     assert sorted(p.name for p in test_dir.iterdir()) == sorted([*outputs, "test-runs.log"])
-    assert all(name.startswith("w2_test_s5_abstain-m_") for name in outputs)
+    assert all(name.startswith("w2_test_s6b_finetuned-abstain-m_") for name in outputs)
     log = (test_dir / "test-runs.log").read_text().splitlines()
     assert len(log) == 3 and all(line.endswith("\treason=why") for line in log)
     assert not (results_dir / "dev-trials.log").exists()  # TEST runs are not DEV trials
-    name = verify_candidates.run_name("m", "CWE", step5, "test")
-    assert json.loads((test_dir / f"{name}.json").read_text())["config"]["split"]["part"] == "test"
-    report = json.loads(verify_candidates.threshold_file("m", step5, "test").read_text())
+    name = verify_candidates.run_name("m", "CWE", step6, "test")
+    cfg = json.loads((test_dir / f"{name}.json").read_text())["config"]
+    assert cfg["split"]["part"] == "test" and cfg["model"] == "step6-seed1"
+    # the TEST candidate file actually read, not the pinned DEV file
+    read = hashlib.sha256((folder / "cwe.jsonl").read_bytes()).hexdigest()
+    assert cfg["candidates_sha256"] == read
+    report = json.loads(verify_candidates.threshold_file("m", step6, "test").read_text())
     assert report["set"] == "combined TEST" and report["threshold_chosen_on"] == "combined DEV"
     # 3 correct of 3 has a Wilson lower bound far below 0.7, so choosing on TEST would give
     # None: 0.8 can only be the DEV choice, copied unchanged.
@@ -409,18 +431,28 @@ def test_test_scoring_writes_to_results_test_and_logs_there(
 
 
 def test_test_scoring_needs_the_dev_table_and_is_never_written_twice(
-    tmp_path: Path, results_dir: Path
+    tmp_path: Path, results_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    step5, items = verify_candidates.STEP5, scoring_items(tmp_path)
+    fake_candidate_files(tmp_path, monkeypatch, "test")
+    step6, items = verify_candidates.STEP6B, scoring_items(tmp_path)
     with pytest.raises(SystemExit, match="no DEV threshold table"):
-        verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+        verify_candidates.score_and_write(items, "gemini", "m", step6, "test", "why")
     assert not (results_dir / "test").exists()
     write_dev_threshold(None)
-    verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+    verify_candidates.score_and_write(items, "gemini", "m", step6, "test", "why")
     before = {p.name: p.read_bytes() for p in (results_dir / "test").iterdir()}
     with pytest.raises(SystemExit, match="already scored on TEST"):
-        verify_candidates.score_and_write(items, "gemini", "m", step5, "test", "why")
+        verify_candidates.score_and_write(items, "gemini", "m", step6, "test", "why")
     assert {p.name: p.read_bytes() for p in (results_dir / "test").iterdir()} == before
+
+
+def test_only_step_6b_has_test_names() -> None:
+    for step in (verify_candidates.STEP4, verify_candidates.STEP5):
+        with pytest.raises(SystemExit, match="not run on TEST"):
+            verify_candidates.run_name("m", "CWE", step, "test")
+    assert verify_candidates.run_name("m", "CWE", verify_candidates.STEP6B, "test") == (
+        "w2_test_s6b_finetuned-abstain-m_cwe"
+    )
 
 
 def test_step_4_has_no_test_names_and_dev_names_are_unchanged() -> None:
@@ -444,17 +476,26 @@ def test_step_6b_reads_the_fine_tuned_candidates_with_its_declared_names() -> No
     assert verify_candidates.threshold_file(model, step6).name == THRESHOLD_FILES["step 6"]
     names = {verify_candidates.run_name(model, s, step6) for s in STANDARDS}
     assert names == set(runs_of("step 6").values())
-    with pytest.raises(SystemExit, match="not run on TEST"):
-        verify_candidates.run_name(model, "CWE", step6, "test")
+    assert verify_candidates.threshold_file(model, step6, "test").name == (
+        "w2_test_s6b_finetuned-abstain-openai-gpt-oss-120b_threshold.json"
+    )
 
 
-def test_step_6b_records_the_fine_tuned_model_not_the_base_one(results_dir: Path) -> None:
+def test_step_6b_records_the_fine_tuned_model_not_the_base_one(
+    tmp_path: Path, results_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    folder = fake_candidate_files(tmp_path, monkeypatch, "dev")
     step6 = verify_candidates.VERIFIER_STEPS[6]
+    assert dict(step6.candidates_sha256 or ())["cwe.jsonl"].startswith("ed93fea8")  # the pin
     items = [{"prompt": "p"}]
     cfg = verify_candidates.run_config_for(items, "CWE", "groq", "m", 0, step6)
     assert cfg["model"] == "step6-seed1"
     assert cfg["embed_weights_sha256"].startswith("9e65ee6d")
-    assert cfg["candidates_sha256"].startswith("ed93fea8")  # cwe.jsonl, as pinned
+    # the file read (on the real DEV run it equals the pin: build_items checks that first)
+    read = hashlib.sha256((folder / "cwe.jsonl").read_bytes()).hexdigest()
+    assert cfg["candidates_sha256"] == read
     base = verify_candidates.run_config_for(items, "CWE", "groq", "m", 0, verify_candidates.STEP5)
     assert base["model"] == config.embed_model_name() and "candidates_sha256" not in base
 
@@ -481,9 +522,85 @@ def test_pinned_inputs_must_match_their_hashes_and_meta(tmp_path: Path) -> None:
     assert verify_candidates.pinned_input_problems(verify_candidates.STEP5, tmp_path) == []
 
 
-def test_step_6b_is_refused_on_test_before_any_folder_is_read() -> None:
-    with pytest.raises(SystemExit, match="no TEST candidates of step6-seed1"):
-        verify_candidates.candidates_folder(verify_candidates.VERIFIER_STEPS[6], "test")
+def test_pinned_inputs_on_test_need_the_files_and_a_test_meta_with_the_same_weights(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    step = replace(
+        verify_candidates.STEP5,
+        embed_model="m1",
+        embed_weights_sha256="w1",
+        candidates_sha256=(("cwe.jsonl", "a DEV hash the TEST file cannot have"),),
+    )
+    meta = {
+        "model": "m1",
+        "split": "test",
+        "weights_sha256": {"model.safetensors": "w1"},
+        "depth": 50,
+        "rrf_k": 60,
+    }
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    assert verify_candidates.pinned_input_problems(step, tmp_path, "test") == [
+        "cwe.jsonl is missing"
+    ]
+    (tmp_path / "cwe.jsonl").write_text("{}\n")  # the DEV pin is not a TEST file's hash
+    assert verify_candidates.pinned_input_problems(step, tmp_path, "test") == []
+    # the DEV candidates (split dev) or other weights are never read as TEST candidates
+    (tmp_path / "meta.json").write_text(json.dumps(meta | {"split": "dev"}))
+    assert verify_candidates.pinned_input_problems(step, tmp_path, "test") == [
+        "meta.json does not name the pinned model and the TEST split"
+    ]
+    (tmp_path / "meta.json").write_text(
+        json.dumps(meta | {"weights_sha256": {"model.safetensors": "w2"}})
+    )
+    assert verify_candidates.pinned_input_problems(step, tmp_path, "test") == [
+        "meta.json records other weights than the pinned ones"
+    ]
+    (tmp_path / "meta.json").write_text(json.dumps(meta | {"depth": 20}))  # other settings
+    assert verify_candidates.pinned_input_problems(step, tmp_path, "test") == [
+        "meta.json does not record depth 50 and rrf_k 60"
+    ]
+
+
+def test_step_6b_reads_its_own_test_candidates_never_step_1b_ones() -> None:
+    step6 = verify_candidates.VERIFIER_STEPS[6]
+    assert verify_candidates.candidates_folder(step6, "test").name == "step6-seed1-test"
+    assert verify_candidates.candidates_folder(step6, "dev").name == "step6-seed1"
     assert verify_candidates.candidates_folder(verify_candidates.STEP5, "test").name == (
         "step1b-test"
     )
+
+
+def test_candidate_rows_must_hold_the_halfs_case_ids_once_with_distinct_queries() -> None:
+    rows = [
+        {"case_id": "CWE:1", "query_text": "a"},
+        {"case_id": "CWE:2", "query_text": "b"},
+    ]
+    problems = verify_candidates.candidate_row_problems
+    assert problems(rows, {"CWE:1", "CWE:2"}) == []
+    assert problems(rows, {"CWE:1", "CWE:2", "CWE:3"}) == [
+        "case ids differ from the split: 1 missing, 0 extra"
+    ]
+    assert problems([*rows, rows[0]], {"CWE:1", "CWE:2"}) == [
+        "1 case id(s) appear twice",
+        "1 case(s) share a query text",
+    ]
+    shared = [rows[0], {"case_id": "CWE:2", "query_text": "a"}]
+    assert problems(shared, {"CWE:1", "CWE:2"}) == ["1 case(s) share a query text"]
+
+
+def test_a_malformed_answers_reason_is_omitted_for_a_licence_restricted_standard(
+    tmp_path: Path, results_dir: Path
+) -> None:
+    items = scoring_items(tmp_path)
+    for item in items:  # every answer is malformed and quotes text
+        write_cached(item["path"], {"parsed": None, "parsing_error": "raw answer: <quoted>"})
+    reasons = {}
+    for standard in STANDARDS:
+        _result, _judged, failures = verify_candidates.score_standard(
+            items, standard, "gemini", "m"
+        )
+        reasons[standard] = failures[0]["reason"]
+    assert reasons["ISO 27001"] == "[text omitted: licence]"
+    assert reasons["CWE"] == "raw answer: <quoted>"

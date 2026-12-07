@@ -19,7 +19,7 @@ from scripts.compare_steps import runs_of
 from scripts.make_ablation import CWE, ISO, NIST
 from scripts.rerank_candidates import lookup_search
 from scripts.run_eval import K_MAX
-from scripts.verify_candidates import STEP5, threshold_file
+from scripts.verify_candidates import STEP6B, threshold_file
 
 FILLER = [f"x{j}" for j in range(10)]  # never gold
 
@@ -82,11 +82,11 @@ def threshold_report(chosen: float | None) -> dict[str, Any]:
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A temporary repo: DEV results where step 5 beats the baseline, TEST where it does not.
+    """A temporary repo: DEV results where step 6 beats the baseline, TEST where it does not.
 
-    On DEV the baseline and step 1b miss every case and step 5 hits every one; on TEST
-    every step misses every case. So "step 5 vs baseline" is an improvement on DEV and
-    not on TEST, which the DEV-next-to-TEST table must say.
+    On DEV the baseline and step 1b miss every case and step 6 (step 6b's runs) hits every
+    one; on TEST every step misses every case. So "step 6 vs baseline" is an improvement
+    on DEV and not on TEST, which the DEV-next-to-TEST table must say.
     """
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
     monkeypatch.setattr(config, "DOCS_DIR", tmp_path / "docs")
@@ -97,21 +97,21 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             dev_name = runs_of(label)[standard]
             write(
                 tmp_path / "results" / f"{dev_name}.json",
-                fake_result(dev_name, standard, "dev", hit=label == "step 5"),
+                fake_result(dev_name, standard, "dev", hit=label == "step 6"),
             )
             test_name = test_runs[standard]
             write(
                 tmp_path / "results" / "test" / f"{test_name}.json",
                 fake_result(test_name, standard, "test", hit=False),
             )
-    threshold = threshold_file(make_test_report.MODEL, STEP5, "test")
+    threshold = threshold_file(make_test_report.MODEL, STEP6B, "test")
     write(threshold, threshold_report(None))
     week1 = make_test_report.WEEK1_NIST
     write(tmp_path / "results" / f"{week1}.json", fake_result(week1, NIST, "all", hit=False))
     log = tmp_path / "results" / "test" / "test-runs.log"
     log.write_text(
         "2026-12-06T01:00:00+00:00\tw2_test_baseline_cwe\trecall@5=0\treason=r\n"
-        "2026-12-08T01:00:00+00:00\tw2_test_s5\trecall@5=0\treason=r\n"
+        "2026-12-08T01:00:00+00:00\tw2_test_s6b\trecall@5=0\treason=r\n"
     )
     (tmp_path / "docs").mkdir()
     readme = tmp_path / "README.md"
@@ -125,18 +125,23 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_main_writes_the_report_and_only_the_readme_test_block(repo: Path) -> None:
     assert make_test_report.main() == 0
     text = (repo / "docs" / "TEST-RESULTS.md").read_text()
-    assert "recall@5 on the NIST TEST half, step 5 (the final configuration) = 0.0000" in text
+    assert (
+        "recall@5 on the NIST TEST half, step 6 (step 6b, the final configuration) = 0.0000" in text
+    )
     assert "on 2026-12-06 to 2026-12-08 UTC (2 lines)" in text
     assert "### NIST TEST (n=4)" in text and "### combined TEST (n=12)" in text
     assert "### ISO 27001 TEST (n=4)" in text and "### CWE TEST (n=4)" in text
     assert "## Diagnostics (never the headline)" in text
     assert "## Secondary: hierarchy-aware recall@5 (never the headline)" in text
-    assert "| step 5 vs baseline | +0.0000 [+0.000, +0.000] no clear difference |" in text
+    assert "| step 6 vs baseline | +0.0000 [+0.000, +0.000] no clear difference |" in text
     assert "of the 4 NIST TEST cases, 4 have the same top 10 as in the week-1 run" in text
     assert "Run log of `docs/TEST-RUN.md`" in text and "nothing was changed" not in text
-    assert "### step 5 vs baseline (B - A)" in text
-    # step 5 vs baseline: an improvement on DEV, not on TEST, and the table says so
-    assert "| step 5 vs baseline | improvement | no clear difference | **no** |" in text
+    assert "### step 6 vs baseline (B - A)" in text
+    # step 6 vs baseline: an improvement on DEV, not on TEST, and the table says so
+    assert "| step 6 vs baseline | improvement | no clear difference | **no** |" in text
+    assert "## Step 6b: auto-accept on combined TEST" in text
+    assert "the step 1b vs step 6 difference is their joint effect" in text
+    assert "(step 6 vs step 5) is not repeated on TEST" in text
     assert "| step 1b vs baseline | no clear difference | no clear difference | yes |" in text
     assert "**No threshold was chosen on DEV**" in text
     assert "| no gold topic among the 10 candidates |" in text  # the none_fit table
@@ -181,3 +186,11 @@ def test_hierarchy_recall_counts_a_direct_parent_and_is_never_below_strict() -> 
     neighbours = {"g0": {"x"}, "x": {"g0"}}  # "x" is g0's direct parent or child
     values = make_test_report.hierarchy_by_case(result, neighbours)
     assert values[f"{CWE}:S-0"] == 1.0 and values[f"{CWE}:S-1"] == 0.0
+
+
+def test_the_final_step_is_step_6b_in_step_5s_place() -> None:
+    labels = [label for label, _change, _runs in make_test_report.TEST_STEPS]
+    assert labels == ["baseline", "step 1b", "step 6"]  # no step 4, no step 5 (owner)
+    final = dict((label, runs) for label, _change, runs in make_test_report.TEST_STEPS)["step 6"]
+    assert all(name.startswith("w2_test_s6b_finetuned-abstain-") for name in final.values())
+    assert make_test_report.FINAL_VERIFIER.label == make_test_report.FINAL_STEP

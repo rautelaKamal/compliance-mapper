@@ -4,8 +4,10 @@ Run, only after the final TEST run (docs/TEST-RUN.md):
   uv run python -m scripts.make_test_report
 
 The same format as the DEV reports (docs/ABLATION.md, scripts/compare_steps.py). For the
-three steps run on TEST (owner, 2026-12-05: baseline, step 1b and step 5, the adopted
-step; no step 4) it shows each step on five sets, as compare_steps does on DEV:
+three steps run on TEST (owner, 2026-12-05: baseline, step 1b and the adopted step; no
+step 4; step 6 was adopted over step 5 on DEV on 2026-12-07, so its row is step 6b, in
+step 5's place as declared in docs/STEP6.md) it shows each step on five sets, as
+compare_steps does on DEV:
 - NIST TEST, the headline set (EVAL-RULES section 5);
 - ISO 27001 TEST and CWE TEST on their own;
 - pool TEST = ISO 27001 test + CWE test (the second locked half, EVAL-RULES section 4);
@@ -17,7 +19,7 @@ configuration before the split existed (EVAL-RULES section 4).
 Every metric comes with its 95% bootstrap CI and every difference is a paired bootstrap
 (B - A) with the improvement rule's verdict. The same steps' DEV numbers are shown next
 to TEST, so a DEV win that does not hold up on TEST is reported as such (EVAL-RULES
-section 8). Step 5's auto-accept table and none_fit table on combined TEST come from its
+section 8). Step 6b's auto-accept table and none_fit table on combined TEST come from its
 TEST threshold file, with the threshold chosen on DEV (never on TEST).
 
 It reads results/test/*.json, results/test/test-runs.log, the DEV and week-1 results and
@@ -51,12 +53,16 @@ from scripts.make_ablation import (
     precision_cell,
 )
 from scripts.make_readme_week2 import cell, update_readme
-from scripts.verify_candidates import SCORED_PROVIDER, STEP5, run_name, threshold_file
+from scripts.verify_candidates import SCORED_PROVIDER, STEP6B, run_name, threshold_file
 
 MODEL = MODELS[SCORED_PROVIDER]
 STANDARDS = (NIST, ISO, CWE)
+# The adopted step (docs/ABLATION.md): its label there ("step 6", whose runs are step
+# 6b's) and its verifier step. It gives the headline and the auto-accept table.
+FINAL_STEP = "step 6"
+FINAL_VERIFIER = STEP6B
 # (label, what the step adds, {standard: TEST run name}). The names are the ones the
-# commands in docs/TEST-RUN.md write; step 5's come from verify_candidates itself.
+# commands in docs/TEST-RUN.md write; step 6b's come from verify_candidates itself.
 TEST_STEPS: list[tuple[str, str, dict[str, str]]] = [
     (
         "baseline",
@@ -69,13 +75,14 @@ TEST_STEPS: list[tuple[str, str, dict[str, str]]] = [
     ),
     ("step 1b", "+ full-text (title only), RRF", dict(STEP1B_TEST_RESULTS)),
     (
-        "step 5",
-        "+ LLM verifier re-orders the top 10, may say no candidate fits (adopted)",
-        {s: run_name(MODEL, s, STEP5, "test") for s in STANDARDS},
+        FINAL_STEP,
+        "step 6b: step 1b with the fine-tuned bge-m3 (seed 1), then step 5's LLM verifier "
+        "re-orders the top 10 and may say no candidate fits (adopted)",
+        {s: run_name(MODEL, s, FINAL_VERIFIER, "test") for s in STANDARDS},
     ),
 ]
 # (A, B): each difference is B - A, paired over the same cases.
-COMPARISONS = (("baseline", "step 1b"), ("baseline", "step 5"), ("step 1b", "step 5"))
+COMPARISONS = (("baseline", "step 1b"), ("baseline", FINAL_STEP), ("step 1b", FINAL_STEP))
 # (key, name in the TEST tables): the same keys are used for the DEV sets.
 SETS = (
     ("nist", "NIST TEST"),
@@ -243,7 +250,7 @@ def dev_vs_test(
 
 
 def auto_accept_lines(report: dict[str, Any]) -> list[str]:
-    """Step 5's auto-accept grid on combined TEST, with the threshold chosen on DEV."""
+    """Step 6b's auto-accept grid on combined TEST, with the threshold chosen on DEV."""
     chosen = report["chosen_threshold"]
     if chosen is None:
         verdict_line = (
@@ -369,11 +376,11 @@ def week1_line(baseline_nist: dict[str, Any], week1: dict[str, Any]) -> str:
 
 def headline(test: dict[str, dict[str, dict[str, Any]]]) -> str:
     """The one headline number (EVAL-RULES section 5): NIST TEST recall@5 of the final step."""
-    nist = test["step 5"]["nist"]
+    nist = test[FINAL_STEP]["nist"]
     return (
-        f"**Headline (EVAL-RULES section 5): recall@5 on the NIST TEST half, step 5 (the final "
-        f"configuration) = {cell(nist, 'recall@5')}** (n={nist['metrics']['n_cases']}, 95% "
-        "bootstrap CI)."
+        f"**Headline (EVAL-RULES section 5): recall@5 on the NIST TEST half, {FINAL_STEP} "
+        f"(step 6b, the final configuration) = {cell(nist, 'recall@5')}** "
+        f"(n={nist['metrics']['n_cases']}, 95% bootstrap CI)."
     )
 
 
@@ -419,7 +426,7 @@ def report_lines(
         "",
         *dev_vs_test(dev, test),
         "",
-        "## Step 5: auto-accept on combined TEST",
+        "## Step 6b: auto-accept on combined TEST",
         "",
         *auto_accept_lines(threshold),
         "## Diagnostics (never the headline)",
@@ -448,6 +455,15 @@ def report_lines(
         "5.10), an exception accepted by the owner (CLAUDE.md, 2026-12-03).",
         "- recall@10 bounds what re-ordering the top 10 can reach: a gold topic the retriever "
         "never found cannot be moved up by the verifier.",
+        f"- {FINAL_STEP} (step 6b) differs from step 1b in two ways at once: its retrieval "
+        "uses the fine-tuned bge-m3 (seed 1) and the LLM verifier re-orders the top 10, so "
+        f"the step 1b vs {FINAL_STEP} difference is their joint effect. The model was trained "
+        "on expert links of other standards only: no NIST 800-53 v5, ISO 27001 or CWE "
+        "section, and no DEV or TEST case (`docs/STEP6-DATA.md`).",
+        f"- The DEV comparison that adopted {FINAL_STEP} ({FINAL_STEP} vs step 5) is not "
+        "repeated on TEST: step 5 is not run there, as declared (`docs/STEP6.md`). So TEST "
+        "cannot confirm or refute that adoption; it measures the final configuration against "
+        "the baseline and step 1b.",
         "- A few sections of other standards quote an eval standard's title (e.g. two ASVS "
         "sections quote CWE titles), so that text is in the index as other standards' text, "
         "which the leakage rule allows; it is the same for every step compared here.",
@@ -492,7 +508,7 @@ def main() -> int:
     """Load every TEST and DEV set, then write docs/TEST-RESULTS.md and the README block."""
     test = {label: sets_of(runs, load_test) for label, _change, runs in TEST_STEPS}
     dev = {label: sets_of(runs_of(label), load) for label, _change, _runs in TEST_STEPS}
-    threshold_path = threshold_file(MODEL, STEP5, "test")
+    threshold_path = threshold_file(MODEL, FINAL_VERIFIER, "test")
     threshold = json.loads(threshold_path.read_text(encoding="utf-8"))
     dates = run_dates(test_dir() / "test-runs.log")
     parents = parent_map(read_topics(config.TOPICS_JSONL))

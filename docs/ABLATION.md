@@ -15,7 +15,7 @@ Metric: recall@5 with its 95% bootstrap CI. **Combined DEV** = NIST dev + ISO 27
 | step 5 | step 4 + the verifier may answer that no candidate fits (none_fit); auto-accept needs none_fit false (pre-declared) | 0.4463 [0.387, 0.508] (n=254) | 0.4133 [0.340, 0.493] | 0.4939 [0.408, 0.575] | -0.0010 [-0.003, +0.000] (vs step 4) | +0.1593 [+0.111, +0.207] | keep | improvement |
 | step 6 | fine-tuned bge-m3 in step 1b, then step 5's verifier on its top 10 = step 6b (pre-declared; runs only if retrieval recall@10 clearly improves) | 0.5051 [0.442, 0.563] (n=254) | 0.4867 [0.407, 0.567] | 0.5318 [0.440, 0.617] | +0.0588 [+0.025, +0.097] (vs step 5) | +0.2181 [+0.162, +0.270] | keep | improvement |
 
-Cost added by a step (used only by the adoption rule): step 1: adds a Postgres full-text query and the RRF fusion (latency); step 1b: same cost as step 1: over the baseline it adds a Postgres full-text query and the RRF fusion (latency); step 3: adds a second model (bge-reranker-base) and its latency; step 3b: adds a second model (bge-reranker-base) and its latency; step 4: adds one LLM API call per query; step 6: replaces the public bge-m3 with a model trained here, whose weights must be stored and maintained and carry a licence question (NOTICE.md). Measured in the step-3 run (`rerank_report_top50.json`): 2.15 s per query on average, model load 11.9 s, peak RSS 916 MB, MPS memory 1073 MB.
+Cost added by a step (used only by the adoption rule): step 1: adds a Postgres full-text query and the RRF fusion (latency); step 1b: same cost as step 1: over the baseline it adds a Postgres full-text query and the RRF fusion (latency); step 3: adds a second model (bge-reranker-base) and its latency; step 3b: adds a second model (bge-reranker-base) and its latency; step 4: adds one LLM API call per query; step 6: replaces the public bge-m3 with a model trained here, whose weights must be stored and maintained and carry a licence question (NOTICE.md). The reranker of steps 3 and 3b, measured in the step-3 run (`rerank_report_top50.json`): 2.15 s per query on average, model load 11.9 s, peak RSS 916 MB, MPS memory 1073 MB.
 
 ## Step 5 in plain words
 
@@ -31,8 +31,8 @@ Decision by the declared rule (table above): **keep**. Step 5 adds no model and 
 Decision by the declared rule (table above): **keep**, compared with step 5 on combined-DEV recall@5. It adds cost (a model trained here) and its paired CI is entirely above zero, so it is adopted: the final TEST run scores the baseline, step 1b and step 6b in place of step 5 (`docs/STEP6.md`, `docs/TEST-RUN.md`).
 
 - **Recall@5 vs step 5:** +0.059 [+0.025, +0.097] (improvement) on combined DEV; +0.073 [+0.020, +0.133] (improvement) on NIST dev and +0.038 [+0.011, +0.071] (improvement) on the ISO 27001 + CWE pool.
-- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from 0.4519 (step 5's candidates) to 0.5390; the verifier and its prompt are unchanged.
-- **Recall@1 vs step 5:** +0.034 [+0.003, +0.063] (improvement) on combined DEV and +0.025 [+0.005, +0.054] (improvement) on the ISO 27001 + CWE pool.
+- **Where it comes from: retrieval.** Recall@10 on combined DEV rose from 0.4519 (step 5's candidates) to 0.5390, +0.087 [+0.051, +0.128] (improvement); the verifier and its prompt are unchanged.
+- **Recall@1 vs step 5:** +0.034 [+0.003, +0.063] (improvement) on combined DEV; +0.040 [-0.007, +0.087] (no clear difference) on NIST dev and +0.025 [+0.005, +0.054] (improvement) on the ISO 27001 + CWE pool.
 - **What `none_fit` caught:** when no gold topic was among the 10 candidates, the verifier said that no candidate fits in 38% (41/108) of those cases. When a gold topic was there, it said so in 12% (17/146): false alarms.
 - **Auto-accept: still not reached.** No threshold's precision CI lower bound reaches 0.7, so every mapping goes to human review.
 

@@ -37,8 +37,11 @@ limit). The results, the threshold table, the `none_fit` table and the decision 
 paired comparison with step 4 comes from
 `uv run python -m scripts.compare_steps "step 4" "step 5"`. By the declared rule step 5 is
 adopted, because its combined-DEV recall@5 CI vs step 4 is not entirely below zero (its
-upper end is 0). So the final TEST run uses step 5 (prompt `v4`). No threshold reaches the
-precision target, so auto-accept stays off and every mapping goes to human review.
+upper end is 0). Step 6 was later adopted over step 5 on DEV (2026-12-07,
+`docs/ABLATION.md`), so the final TEST run uses step 6b: step 5's verifier (prompt `v4`)
+on the fine-tuned model's candidates (`docs/STEP6.md`, `docs/TEST-RUN.md`). No threshold
+reaches the precision target, so auto-accept stays off and every mapping goes to human
+review.
 
 ## What it does
 

@@ -3,7 +3,8 @@
 Run: uv run python -m scripts.cache_candidates                 # DEV (the default)
      uv run python -m scripts.cache_candidates --split test --final-test-run --reason "..."
      uv run python -m scripts.cache_candidates --model-path data/models/step6-seed1 \
-         --model-name step6-seed1                              # step 6: DEV only
+         --model-name step6-seed1                              # step 6 (DEV; TEST with the
+                                                               # same lock as above)
 
 Retriever (docs/ABLATION.md, step 1b): RRF (k=60, depth 50) of dense bge-m3 on the full
 query and Postgres full-text on the title only; NIST query = title + OSCAL statement.
@@ -24,10 +25,15 @@ Step 6 (--model-path PATH --model-name NAME): the same retriever, with a fine-tu
 loaded from a local folder for the dense side, over the rows scripts.embed_topics stored
 under NAME (dense vectors and the full-text side's topic texts). Before the model is
 loaded, every 'exclude:<X>' variant must exist for NAME and hold exactly the base model's
-topic texts; a missing variant stops the run, it never falls back to the base rows. DEV
-only: --split test with --model-path is refused. Output: data/processed/candidates/
-<NAME>/ (or --out-dir), same row format. The top-10 check is skipped: the committed
+topic texts; a missing variant stops the run, it never falls back to the base rows.
+Output: data/processed/candidates/<NAME>/ on DEV (or --out-dir, e.g. a scratch folder for
+the TEST-run preflight), same row format. The top-10 check is skipped: the committed
 step-1b result files are the base model's, so they say nothing about a fine-tuned one.
+TEST (step 6 adopted on DEV on 2026-12-07; docs/TEST-RUN.md): --split test with
+--model-path needs the same --final-test-run and --reason, writes to the fixed folder
+data/processed/candidates/<NAME>-test/ (no --out-dir, so step 6b's verifier finds it and
+the DEV files are never touched), is refused if that folder already holds candidates, and
+logs each standard in results/test/test-runs.log.
 """
 
 import argparse
@@ -74,6 +80,13 @@ STEP1B_TEST_RESULTS = {
     "CWE": "w2_test_s1b_hybrid-rrf60-fts-title_cwe",
 }
 SPLIT_PARTS = ("dev", "test")
+# The only fine-tuned model that may run on TEST: the adopted step 6b's seed 1 (docs/STEP6.md,
+# docs/TEST-RUN.md), with the SHA-256 of its model.safetensors as trained
+# (step6/runs/kaggle-v1/step6-seed-1-manifest.json). scripts/verify_candidates.py pins the
+# same value for step 6b.
+TEST_MODEL_WEIGHTS = {
+    "step6-seed1": "9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529",
+}
 TOP10_SKIPPED = "skipped: fine-tuned model; the committed step-1b result files are the base model's"
 
 TOPIC_TEXTS_SQL = """
@@ -91,11 +104,13 @@ def candidate_dir(part: str) -> Path:
     return TEST_CANDIDATE_DIR if part == "test" else CANDIDATE_DIR
 
 
-def fine_tuned_dir(model_name: str, out_dir: Path | None) -> Path:
-    """Where a fine-tuned model's DEV candidates go: --out-dir, else candidates/<model-name>/."""
+def fine_tuned_dir(model_name: str, out_dir: Path | None, part: str = "dev") -> Path:
+    """Where a fine-tuned model's candidates go: --out-dir, else candidates/<model-name>/
+    on DEV and candidates/<model-name>-test/ on TEST (never the DEV folder)."""
     if out_dir is not None:
         return out_dir
-    return config.PROCESSED_DIR / "candidates" / slug_of(model_name)
+    suffix = "-test" if part == "test" else ""
+    return config.PROCESSED_DIR / "candidates" / f"{slug_of(model_name)}{suffix}"
 
 
 def step1b_result_path(standard: str, part: str) -> Path:
@@ -154,6 +169,40 @@ def refuse_existing_test_candidates(out_dir: Path) -> None:
         )
 
 
+def refuse_existing_fine_tuned_candidates(out_dir: Path) -> None:
+    """Stop before anything is loaded if a fine-tuned model's DEV folder already holds files.
+
+    A fine-tuned run never overwrites candidate files: step 6b's DEV run is pinned to the
+    SHA-256 of the files in candidates/step6-seed1/, so a re-cache goes to a new folder
+    (--out-dir, e.g. the TEST-run preflight's scratch folder).
+    """
+    existing = [p.name for p in sorted(out_dir.glob("*.jsonl"))]
+    if existing:
+        raise SystemExit(
+            f"STOP: candidates already cached ({', '.join(existing)} in {out_dir}); a "
+            "fine-tuned run never overwrites them. Nothing was run. Use a new --out-dir."
+        )
+
+
+def refuse_unpinned_test_model(model_name: str, weights: dict[str, str]) -> None:
+    """On TEST, stop before any TEST case is read unless this is the pinned TEST model.
+
+    The model name must be in TEST_MODEL_WEIGHTS and the folder's model.safetensors must
+    have that SHA-256, so another seed's folder can never be cached under seed 1's name.
+    """
+    pinned = TEST_MODEL_WEIGHTS.get(model_name)
+    if pinned is None:
+        raise SystemExit(
+            f"{model_name} is not the model of a TEST step (only {', '.join(TEST_MODEL_WEIGHTS)})"
+            "; nothing was run"
+        )
+    if weights.get("model.safetensors") != pinned:
+        raise SystemExit(
+            f"{model_name}: the folder's model.safetensors is not the pinned weights "
+            f"({pinned[:12]}...); nothing was run"
+        )
+
+
 def topic_text_differences(texts: dict[str, str], base_texts: dict[str, str]) -> list[str]:
     """The cre_ids whose stored topic text differs between two models (or is missing in one).
 
@@ -199,9 +248,10 @@ def check_fine_tuned_args(parser: argparse.ArgumentParser, args: argparse.Namesp
     """Stop with a clear message unless the step-6 options are used correctly.
 
     --model-path and --model-name go together; --out-dir only with them (the base model
-    always writes step1b/); DEV only (the TEST half stays locked for step 6); the name must
-    not be the base model's; the folder must be a local sentence-transformers folder; the
-    output must not be a step-1b folder.
+    always writes step1b/) and only on DEV (TEST candidates go to their fixed folder); the
+    name must not be the base model's; the folder must be a local sentence-transformers
+    folder; the output must not be a step-1b folder. The TEST lock itself is checked in
+    main (refuse_locked_test), as for the base model.
     """
     if args.model_path is None and args.model_name is None:
         if args.out_dir is not None:
@@ -209,17 +259,17 @@ def check_fine_tuned_args(parser: argparse.ArgumentParser, args: argparse.Namesp
         return
     if args.model_path is None or args.model_name is None:
         parser.error("--model-path and --model-name go together")
-    if args.split != "dev":
+    if args.split == "test" and args.out_dir is not None:
         parser.error(
-            "a fine-tuned model (--model-path) runs on DEV only: --split test is refused for "
-            "step 6; the TEST half stays locked (EVAL-RULES section 4)"
+            "--out-dir is refused with --split test: TEST candidates go to "
+            "data/processed/candidates/<model-name>-test/, where step 6b's verifier reads them"
         )
     try:
         refuse_reserved_model_name(args.model_name, config.embed_model_name())
         require_local_model_dir(args.model_path)
     except ValueError as exc:
         parser.error(str(exc))
-    out = fine_tuned_dir(args.model_name, args.out_dir).resolve()
+    out = fine_tuned_dir(args.model_name, args.out_dir, args.split).resolve()
     if out in {CANDIDATE_DIR.resolve(), TEST_CANDIDATE_DIR.resolve()}:
         parser.error(f"{out} holds the base model's step-1b candidates; choose another folder")
 
@@ -245,7 +295,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--model-path",
         type=Path,
         default=None,
-        help="step 6: local sentence-transformers folder of a fine-tuned bge-m3 (DEV only)",
+        help="step 6: local sentence-transformers folder of a fine-tuned bge-m3",
     )
     parser.add_argument(
         "--model-name",
@@ -256,7 +306,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--out-dir",
         type=Path,
         default=None,
-        help="step 6: output folder (default data/processed/candidates/<model-name>/)",
+        help="step 6, DEV only: output folder (default data/processed/candidates/"
+        "<model-name>/; TEST always <model-name>-test/)",
     )
     args = parser.parse_args(argv)
     check_fine_tuned_args(parser, args)
@@ -290,13 +341,17 @@ def main(argv: list[str] | None = None) -> int:
     refuse_locked_test(args.split, args.final_test_run, args.reason)
     fine_tuned = args.model_path is not None
     if fine_tuned:
-        out_dir = fine_tuned_dir(args.model_name, args.out_dir)
+        out_dir = fine_tuned_dir(args.model_name, args.out_dir, args.split)
         extra_meta = fine_tuned_meta(args.model_name, args.model_path)
     else:
         out_dir = candidate_dir(args.split)
         extra_meta = {}
     if args.split == "test":
         refuse_existing_test_candidates(out_dir)
+        if fine_tuned:
+            refuse_unpinned_test_model(args.model_name, extra_meta["weights_sha256"])
+    elif fine_tuned:
+        refuse_existing_fine_tuned_candidates(out_dir)
     if not fine_tuned:
         refuse_missing_step1b(args.split)
     start = time.perf_counter()
@@ -324,6 +379,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{standard}: {len(rows)} cases, {DEPTH} candidates each -> {path}")
             if fine_tuned:
                 print(f"  top-10 check {TOP10_SKIPPED}")
+                if args.split == "test":
+                    name = f"cache_candidates {slug_of(model)} {slug_of(standard)}"
+                    note = f"step-6 candidates cached ({model}): {len(rows)} cases"
+                    log_test_access(config.RESULTS_DIR, name, note, args.reason)
                 continue
             mismatches = top10_mismatches(rows, standard, args.split)
             print(f"  top-10 differs from the step-1b result file in {mismatches} case(s)")

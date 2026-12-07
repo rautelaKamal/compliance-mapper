@@ -1,17 +1,21 @@
 """Steps 4, 5 and 6b: the LLM verifier judges the top 10 candidates of every case of one half.
 
 Steps 4 and 5 use step 1b's candidates; step 6b uses step 5's verifier on the candidates
-of step 6a (step 1b with the fine-tuned bge-m3 of seed 1), pinned by their SHA-256.
+of step 6a (step 1b with the fine-tuned bge-m3 of seed 1): on DEV the files pinned by their
+SHA-256, on TEST the files cached with the same weights (meta.json checked).
 
 Run:
   uv run python -m scripts.verify_candidates --dry-run       # NO calls: exact call count
   uv run python -m scripts.verify_candidates --max-calls N   # at most N API calls (N >= 0;
                                                              # 0 = score a full cache)
-  add --step 5 for step 5 ("abstain", prompt v4); the default is step 4 (prompt v3)
+  add --step 5 for step 5 ("abstain", prompt v4) or --step 6 for step 6b (prompt v4 on
+  seed 1's candidates); the default is step 4 (prompt v3)
 
 How it works:
-1. For each case (DEV by default), take the cached step-1b candidates (data/processed/
-   candidates/step1b/, the same lists step 3 used) and build one prompt from the query and the top
+1. For each case (DEV by default), take the step's cached candidates (step 1b's in
+   data/processed/candidates/step1b/, the same lists step 3 used; step 6b's in
+   candidates/step6-seed1/), check that they hold exactly the half's case ids with
+   distinct query texts, and build one prompt from the query and the top
    K=10 candidates' index texts (case's standard held out), labelled "A".."J". The LLM
    never sees a topic id; the label -> id map stays in the code (and in the cache record,
    for audit).
@@ -29,8 +33,10 @@ one more instruction and the none_fit answer field) and in auto-accept (none_fit
 false); same model, settings, candidates and ranking.
 
 The final TEST run (owner, 2026-12-05; docs/TEST-RUN.md): add --split test
---final-test-run --reason "..." (step 5 only: step 4 is not run on TEST). It reads the
-TEST candidates (data/processed/candidates/step1b-test/), writes to results/test/, logs
+--final-test-run --reason "..." (step 6b only: step 6 was adopted on DEV on 2026-12-07,
+so step 6b runs in place of step 5, as declared; step 4 is not run on TEST). It reads
+step 6b's TEST candidates (data/processed/candidates/step6-seed1-test/, written by
+scripts.cache_candidates --split test --model-path ...), writes to results/test/, logs
 each standard in results/test/test-runs.log instead of dev-trials.log, and never chooses
 a threshold on TEST: the threshold table shows the grid with the threshold chosen on
 combined DEV. Its outputs are never overwritten either (scored once).
@@ -69,7 +75,9 @@ from compliance_mapper.llm_client import (
 from compliance_mapper.metrics import recall_at_k
 from compliance_mapper.prompt_ids import only_ids_removed, strip_ids
 from compliance_mapper.records import read_jsonl
+from compliance_mapper.restricted import public_text
 from compliance_mapper.runner import run_eval, write_result
+from compliance_mapper.splits import find_split, select_case_ids
 from compliance_mapper.verifier import (
     LABELS,
     PRECISION_TARGET,
@@ -90,7 +98,16 @@ from compliance_mapper.verifier import (
     wilson_interval,
     with_cre_ids,
 )
-from scripts.cache_candidates import SPLIT_PARTS, STANDARDS, candidate_dir, slug_of
+from scripts.cache_candidates import (
+    DEPTH,
+    RRF_K,
+    SPLIT_PARTS,
+    STANDARDS,
+    TEST_MODEL_WEIGHTS,
+    candidate_dir,
+    fine_tuned_dir,
+    slug_of,
+)
 from scripts.rerank_candidates import check_deadline, lookup_search, split_info, topic_texts_for
 from scripts.run_eval import K_MAX, log_dev_trial, log_test_run, refuse_locked_test
 
@@ -125,39 +142,40 @@ class Step:
     method: str  # the run_config "method"
     # TEST result files (results/test/), or None: the step is never run on TEST
     test_run_prefix: str | None = None
-    # DEV candidates: data/processed/candidates/<folder>/ (step 1b's, or a fine-tuned model's)
+    # Candidates: data/processed/candidates/<folder>/ on DEV (step 1b's, or a fine-tuned
+    # model's); on TEST step1b-test/ or <folder>-test/ (scripts.cache_candidates)
     candidates: str = "step1b"
     retriever: str = "step 1b (RRF k=60, depth 50, full-text on title only)"
     # The embedding model behind the candidates (None: the base model, config.embed_model_name)
     embed_model: str | None = None
     embed_weights_sha256: str | None = None
-    # Pinned candidate files {file name: SHA-256}, checked before any call (None: not pinned)
+    # Pinned DEV candidate files {file name: SHA-256}, checked before any call (None: not
+    # pinned). TEST files are cached after this pin, so on TEST meta.json is checked instead.
     candidates_sha256: tuple[tuple[str, str], ...] | None = None
 
 
 STEP4 = Step("step 4", PROMPT_VERSION, "w2_dev_s4_verify", "hybrid+llm-verifier")
-# Step 5 is the adopted step, so it alone is run on TEST (owner, 2026-12-05: no step 4).
-STEP5 = Step(
-    "step 5",
-    PROMPT_VERSION_ABSTAIN,
-    "w2_dev_s5_abstain",
-    "hybrid+llm-verifier+abstain",
-    test_run_prefix="w2_test_s5_abstain",
-)
+# Step 5 is not run on TEST: step 6 was adopted over it on DEV (2026-12-07), and its
+# declaration puts step 6b in step 5's place on TEST (docs/STEP6.md). No step 4 on TEST
+# either (owner, 2026-12-05).
+STEP5 = Step("step 5", PROMPT_VERSION_ABSTAIN, "w2_dev_s5_abstain", "hybrid+llm-verifier+abstain")
 # Step 6b (docs/STEP6.md, declared 2026-12-05): step 5's verifier, unchanged (prompt v4,
 # same model and settings), on the DEV candidates of step 6a, i.e. step 1b retrieval with
 # the fine-tuned bge-m3 of seed 1 (the adoption candidate). Run because the recall@10
-# gate passed. No TEST names yet: they are added only if step 6b is adopted.
+# gate passed; adopted over step 5 on DEV (2026-12-07, docs/ABLATION.md), so it is the
+# verifier step of the final TEST run (TEST names added after the adoption, before any
+# TEST number).
 STEP6B = Step(
     "step 6",
     PROMPT_VERSION_ABSTAIN,
     "w2_dev_s6b_finetuned-abstain",
     "fine-tuned hybrid+llm-verifier+abstain",
+    test_run_prefix="w2_test_s6b_finetuned-abstain",
     candidates="step6-seed1",
     retriever="step 6a: step 1b (RRF k=60, depth 50, full-text on title only) with the "
     "fine-tuned bge-m3 of seed 1 (step6-seed1)",
     embed_model="step6-seed1",
-    embed_weights_sha256="9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529",
+    embed_weights_sha256=TEST_MODEL_WEIGHTS["step6-seed1"],  # 9e65ee6d...
     # The DEV candidates cached on 2026-12-06 (docs/STEP6.md run log), frozen for the run.
     candidates_sha256=(
         (
@@ -177,9 +195,13 @@ def model_slug(model: str) -> str:
 
 
 def refuse_untested_step(step: Step, part: str) -> None:
-    """Stop if this step may not run on this half: only step 5 runs on TEST (owner, 2026-12-05)."""
+    """Stop if this step may not run on this half: only step 6b runs on TEST.
+
+    Owner, 2026-12-05: no step 4 on TEST; step 6 adopted on DEV on 2026-12-07, so step 6b
+    runs in place of step 5 (docs/STEP6.md, docs/TEST-RUN.md).
+    """
     if part == "test" and step.test_run_prefix is None:
-        raise SystemExit(f"{step.label} is not run on TEST (owner, 2026-12-05: step 5 only)")
+        raise SystemExit(f"{step.label} is not run on TEST (only step 6b is: docs/TEST-RUN.md)")
 
 
 def prefix_for(step: Step, part: str = "dev") -> str:
@@ -294,35 +316,45 @@ def id_stripping(query: str, texts: list[str]) -> dict[str, Any]:
 
 
 def candidates_folder(step: Step, part: str) -> Path:
-    """Where a step's candidates are: the TEST folder on TEST, else the step's DEV folder.
+    """Where a step's candidates are on one half.
 
-    The TEST folder holds step 1b's TEST candidates only, so a step with other candidates
-    (step 6b) is refused on TEST: it would otherwise score base candidates under its name.
+    DEV: candidates/<step.candidates>/. TEST: step 1b's TEST folder (step1b-test/) for a
+    step on step 1b's candidates, else the fine-tuned model's own TEST folder
+    (<step.candidates>-test/, as scripts.cache_candidates writes it), so a step never
+    scores another retriever's candidates under its name.
     """
     if part == "test":
-        if step.candidates != "step1b":
-            raise SystemExit(f"{step.label}: no TEST candidates of {step.candidates} exist")
-        return candidate_dir("test")
+        if step.candidates == "step1b":
+            return candidate_dir("test")
+        return fine_tuned_dir(step.candidates, None, "test")
     return config.PROCESSED_DIR / "candidates" / step.candidates
 
 
-def pinned_input_problems(step: Step, folder: Path) -> list[str]:
+def pinned_input_problems(step: Step, folder: Path, part: str = "dev") -> list[str]:
     """Why a pinned step's candidate folder is not the one declared (empty list = it is).
 
-    For step 6b: each candidate file has its recorded SHA-256, and meta.json names the same
-    model, the DEV split and the same weights, so a re-cached folder can never be mixed in.
+    For step 6b on DEV: each candidate file has its recorded SHA-256, and meta.json names
+    the same model, the DEV split and the same weights, so a re-cached folder can never be
+    mixed in. On TEST the files did not exist when the pin was written, so each standard's
+    file must exist and meta.json must name the same model, the TEST split and the same
+    weights.
     """
     if step.candidates_sha256 is None:
         return []
     problems = []
     for name, digest in step.candidates_sha256:
         path = folder / name
-        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        if part == "test":
+            if not path.exists():
+                problems.append(f"{name} is missing")
+        elif not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             problems.append(f"{name} is missing or differs from the pinned SHA-256")
     meta_path = folder / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    if meta.get("model") != step.embed_model or meta.get("split") != "dev":
-        problems.append("meta.json does not name the pinned model and the DEV split")
+    if meta.get("model") != step.embed_model or meta.get("split") != part:
+        problems.append(f"meta.json does not name the pinned model and the {part.upper()} split")
+    if part == "test" and (meta.get("depth"), meta.get("rrf_k")) != (DEPTH, RRF_K):
+        problems.append(f"meta.json does not record depth {DEPTH} and rrf_k {RRF_K}")
     if (meta.get("weights_sha256") or {}).get("model.safetensors") != step.embed_weights_sha256:
         problems.append("meta.json records other weights than the pinned ones")
     return problems
@@ -333,12 +365,41 @@ def build_items(
 ) -> list[dict[str, Any]]:
     """One item per case of one standard and half (no calls); pinned inputs checked first."""
     folder = candidates_folder(step, part)
-    problems = pinned_input_problems(step, folder)
+    problems = pinned_input_problems(step, folder, part)
     if problems:
         raise SystemExit(f"{step.label}: STOP before any call: {problems}")
-    texts = topic_texts_for(standard)
     rows = read_jsonl(folder / f"{slug_of(standard)}.jsonl")
+    row_problems = candidate_row_problems(rows, split_case_ids(standard, part))
+    if row_problems:
+        raise SystemExit(f"{step.label}, {standard}: STOP before any call: {row_problems}")
+    texts = topic_texts_for(standard)
     return [make_item(standard, row, texts, provider, model, step) for row in rows]
+
+
+def split_case_ids(standard: str, part: str) -> set[str]:
+    """The case ids of one standard in one half, from its committed split file."""
+    _, split = find_split(config.REPO_ROOT / "splits", standard)
+    return {cid for cid in select_case_ids(split, part) if cid.startswith(f"{standard}:")}
+
+
+def candidate_row_problems(rows: list[dict[str, Any]], expected_ids: set[str]) -> list[str]:
+    """Why cached candidate rows cannot be sent (empty list = they can).
+
+    The rows must hold exactly the half's case ids, once each, with distinct query texts:
+    scoring maps answers back by query text, so a shared text would stop the run only
+    after every call was made. Counts only, never a metric.
+    """
+    ids = [row["case_id"] for row in rows]
+    problems = []
+    if len(set(ids)) != len(ids):
+        problems.append(f"{len(ids) - len(set(ids))} case id(s) appear twice")
+    if set(ids) != expected_ids:
+        missing, extra = len(expected_ids - set(ids)), len(set(ids) - expected_ids)
+        problems.append(f"case ids differ from the split: {missing} missing, {extra} extra")
+    texts = [row["query_text"] for row in rows]
+    if len(set(texts)) != len(texts):
+        problems.append(f"{len(texts) - len(set(texts))} case(s) share a query text")
+    return problems
 
 
 def print_plan(items: list[dict[str, Any]], part: str = "dev") -> list[dict[str, Any]]:
@@ -669,16 +730,19 @@ def run_config_for(
     """The run_config written into one standard's step-4, 5 or 6b result file.
 
     "model" is the embedding model behind the candidates: the base model, or step 6b's
-    fine-tuned seed (with its weights' SHA-256 and the pinned candidate file's SHA-256).
+    fine-tuned seed (with its weights' SHA-256 and the SHA-256 of the candidate file read:
+    on DEV the pinned one, checked by pinned_input_problems; on TEST the file cached for
+    the run).
     """
     prompts_sha = hashlib.sha256("\n\n".join(it["prompt"] for it in mine).encode()).hexdigest()
+    candidate_file = candidates_folder(step, part) / f"{slug_of(standard)}.jsonl"
     return {
         "search": "db",
         "model": step.embed_model or config.embed_model_name(),
         **(
             {
                 "embed_weights_sha256": step.embed_weights_sha256,
-                "candidates_sha256": dict(step.candidates_sha256)[f"{slug_of(standard)}.jsonl"],
+                "candidates_sha256": hashlib.sha256(candidate_file.read_bytes()).hexdigest(),
             }
             if step.candidates_sha256 is not None
             else {}
@@ -727,7 +791,10 @@ def score_standard(
         by_query[item["row"]["query_text"]] = judged["ranked"]
         judged_all.append((judged, judged["ranked"][0][0] in item["row"]["gold_cre_ids"]))
         if judged["failure"]:
-            failures.append({"case_id": item["row"]["case_id"], "reason": judged["failure"]})
+            # A parsing error can quote the raw answer, which may echo a licence-restricted
+            # query (ISO 27001): its reason is then omitted (compliance_mapper/restricted.py).
+            reason = public_text(standard, judged["failure"])
+            failures.append({"case_id": item["row"]["case_id"], "reason": reason})
     if len(by_query) != len(mine):
         raise SystemExit(f"{standard}: two cases share a query text; cannot map results")
     cases = [

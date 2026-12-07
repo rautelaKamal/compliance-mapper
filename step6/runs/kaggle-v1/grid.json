@@ -1,0 +1,471 @@
+{
+  "complete": true,
+  "runs": [
+    {
+      "epochs": 1,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.4521060943603517,
+          "step": 5
+        },
+        {
+          "loss": 2.4258916854858397,
+          "step": 10
+        },
+        {
+          "loss": 2.2101806640625,
+          "step": 15
+        },
+        {
+          "loss": 2.562772750854492,
+          "step": 20
+        },
+        {
+          "loss": 2.1193063735961912,
+          "step": 25
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.67
+      },
+      "seed": 1,
+      "steps": 29,
+      "train_seconds": 56.0,
+      "training_loss": 2.437703412154625,
+      "val_recall_at_10": 0.4179285714285714
+    },
+    {
+      "epochs": 1,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.277165985107422,
+          "step": 5
+        },
+        {
+          "loss": 2.1104385375976564,
+          "step": 10
+        },
+        {
+          "loss": 1.9388862609863282,
+          "step": 15
+        },
+        {
+          "loss": 2.2025424957275392,
+          "step": 20
+        },
+        {
+          "loss": 1.7967611312866212,
+          "step": 25
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 29,
+      "train_seconds": 58.2,
+      "training_loss": 2.132120099560968,
+      "val_recall_at_10": 0.44042857142857145
+    },
+    {
+      "epochs": 2,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.5834625244140623,
+          "step": 5
+        },
+        {
+          "loss": 2.6094491958618162,
+          "step": 10
+        },
+        {
+          "loss": 2.2377784729003904,
+          "step": 15
+        },
+        {
+          "loss": 2.547513961791992,
+          "step": 20
+        },
+        {
+          "loss": 2.098845291137695,
+          "step": 25
+        },
+        {
+          "loss": 1.6373228073120116,
+          "step": 30
+        },
+        {
+          "loss": 1.5714352607727051,
+          "step": 35
+        },
+        {
+          "loss": 1.5946375846862793,
+          "step": 40
+        },
+        {
+          "loss": 1.7168468475341796,
+          "step": 45
+        },
+        {
+          "loss": 1.2365898132324218,
+          "step": 50
+        },
+        {
+          "loss": 1.5070661544799804,
+          "step": 55
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 58,
+      "train_seconds": 114.8,
+      "training_loss": 1.9838938877500336,
+      "val_recall_at_10": 0.44376190476190475
+    },
+    {
+      "epochs": 2,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.4521060943603517,
+          "step": 5
+        },
+        {
+          "loss": 2.266681671142578,
+          "step": 10
+        },
+        {
+          "loss": 1.9691110610961915,
+          "step": 15
+        },
+        {
+          "loss": 2.173910903930664,
+          "step": 20
+        },
+        {
+          "loss": 1.705313491821289,
+          "step": 25
+        },
+        {
+          "loss": 1.154099178314209,
+          "step": 30
+        },
+        {
+          "loss": 1.0079379081726074,
+          "step": 35
+        },
+        {
+          "loss": 1.0232561111450196,
+          "step": 40
+        },
+        {
+          "loss": 1.1314004898071288,
+          "step": 45
+        },
+        {
+          "loss": 0.7517646789550781,
+          "step": 50
+        },
+        {
+          "loss": 0.9793873786926269,
+          "step": 55
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 58,
+      "train_seconds": 115.5,
+      "training_loss": 1.5483028703722461,
+      "val_recall_at_10": 0.48876190476190473
+    },
+    {
+      "epochs": 3,
+      "learning_rate": 1e-05,
+      "loss_log": [
+        {
+          "loss": 3.637986755371094,
+          "step": 5
+        },
+        {
+          "loss": 2.813507080078125,
+          "step": 10
+        },
+        {
+          "loss": 2.312910461425781,
+          "step": 15
+        },
+        {
+          "loss": 2.5577417373657227,
+          "step": 20
+        },
+        {
+          "loss": 2.044698715209961,
+          "step": 25
+        },
+        {
+          "loss": 1.5675168991088868,
+          "step": 30
+        },
+        {
+          "loss": 1.4782095909118653,
+          "step": 35
+        },
+        {
+          "loss": 1.4511098861694336,
+          "step": 40
+        },
+        {
+          "loss": 1.561874771118164,
+          "step": 45
+        },
+        {
+          "loss": 1.0927839279174805,
+          "step": 50
+        },
+        {
+          "loss": 1.3055853843688965,
+          "step": 55
+        },
+        {
+          "loss": 0.9600849151611328,
+          "step": 60
+        },
+        {
+          "loss": 1.1559730529785157,
+          "step": 65
+        },
+        {
+          "loss": 1.0810002326965331,
+          "step": 70
+        },
+        {
+          "loss": 1.0935869216918945,
+          "step": 75
+        },
+        {
+          "loss": 1.0101163864135743,
+          "step": 80
+        },
+        {
+          "loss": 0.8722057342529297,
+          "step": 85
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        },
+        {
+          "anchors_with_masked_candidates": 311,
+          "batches": 29,
+          "epoch": 3,
+          "masked_candidates": 639,
+          "rows_not_trained": 16,
+          "rows_trained": 888
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 87,
+      "train_seconds": 173.2,
+      "training_loss": 1.617190957069397,
+      "val_recall_at_10": 0.4637619047619047
+    },
+    {
+      "epochs": 3,
+      "learning_rate": 2e-05,
+      "loss_log": [
+        {
+          "loss": 3.551167297363281,
+          "step": 5
+        },
+        {
+          "loss": 2.4484716415405274,
+          "step": 10
+        },
+        {
+          "loss": 2.032819366455078,
+          "step": 15
+        },
+        {
+          "loss": 2.203483009338379,
+          "step": 20
+        },
+        {
+          "loss": 1.7083015441894531,
+          "step": 25
+        },
+        {
+          "loss": 1.1432502746582032,
+          "step": 30
+        },
+        {
+          "loss": 0.9744705200195313,
+          "step": 35
+        },
+        {
+          "loss": 0.9833490371704101,
+          "step": 40
+        },
+        {
+          "loss": 1.0420684814453125,
+          "step": 45
+        },
+        {
+          "loss": 0.6798034191131592,
+          "step": 50
+        },
+        {
+          "loss": 0.8880672454833984,
+          "step": 55
+        },
+        {
+          "loss": 0.48391427993774416,
+          "step": 60
+        },
+        {
+          "loss": 0.6730117321014404,
+          "step": 65
+        },
+        {
+          "loss": 0.6270407199859619,
+          "step": 70
+        },
+        {
+          "loss": 0.5805812835693359,
+          "step": 75
+        },
+        {
+          "loss": 0.4942084789276123,
+          "step": 80
+        },
+        {
+          "loss": 0.4682281970977783,
+          "step": 85
+        }
+      ],
+      "masking": [
+        {
+          "anchors_with_masked_candidates": 307,
+          "batches": 29,
+          "epoch": 1,
+          "masked_candidates": 644,
+          "rows_not_trained": 19,
+          "rows_trained": 885
+        },
+        {
+          "anchors_with_masked_candidates": 313,
+          "batches": 29,
+          "epoch": 2,
+          "masked_candidates": 662,
+          "rows_not_trained": 21,
+          "rows_trained": 883
+        },
+        {
+          "anchors_with_masked_candidates": 311,
+          "batches": 29,
+          "epoch": 3,
+          "masked_candidates": 639,
+          "rows_not_trained": 16,
+          "rows_trained": 888
+        }
+      ],
+      "peak_gpu_memory_gib": {
+        "allocated": 10.4,
+        "reserved": 10.68
+      },
+      "seed": 1,
+      "steps": 87,
+      "train_seconds": 172.8,
+      "training_loss": 1.2086360317537155,
+      "val_recall_at_10": 0.5154285714285715
+    }
+  ],
+  "selected": {
+    "epochs": 3,
+    "learning_rate": 2e-05
+  }
+}

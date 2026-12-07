@@ -149,7 +149,8 @@ training data's SHA-256, the base revision, and the output weights' SHA-256.
   in `.env` works for the downloads.
 - The Kaggle notebook stays private. Its output zips also hold the weights: they are
   deleted once the Hub copy is downloaded and its hashes match
-  (`scripts/fetch_step6_model.py`).
+  (`scripts/fetch_step6_model.py`). Done: the owner deleted both notebooks on 2026-12-07
+  (run log).
 - The laptop holds the models only while they are evaluated, under `data/models/`
   (gitignored), and deletes each once its candidates are cached (disk). (On 2026-12-06
   all three were downloaded first, about 3.3 GB, since the disk then had room; each was
@@ -288,3 +289,19 @@ the DEV comparison, the gate, and step 6b if it runs.
   Auto-accept is still not reached. The final TEST run therefore scores the baseline,
   step 1b and step 6b; its step-6b commands are added to `docs/TEST-RUN.md` and reviewed
   by a fresh agent before any TEST number is computed.
+- 2026-12-07: the five small JSON files of Kaggle Version 1's Output (`grid.json`,
+  `hard_negatives.json`, `step6-seed-{1,2,3}-manifest.json`), downloaded by the owner,
+  were checked by the lead (a one-off check, not a repo script; every input is now
+  committed, so anyone can repeat it). The three manifests are byte-identical (SHA-256)
+  to the ones committed in `step6/runs/kaggle-v1/` and to the copies that
+  `scripts.fetch_step6_model` downloaded from the Hub (`data/models/step6-seed<n>.manifest.json`).
+  `grid.json` is complete and equals every manifest's `grid` and `selected_config`; the
+  pick is its run with the highest validation recall@10. `hard_negatives.json` equals
+  every manifest's `data`, base model, environment, base-model validation recall@10 and
+  hard-negative counts; its data hashes match the committed `step6/data/pairs.jsonl` and
+  `step6/data/topics.jsonl`; it holds one record per train pair, in pair order, ids only
+  (no text); every negative is a committed topic and not a gold topic of its pair; no
+  record is from ISO 27001, Cloud Controls Matrix or ETSI. Both files are now committed
+  in `step6/runs/kaggle-v1/`. The owner deleted both Kaggle notebooks (training and
+  push), and with them Version 1's Output: the private Hub repo is now the only durable
+  copy of the weights.

@@ -1,0 +1,7291 @@
+{
+  "base_model": {
+    "dtype": "float16",
+    "id": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181"
+  },
+  "base_model_val_recall_at_10": 0.32626190476190475,
+  "created_by": "scripts/train_step6.py (stage mine)",
+  "data": {
+    "pairs_sha256": "088f6bcad2706ea86a5d1f59c1962bc310a23441997bd719e5b9a90b1b0e5194",
+    "topics": 522,
+    "topics_sha256": "017447bb456f2ca7172f8db8e7b87d35f602cff8437a257093d195f6c18a5e1b",
+    "train_pairs": 904,
+    "train_sections": 516,
+    "train_standards": [
+      "ASVS",
+      "ENISA",
+      "NIST SSDF",
+      "OWASP AI Exchange",
+      "OWASP Cheat Sheets",
+      "OWASP Top 10 2021",
+      "OWASP Top10 for LLM",
+      "SAMM"
+    ],
+    "val_pairs": 142,
+    "val_sections": 100,
+    "validation_standards": [
+      "BIML",
+      "MITRE ATLAS",
+      "NIST 800-63",
+      "NIST AI 100-2",
+      "OWASP Top10 for ML"
+    ]
+  },
+  "environment": {
+    "cuda_version": "13.0",
+    "gpu_capability": "7.5",
+    "gpu_memory_gib": 14.56,
+    "gpu_name": "Tesla T4",
+    "packages": {
+      "accelerate": "1.16.0",
+      "datasets": "5.0.1",
+      "huggingface-hub": "1.33.0",
+      "numpy": "2.1.3",
+      "safetensors": "0.8.0",
+      "sentence-transformers": "6.3.0",
+      "tokenizers": "0.23.3",
+      "torch": "2.11.0+cu130",
+      "transformers": "5.24.1"
+    },
+    "platform": "kaggle",
+    "python": "3.13.16"
+  },
+  "fallback_count": 0,
+  "negatives": [
+    {
+      "cre_id": "616-305",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "V1.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "822-100",
+      "fell_back": false,
+      "negative_cre_id": "004-517",
+      "negative_rank": 2,
+      "section_id": "V1.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "820-878",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "V1.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "344-611",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.1.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "036-275",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.1.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "757-271",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.10.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "162-655",
+      "fell_back": false,
+      "negative_cre_id": "004-517",
+      "negative_rank": 1,
+      "section_id": "V1.11.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "670-660",
+      "fell_back": false,
+      "negative_cre_id": "177-260",
+      "negative_rank": 2,
+      "section_id": "V1.11.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "380-540",
+      "fell_back": false,
+      "negative_cre_id": "456-535",
+      "negative_rank": 2,
+      "section_id": "V1.11.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "384-344",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 1,
+      "section_id": "V1.12.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "273-600",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V1.14.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "171-222",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 2,
+      "section_id": "V1.14.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "053-751",
+      "fell_back": false,
+      "negative_cre_id": "635-851",
+      "negative_rank": 2,
+      "section_id": "V1.14.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "263-184",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "V1.14.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "515-021",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V1.14.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "673-475",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 2,
+      "section_id": "V1.14.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "330-281",
+      "fell_back": false,
+      "negative_cre_id": "278-413",
+      "negative_rank": 1,
+      "section_id": "V1.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "278-413",
+      "fell_back": false,
+      "negative_cre_id": "613-285",
+      "negative_rank": 2,
+      "section_id": "V1.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "113-133",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "576-042",
+      "fell_back": false,
+      "negative_cre_id": "364-516",
+      "negative_rank": 3,
+      "section_id": "V1.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "640-364",
+      "fell_back": false,
+      "negative_cre_id": "834-645",
+      "negative_rank": 1,
+      "section_id": "V1.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "117-371",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.4.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "801-310",
+      "fell_back": false,
+      "negative_cre_id": "715-644",
+      "negative_rank": 1,
+      "section_id": "V1.4.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "782-234",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V1.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "736-554",
+      "fell_back": false,
+      "negative_cre_id": "762-616",
+      "negative_rank": 2,
+      "section_id": "V1.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "848-711",
+      "fell_back": false,
+      "negative_cre_id": "657-084",
+      "negative_rank": 2,
+      "section_id": "V1.5.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "806-367",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 3,
+      "section_id": "V1.5.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "287-305",
+      "fell_back": false,
+      "negative_cre_id": "122-287",
+      "negative_rank": 1,
+      "section_id": "V1.6.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "508-702",
+      "fell_back": false,
+      "negative_cre_id": "122-287",
+      "negative_rank": 1,
+      "section_id": "V1.6.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "821-832",
+      "fell_back": false,
+      "negative_cre_id": "257-117",
+      "negative_rank": 2,
+      "section_id": "V1.6.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "232-325",
+      "fell_back": false,
+      "negative_cre_id": "673-475",
+      "negative_rank": 2,
+      "section_id": "V1.6.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "260-200",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 2,
+      "section_id": "V1.7.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "026-280",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 2,
+      "section_id": "V1.7.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "765-788",
+      "fell_back": false,
+      "negative_cre_id": "227-045",
+      "negative_rank": 1,
+      "section_id": "V1.8.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "731-120",
+      "fell_back": false,
+      "negative_cre_id": "004-517",
+      "negative_rank": 1,
+      "section_id": "V1.8.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "527-034",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.9.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "530-671",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V1.9.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "611-158",
+      "fell_back": false,
+      "negative_cre_id": "411-684",
+      "negative_rank": 1,
+      "section_id": "V10.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "834-645",
+      "fell_back": false,
+      "negative_cre_id": "613-286",
+      "negative_rank": 2,
+      "section_id": "V10.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "540-566",
+      "fell_back": false,
+      "negative_cre_id": "834-645",
+      "negative_rank": 1,
+      "section_id": "V10.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "838-636",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 2,
+      "section_id": "V10.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "418-525",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 2,
+      "section_id": "V10.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "265-800",
+      "fell_back": false,
+      "negative_cre_id": "418-525",
+      "negative_rank": 2,
+      "section_id": "V10.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "154-031",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 1,
+      "section_id": "V10.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "028-254",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V10.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "307-507",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V10.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "336-512",
+      "fell_back": false,
+      "negative_cre_id": "613-286",
+      "negative_rank": 1,
+      "section_id": "V10.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "534-605",
+      "fell_back": false,
+      "negative_cre_id": "456-535",
+      "negative_rank": 2,
+      "section_id": "V11.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "456-535",
+      "fell_back": false,
+      "negative_cre_id": "534-605",
+      "negative_rank": 2,
+      "section_id": "V11.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "746-705",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V11.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "630-573",
+      "fell_back": false,
+      "negative_cre_id": "060-472",
+      "negative_rank": 1,
+      "section_id": "V11.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "660-867",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V11.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "134-412",
+      "fell_back": false,
+      "negative_cre_id": "380-540",
+      "negative_rank": 1,
+      "section_id": "V11.1.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "418-853",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V11.1.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "725-682",
+      "fell_back": false,
+      "negative_cre_id": "888-770",
+      "negative_rank": 3,
+      "section_id": "V11.1.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "660-052",
+      "fell_back": false,
+      "negative_cre_id": "834-645",
+      "negative_rank": 1,
+      "section_id": "V12.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "163-518",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V12.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "463-820",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 2,
+      "section_id": "V12.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "175-235",
+      "fell_back": false,
+      "negative_cre_id": "421-513",
+      "negative_rank": 2,
+      "section_id": "V12.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "675-168",
+      "fell_back": false,
+      "negative_cre_id": "421-513",
+      "negative_rank": 1,
+      "section_id": "V12.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "737-086",
+      "fell_back": false,
+      "negative_cre_id": "742-056",
+      "negative_rank": 2,
+      "section_id": "V12.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "421-513",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 2,
+      "section_id": "V12.3.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "683-722",
+      "fell_back": false,
+      "negative_cre_id": "777-470",
+      "negative_rank": 1,
+      "section_id": "V12.3.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "777-470",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 1,
+      "section_id": "V12.3.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "307-111",
+      "fell_back": false,
+      "negative_cre_id": "175-235",
+      "negative_rank": 1,
+      "section_id": "V12.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "112-273",
+      "fell_back": false,
+      "negative_cre_id": "175-235",
+      "negative_rank": 1,
+      "section_id": "V12.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "314-701",
+      "fell_back": false,
+      "negative_cre_id": "461-680",
+      "negative_rank": 1,
+      "section_id": "V12.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "545-243",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "V12.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "814-322",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V12.6.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "061-186",
+      "fell_back": false,
+      "negative_cre_id": "636-660",
+      "negative_rank": 2,
+      "section_id": "V13.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "333-888",
+      "fell_back": false,
+      "negative_cre_id": "841-710",
+      "negative_rank": 1,
+      "section_id": "V13.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "664-080",
+      "fell_back": false,
+      "negative_cre_id": "715-644",
+      "negative_rank": 2,
+      "section_id": "V13.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "377-680",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "V13.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "532-878",
+      "fell_back": false,
+      "negative_cre_id": "543-512",
+      "negative_rank": 1,
+      "section_id": "V13.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "146-706",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 2,
+      "section_id": "V13.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "464-084",
+      "fell_back": false,
+      "negative_cre_id": "543-512",
+      "negative_rank": 2,
+      "section_id": "V13.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "543-512",
+      "fell_back": false,
+      "negative_cre_id": "146-706",
+      "negative_rank": 2,
+      "section_id": "V13.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "426-842",
+      "fell_back": false,
+      "negative_cre_id": "354-752",
+      "negative_rank": 1,
+      "section_id": "V13.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "611-051",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V13.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "456-636",
+      "fell_back": false,
+      "negative_cre_id": "278-646",
+      "negative_rank": 1,
+      "section_id": "V13.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "268-088",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V13.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "612-252",
+      "fell_back": false,
+      "negative_cre_id": "268-088",
+      "negative_rank": 2,
+      "section_id": "V13.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "253-452",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "V14.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "314-131",
+      "fell_back": false,
+      "negative_cre_id": "482-771",
+      "negative_rank": 1,
+      "section_id": "V14.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "180-488",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V14.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "208-355",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "V14.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "347-352",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V14.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "715-334",
+      "fell_back": false,
+      "negative_cre_id": "053-751",
+      "negative_rank": 2,
+      "section_id": "V14.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "462-245",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 1,
+      "section_id": "V14.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "577-260",
+      "fell_back": false,
+      "negative_cre_id": "657-084",
+      "negative_rank": 2,
+      "section_id": "V14.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "715-223",
+      "fell_back": false,
+      "negative_cre_id": "613-285",
+      "negative_rank": 1,
+      "section_id": "V14.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "863-521",
+      "fell_back": false,
+      "negative_cre_id": "265-800",
+      "negative_rank": 2,
+      "section_id": "V14.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "860-084",
+      "fell_back": false,
+      "negative_cre_id": "278-413",
+      "negative_rank": 1,
+      "section_id": "V14.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "208-805",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V14.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "743-110",
+      "fell_back": false,
+      "negative_cre_id": "846-302",
+      "negative_rank": 2,
+      "section_id": "V14.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "036-725",
+      "fell_back": false,
+      "negative_cre_id": "543-512",
+      "negative_rank": 1,
+      "section_id": "V14.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "736-237",
+      "fell_back": false,
+      "negative_cre_id": "543-512",
+      "negative_rank": 2,
+      "section_id": "V14.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "257-668",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 1,
+      "section_id": "V14.4.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "065-388",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 2,
+      "section_id": "V14.4.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "036-147",
+      "fell_back": false,
+      "negative_cre_id": "767-701",
+      "negative_rank": 1,
+      "section_id": "V14.4.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "268-100",
+      "fell_back": false,
+      "negative_cre_id": "333-888",
+      "negative_rank": 2,
+      "section_id": "V14.4.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "480-071",
+      "fell_back": false,
+      "negative_cre_id": "064-808",
+      "negative_rank": 1,
+      "section_id": "V14.4.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "483-715",
+      "fell_back": false,
+      "negative_cre_id": "118-110",
+      "negative_rank": 1,
+      "section_id": "V14.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "405-411",
+      "fell_back": false,
+      "negative_cre_id": "304-667",
+      "negative_rank": 2,
+      "section_id": "V14.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "316-272",
+      "fell_back": false,
+      "negative_cre_id": "405-411",
+      "negative_rank": 1,
+      "section_id": "V14.5.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "820-421",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 3,
+      "section_id": "V14.5.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "027-555",
+      "fell_back": false,
+      "negative_cre_id": "103-707",
+      "negative_rank": 2,
+      "section_id": "V2.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "338-370",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V2.1.10",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "630-577",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V2.1.11",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "487-305",
+      "fell_back": false,
+      "negative_cre_id": "543-428",
+      "negative_rank": 2,
+      "section_id": "V2.1.12",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "158-874",
+      "fell_back": false,
+      "negative_cre_id": "103-707",
+      "negative_rank": 1,
+      "section_id": "V2.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "715-681",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V2.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "103-707",
+      "fell_back": false,
+      "negative_cre_id": "487-305",
+      "negative_rank": 2,
+      "section_id": "V2.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "751-176",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 1,
+      "section_id": "V2.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "327-505",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 1,
+      "section_id": "V2.1.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "576-651",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V2.1.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "604-025",
+      "fell_back": false,
+      "negative_cre_id": "576-042",
+      "negative_rank": 2,
+      "section_id": "V2.1.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "807-565",
+      "fell_back": false,
+      "negative_cre_id": "338-370",
+      "negative_rank": 2,
+      "section_id": "V2.1.9",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "813-610",
+      "fell_back": false,
+      "negative_cre_id": "344-611",
+      "negative_rank": 1,
+      "section_id": "V2.10.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "065-183",
+      "fell_back": false,
+      "negative_cre_id": "789-320",
+      "negative_rank": 2,
+      "section_id": "V2.10.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "881-321",
+      "fell_back": false,
+      "negative_cre_id": "132-146",
+      "negative_rank": 1,
+      "section_id": "V2.10.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "774-888",
+      "fell_back": false,
+      "negative_cre_id": "881-321",
+      "negative_rank": 1,
+      "section_id": "V2.10.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "802-056",
+      "fell_back": false,
+      "negative_cre_id": "060-472",
+      "negative_rank": 1,
+      "section_id": "V2.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "354-752",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V2.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "808-425",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 1,
+      "section_id": "V2.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "333-858",
+      "fell_back": false,
+      "negative_cre_id": "354-752",
+      "negative_rank": 1,
+      "section_id": "V2.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "558-807",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 2,
+      "section_id": "V2.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "524-446",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 1,
+      "section_id": "V2.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "525-361",
+      "fell_back": false,
+      "negative_cre_id": "576-042",
+      "negative_rank": 2,
+      "section_id": "V2.2.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "622-835",
+      "fell_back": false,
+      "negative_cre_id": "206-254",
+      "negative_rank": 2,
+      "section_id": "V2.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "553-413",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V2.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "138-448",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V2.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "622-203",
+      "fell_back": false,
+      "negative_cre_id": "077-781",
+      "negative_rank": 2,
+      "section_id": "V2.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "082-530",
+      "fell_back": false,
+      "negative_cre_id": "077-781",
+      "negative_rank": 2,
+      "section_id": "V2.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "767-435",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V2.4.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "078-427",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V2.4.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "077-781",
+      "fell_back": false,
+      "negative_cre_id": "082-530",
+      "negative_rank": 2,
+      "section_id": "V2.4.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "270-634",
+      "fell_back": false,
+      "negative_cre_id": "774-888",
+      "negative_rank": 1,
+      "section_id": "V2.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "772-358",
+      "fell_back": false,
+      "negative_cre_id": "354-753",
+      "negative_rank": 1,
+      "section_id": "V2.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "543-621",
+      "fell_back": false,
+      "negative_cre_id": "338-370",
+      "negative_rank": 3,
+      "section_id": "V2.5.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "623-347",
+      "fell_back": false,
+      "negative_cre_id": "065-183",
+      "negative_rank": 1,
+      "section_id": "V2.5.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "235-658",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 1,
+      "section_id": "V2.5.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "581-525",
+      "fell_back": false,
+      "negative_cre_id": "358-860",
+      "negative_rank": 1,
+      "section_id": "V2.5.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "358-860",
+      "fell_back": false,
+      "negative_cre_id": "525-361",
+      "negative_rank": 2,
+      "section_id": "V2.5.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "101-217",
+      "fell_back": false,
+      "negative_cre_id": "404-126",
+      "negative_rank": 2,
+      "section_id": "V2.6.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "346-640",
+      "fell_back": false,
+      "negative_cre_id": "082-530",
+      "negative_rank": 2,
+      "section_id": "V2.6.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "513-845",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 2,
+      "section_id": "V2.6.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "354-753",
+      "fell_back": false,
+      "negative_cre_id": "354-752",
+      "negative_rank": 1,
+      "section_id": "V2.7.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "816-631",
+      "fell_back": false,
+      "negative_cre_id": "168-186",
+      "negative_rank": 2,
+      "section_id": "V2.7.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "168-186",
+      "fell_back": false,
+      "negative_cre_id": "816-631",
+      "negative_rank": 2,
+      "section_id": "V2.7.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "102-811",
+      "fell_back": false,
+      "negative_cre_id": "634-733",
+      "negative_rank": 1,
+      "section_id": "V2.7.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "342-764",
+      "fell_back": false,
+      "negative_cre_id": "168-186",
+      "negative_rank": 1,
+      "section_id": "V2.7.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "206-254",
+      "fell_back": false,
+      "negative_cre_id": "622-835",
+      "negative_rank": 2,
+      "section_id": "V2.7.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "681-823",
+      "fell_back": false,
+      "negative_cre_id": "404-126",
+      "negative_rank": 2,
+      "section_id": "V2.8.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "543-428",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 1,
+      "section_id": "V2.8.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "841-757",
+      "fell_back": false,
+      "negative_cre_id": "002-801",
+      "negative_rank": 2,
+      "section_id": "V2.8.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "404-126",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 2,
+      "section_id": "V2.8.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "646-227",
+      "fell_back": false,
+      "negative_cre_id": "525-361",
+      "negative_rank": 2,
+      "section_id": "V2.8.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "440-361",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 2,
+      "section_id": "V2.8.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "076-470",
+      "fell_back": false,
+      "negative_cre_id": "082-327",
+      "negative_rank": 2,
+      "section_id": "V2.8.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "783-255",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V2.9.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "287-251",
+      "fell_back": false,
+      "negative_cre_id": "027-555",
+      "negative_rank": 3,
+      "section_id": "V2.9.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "002-801",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 1,
+      "section_id": "V2.9.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "402-133",
+      "fell_back": false,
+      "negative_cre_id": "841-710",
+      "negative_rank": 2,
+      "section_id": "V3.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "002-630",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 3,
+      "section_id": "V3.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "704-530",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 3,
+      "section_id": "V3.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "455-358",
+      "fell_back": false,
+      "negative_cre_id": "804-220",
+      "negative_rank": 2,
+      "section_id": "V3.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "727-043",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 1,
+      "section_id": "V3.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "457-165",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 1,
+      "section_id": "V3.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "065-782",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 1,
+      "section_id": "V3.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "238-346",
+      "fell_back": false,
+      "negative_cre_id": "258-115",
+      "negative_rank": 2,
+      "section_id": "V3.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "673-736",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 1,
+      "section_id": "V3.3.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "688-081",
+      "fell_back": false,
+      "negative_cre_id": "342-055",
+      "negative_rank": 2,
+      "section_id": "V3.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "804-220",
+      "fell_back": false,
+      "negative_cre_id": "342-055",
+      "negative_rank": 3,
+      "section_id": "V3.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "342-055",
+      "fell_back": false,
+      "negative_cre_id": "804-220",
+      "negative_rank": 2,
+      "section_id": "V3.4.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "232-034",
+      "fell_back": false,
+      "negative_cre_id": "804-220",
+      "negative_rank": 2,
+      "section_id": "V3.4.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "705-182",
+      "fell_back": false,
+      "negative_cre_id": "688-081",
+      "negative_rank": 2,
+      "section_id": "V3.4.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "551-400",
+      "fell_back": false,
+      "negative_cre_id": "646-227",
+      "negative_rank": 2,
+      "section_id": "V3.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "551-054",
+      "fell_back": false,
+      "negative_cre_id": "455-358",
+      "negative_rank": 1,
+      "section_id": "V3.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "483-883",
+      "fell_back": false,
+      "negative_cre_id": "688-081",
+      "negative_rank": 2,
+      "section_id": "V3.5.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "618-403",
+      "fell_back": false,
+      "negative_cre_id": "052-821",
+      "negative_rank": 2,
+      "section_id": "V3.6.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "052-821",
+      "fell_back": false,
+      "negative_cre_id": "138-448",
+      "negative_rank": 2,
+      "section_id": "V3.6.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "582-541",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V3.7.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "650-560",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V4.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "524-603",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "V4.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "368-633",
+      "fell_back": false,
+      "negative_cre_id": "080-466",
+      "negative_rank": 1,
+      "section_id": "V4.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "166-151",
+      "fell_back": false,
+      "negative_cre_id": "177-260",
+      "negative_rank": 1,
+      "section_id": "V4.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "304-667",
+      "fell_back": false,
+      "negative_cre_id": "635-851",
+      "negative_rank": 2,
+      "section_id": "V4.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "060-472",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V4.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "201-246",
+      "fell_back": false,
+      "negative_cre_id": "354-752",
+      "negative_rank": 2,
+      "section_id": "V4.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "615-744",
+      "fell_back": false,
+      "negative_cre_id": "308-515",
+      "negative_rank": 1,
+      "section_id": "V4.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "284-521",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V4.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "743-237",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V5.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "042-550",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V5.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "031-447",
+      "fell_back": false,
+      "negative_cre_id": "657-084",
+      "negative_rank": 1,
+      "section_id": "V5.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "653-242",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V5.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "232-217",
+      "fell_back": false,
+      "negative_cre_id": "145-310",
+      "negative_rank": 1,
+      "section_id": "V5.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "542-445",
+      "fell_back": false,
+      "negative_cre_id": "145-310",
+      "negative_rank": 2,
+      "section_id": "V5.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "538-446",
+      "fell_back": false,
+      "negative_cre_id": "675-168",
+      "negative_rank": 1,
+      "section_id": "V5.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "881-434",
+      "fell_back": false,
+      "negative_cre_id": "422-005",
+      "negative_rank": 2,
+      "section_id": "V5.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "317-743",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V5.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "422-005",
+      "fell_back": false,
+      "negative_cre_id": "881-434",
+      "negative_rank": 2,
+      "section_id": "V5.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "657-084",
+      "fell_back": false,
+      "negative_cre_id": "145-310",
+      "negative_rank": 2,
+      "section_id": "V5.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "145-310",
+      "fell_back": false,
+      "negative_cre_id": "657-084",
+      "negative_rank": 2,
+      "section_id": "V5.2.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "646-462",
+      "fell_back": false,
+      "negative_cre_id": "145-310",
+      "negative_rank": 2,
+      "section_id": "V5.2.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "064-808",
+      "negative_rank": 2,
+      "section_id": "V5.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "134-207",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 2,
+      "section_id": "V5.3.10",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V5.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "366-835",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 2,
+      "section_id": "V5.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "732-873",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 2,
+      "section_id": "V5.3.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "620-101",
+      "negative_rank": 3,
+      "section_id": "V5.3.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "134-207",
+      "negative_rank": 2,
+      "section_id": "V5.3.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "531-558",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V5.3.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "857-718",
+      "fell_back": false,
+      "negative_cre_id": "064-808",
+      "negative_rank": 2,
+      "section_id": "V5.3.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "547-283",
+      "fell_back": false,
+      "negative_cre_id": "607-671",
+      "negative_rank": 2,
+      "section_id": "V5.3.9",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "831-570",
+      "fell_back": false,
+      "negative_cre_id": "482-771",
+      "negative_rank": 1,
+      "section_id": "V5.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "824-732",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "V5.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "482-771",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "V5.4.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "762-616",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V5.5.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "764-507",
+      "fell_back": false,
+      "negative_cre_id": "762-616",
+      "negative_rank": 2,
+      "section_id": "V5.5.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "387-848",
+      "fell_back": false,
+      "negative_cre_id": "146-706",
+      "negative_rank": 1,
+      "section_id": "V5.5.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "482-866",
+      "fell_back": false,
+      "negative_cre_id": "400-007",
+      "negative_rank": 1,
+      "section_id": "V6.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "224-321",
+      "fell_back": false,
+      "negative_cre_id": "400-007",
+      "negative_rank": 1,
+      "section_id": "V6.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "267-468",
+      "fell_back": false,
+      "negative_cre_id": "400-007",
+      "negative_rank": 1,
+      "section_id": "V6.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "036-810",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 1,
+      "section_id": "V6.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "742-431",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 1,
+      "section_id": "V6.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "674-425",
+      "fell_back": false,
+      "negative_cre_id": "347-352",
+      "negative_rank": 1,
+      "section_id": "V6.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "122-287",
+      "fell_back": false,
+      "negative_cre_id": "635-851",
+      "negative_rank": 2,
+      "section_id": "V6.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "441-132",
+      "fell_back": false,
+      "negative_cre_id": "841-757",
+      "negative_rank": 2,
+      "section_id": "V6.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "433-122",
+      "fell_back": false,
+      "negative_cre_id": "622-835",
+      "negative_rank": 2,
+      "section_id": "V6.2.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "786-224",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 1,
+      "section_id": "V6.2.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "878-880",
+      "fell_back": false,
+      "negative_cre_id": "636-854",
+      "negative_rank": 2,
+      "section_id": "V6.2.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "542-488",
+      "fell_back": false,
+      "negative_cre_id": "027-210",
+      "negative_rank": 2,
+      "section_id": "V6.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "027-210",
+      "fell_back": false,
+      "negative_cre_id": "542-488",
+      "negative_rank": 2,
+      "section_id": "V6.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "664-571",
+      "fell_back": false,
+      "negative_cre_id": "346-640",
+      "negative_rank": 2,
+      "section_id": "V6.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "340-375",
+      "fell_back": false,
+      "negative_cre_id": "508-702",
+      "negative_rank": 1,
+      "section_id": "V6.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "032-213",
+      "fell_back": false,
+      "negative_cre_id": "543-428",
+      "negative_rank": 2,
+      "section_id": "V6.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "067-050",
+      "fell_back": false,
+      "negative_cre_id": "455-358",
+      "negative_rank": 1,
+      "section_id": "V7.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "240-274",
+      "fell_back": false,
+      "negative_cre_id": "841-710",
+      "negative_rank": 1,
+      "section_id": "V7.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "184-284",
+      "fell_back": false,
+      "negative_cre_id": "586-842",
+      "negative_rank": 1,
+      "section_id": "V7.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "555-048",
+      "fell_back": false,
+      "negative_cre_id": "184-284",
+      "negative_rank": 1,
+      "section_id": "V7.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "841-710",
+      "fell_back": false,
+      "negative_cre_id": "461-680",
+      "negative_rank": 2,
+      "section_id": "V7.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "443-447",
+      "fell_back": false,
+      "negative_cre_id": "177-260",
+      "negative_rank": 2,
+      "section_id": "V7.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "048-612",
+      "fell_back": false,
+      "negative_cre_id": "161-451",
+      "negative_rank": 2,
+      "section_id": "V7.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "713-683",
+      "fell_back": false,
+      "negative_cre_id": "015-063",
+      "negative_rank": 3,
+      "section_id": "V7.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "770-361",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 3,
+      "section_id": "V7.3.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "612-435",
+      "fell_back": false,
+      "negative_cre_id": "808-425",
+      "negative_rank": 2,
+      "section_id": "V7.4.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "863-636",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 1,
+      "section_id": "V7.4.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "118-602",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 2,
+      "section_id": "V7.4.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "846-302",
+      "fell_back": false,
+      "negative_cre_id": "157-430",
+      "negative_rank": 2,
+      "section_id": "V8.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "157-430",
+      "fell_back": false,
+      "negative_cre_id": "461-680",
+      "negative_rank": 2,
+      "section_id": "V8.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "217-112",
+      "fell_back": false,
+      "negative_cre_id": "540-566",
+      "negative_rank": 2,
+      "section_id": "V8.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "176-154",
+      "fell_back": false,
+      "negative_cre_id": "552-588",
+      "negative_rank": 2,
+      "section_id": "V8.1.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "257-117",
+      "fell_back": false,
+      "negative_cre_id": "461-680",
+      "negative_rank": 2,
+      "section_id": "V8.1.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "614-353",
+      "fell_back": false,
+      "negative_cre_id": "257-117",
+      "negative_rank": 2,
+      "section_id": "V8.1.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "473-758",
+      "fell_back": false,
+      "negative_cre_id": "157-430",
+      "negative_rank": 1,
+      "section_id": "V8.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "617-524",
+      "fell_back": false,
+      "negative_cre_id": "157-430",
+      "negative_rank": 2,
+      "section_id": "V8.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "046-257",
+      "fell_back": false,
+      "negative_cre_id": "762-451",
+      "negative_rank": 1,
+      "section_id": "V8.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "186-540",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "V8.3.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "762-451",
+      "fell_back": false,
+      "negative_cre_id": "176-154",
+      "negative_rank": 2,
+      "section_id": "V8.3.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "082-327",
+      "fell_back": false,
+      "negative_cre_id": "433-442",
+      "negative_rank": 2,
+      "section_id": "V8.3.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "227-045",
+      "fell_back": false,
+      "negative_cre_id": "004-517",
+      "negative_rank": 1,
+      "section_id": "V8.3.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "015-063",
+      "fell_back": false,
+      "negative_cre_id": "841-710",
+      "negative_rank": 2,
+      "section_id": "V8.3.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "715-304",
+      "fell_back": false,
+      "negative_cre_id": "482-771",
+      "negative_rank": 2,
+      "section_id": "V8.3.6",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "504-340",
+      "fell_back": false,
+      "negative_cre_id": "043-703",
+      "negative_rank": 2,
+      "section_id": "V8.3.7",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "268-272",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 2,
+      "section_id": "V8.3.8",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "745-045",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 1,
+      "section_id": "V9.1.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "767-701",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 1,
+      "section_id": "V9.1.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "248-646",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 2,
+      "section_id": "V9.1.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "430-636",
+      "fell_back": false,
+      "negative_cre_id": "657-084",
+      "negative_rank": 2,
+      "section_id": "V9.2.1",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "636-854",
+      "fell_back": false,
+      "negative_cre_id": "808-425",
+      "negative_rank": 1,
+      "section_id": "V9.2.2",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "605-735",
+      "fell_back": false,
+      "negative_cre_id": "636-854",
+      "negative_rank": 2,
+      "section_id": "V9.2.3",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "537-367",
+      "fell_back": false,
+      "negative_cre_id": "618-403",
+      "negative_rank": 2,
+      "section_id": "V9.2.4",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "668-364",
+      "fell_back": false,
+      "negative_cre_id": "430-636",
+      "negative_rank": 2,
+      "section_id": "V9.2.5",
+      "standard": "ASVS"
+    },
+    {
+      "cre_id": "761-417",
+      "fell_back": false,
+      "negative_cre_id": "217-163",
+      "negative_rank": 1,
+      "section_id": "Apply modifications on inputs",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "041-188",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Control all data used by the ML model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "088-316",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Control all data used by the ML model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "440-372",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Control all data used by the ML model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "881-234",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Ensure ML applications comply with third parties' security requirements",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "423-055",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 1,
+      "section_id": "Ensure reliable sources are used",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "547-824",
+      "fell_back": false,
+      "negative_cre_id": "532-102",
+      "negative_rank": 1,
+      "section_id": "Ensure that models are unbiased",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "761-417",
+      "fell_back": false,
+      "negative_cre_id": "370-877",
+      "negative_rank": 1,
+      "section_id": "Implement tools to detect if a data point is an adversarial example or not",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "615-663",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Label modification",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "701-654",
+      "fell_back": false,
+      "negative_cre_id": "010-678",
+      "negative_rank": 1,
+      "section_id": "Table 3: Compromise of ML application components",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "044-202",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "Table 3: Data disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "077-772",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "Table 3: Data disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "230-318",
+      "fell_back": false,
+      "negative_cre_id": "613-287",
+      "negative_rank": 1,
+      "section_id": "Table 3: Denial of service due to inconsistent data or a sponge example",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "012-625",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 1,
+      "section_id": "Table 3: Evasion",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "073-507",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 1,
+      "section_id": "Table 3: Evasion",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "370-877",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 1,
+      "section_id": "Table 3: Evasion",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "686-110",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 1,
+      "section_id": "Table 3: Evasion",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "141-385",
+      "fell_back": false,
+      "negative_cre_id": "474-203",
+      "negative_rank": 1,
+      "section_id": "Table 3: Model disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "182-732",
+      "fell_back": false,
+      "negative_cre_id": "474-203",
+      "negative_rank": 1,
+      "section_id": "Table 3: Model disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "267-786",
+      "fell_back": false,
+      "negative_cre_id": "474-203",
+      "negative_rank": 1,
+      "section_id": "Table 3: Model disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "342-781",
+      "fell_back": false,
+      "negative_cre_id": "474-203",
+      "negative_rank": 1,
+      "section_id": "Table 3: Model disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "220-870",
+      "fell_back": false,
+      "negative_cre_id": "474-203",
+      "negative_rank": 1,
+      "section_id": "Table 3: Model or data disclosure",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "034-540",
+      "fell_back": false,
+      "negative_cre_id": "163-776",
+      "negative_rank": 1,
+      "section_id": "Table 3: Oracle",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "020-540",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 2,
+      "section_id": "Table 3: Poisoning",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "481-710",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 2,
+      "section_id": "Table 3: Poisoning",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "615-663",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 2,
+      "section_id": "Table 3: Poisoning",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "867-642",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 2,
+      "section_id": "Table 3: Poisoning",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "408-838",
+      "fell_back": false,
+      "negative_cre_id": "370-877",
+      "negative_rank": 2,
+      "section_id": "Table 5: Add some adversarial examples to the training dataset",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "220-442",
+      "fell_back": false,
+      "negative_cre_id": "368-633",
+      "negative_rank": 2,
+      "section_id": "Table 5: Apply a RBAC model, respecting the least privileged principle",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "641-760",
+      "fell_back": false,
+      "negative_cre_id": "217-163",
+      "negative_rank": 1,
+      "section_id": "Table 5: Apply modifications on inputs",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "761-417",
+      "fell_back": false,
+      "negative_cre_id": "217-163",
+      "negative_rank": 1,
+      "section_id": "Table 5: Apply modifications on inputs",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "646-285",
+      "fell_back": false,
+      "negative_cre_id": "660-867",
+      "negative_rank": 1,
+      "section_id": "Table 5: Assess the regulations and laws the ML application must comply with",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "146-871",
+      "fell_back": false,
+      "negative_cre_id": "854-643",
+      "negative_rank": 1,
+      "section_id": "Table 5: Choose and define a more resilient model design",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "423-055",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Table 5: Control all data used by the ML model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "547-824",
+      "fell_back": false,
+      "negative_cre_id": "887-750",
+      "negative_rank": 1,
+      "section_id": "Table 5: Define and monitor indicators for proper functioning of the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "703-813",
+      "fell_back": false,
+      "negative_cre_id": "887-750",
+      "negative_rank": 1,
+      "section_id": "Table 5: Define and monitor indicators for proper functioning of the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "444-058",
+      "fell_back": false,
+      "negative_cre_id": "220-870",
+      "negative_rank": 1,
+      "section_id": "Table 5: Enlarge the training dataset",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "440-372",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure ML applications comply with data security requirements",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "768-532",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure ML applications comply with data security requirements",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "715-644",
+      "fell_back": false,
+      "negative_cre_id": "586-842",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure ML applications comply with identity management, authentication, and access control policies",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "883-173",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure ML applications comply with third parties' security requirements",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "852-770",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure reliable sources are used",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "881-234",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure reliable sources are used",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "011-087",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure that models respect differential privacy to a sufficient degree",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "043-703",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure that models respect differential privacy to a sufficient degree",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "058-443",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure that models respect differential privacy to a sufficient degree",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "488-626",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure that models respect differential privacy to a sufficient degree",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "532-102",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "Table 5: Ensure that models respect differential privacy to a sufficient degree",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "276-748",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Table 5: Implement processes to maintain security levels of ML components over time",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "547-824",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Table 5: Implement processes to maintain security levels of ML components over time",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "342-641",
+      "fell_back": false,
+      "negative_cre_id": "370-877",
+      "negative_rank": 1,
+      "section_id": "Table 5: Implement tools to detect if a data point is an adversarial example or not",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "576-262",
+      "fell_back": false,
+      "negative_cre_id": "370-877",
+      "negative_rank": 1,
+      "section_id": "Table 5: Implement tools to detect if a data point is an adversarial example or not",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "761-417",
+      "fell_back": false,
+      "negative_cre_id": "370-877",
+      "negative_rank": 1,
+      "section_id": "Table 5: Implement tools to detect if a data point is an adversarial example or not",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "533-635",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Table 5: Integrate ML specificities to awareness strategy and ensure all ML stakeholders are receiving it",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "234-123",
+      "fell_back": false,
+      "negative_cre_id": "701-654",
+      "negative_rank": 1,
+      "section_id": "Table 5: Integrate poisoning control after the \"model evaluation\" phase",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "854-183",
+      "fell_back": false,
+      "negative_cre_id": "701-654",
+      "negative_rank": 1,
+      "section_id": "Table 5: Integrate poisoning control after the \"model evaluation\" phase",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "474-203",
+      "fell_back": false,
+      "negative_cre_id": "341-076",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the available information about the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "805-126",
+      "fell_back": false,
+      "negative_cre_id": "341-076",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the available information about the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "818-434",
+      "fell_back": false,
+      "negative_cre_id": "341-076",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the available information about the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "010-108",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the information given by the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "204-272",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the information given by the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "430-722",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Table 5: Reduce the information given by the model",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "661-440",
+      "fell_back": false,
+      "negative_cre_id": "356-282",
+      "negative_rank": 2,
+      "section_id": "Table 5: Use federated learning to minimize risk of data breaches",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "467-215",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Table 5: Use less easily transferable models",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "041-188",
+      "fell_back": false,
+      "negative_cre_id": "475-586",
+      "negative_rank": 1,
+      "section_id": "Table 5: Use methods to clean the training dataset from suspicious samples",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "088-316",
+      "fell_back": false,
+      "negative_cre_id": "475-586",
+      "negative_rank": 1,
+      "section_id": "Table 5: Use methods to clean the training dataset from suspicious samples",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "567-025",
+      "fell_back": false,
+      "negative_cre_id": "475-586",
+      "negative_rank": 1,
+      "section_id": "Table 5: Use methods to clean the training dataset from suspicious samples",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "073-507",
+      "fell_back": false,
+      "negative_cre_id": "408-838",
+      "negative_rank": 2,
+      "section_id": "Use of adversarial examples crafted in white or grey box conditions (e.g. FGSM...)",
+      "standard": "ENISA"
+    },
+    {
+      "cre_id": "148-853",
+      "fell_back": false,
+      "negative_cre_id": "616-305",
+      "negative_rank": 1,
+      "section_id": "PO.1.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "004-517",
+      "fell_back": false,
+      "negative_cre_id": "616-305",
+      "negative_rank": 1,
+      "section_id": "PO.1.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "613-285",
+      "fell_back": false,
+      "negative_cre_id": "278-413",
+      "negative_rank": 1,
+      "section_id": "PO.1.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "013-021",
+      "fell_back": false,
+      "negative_cre_id": "208-355",
+      "negative_rank": 2,
+      "section_id": "PO.2.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "244-750",
+      "fell_back": false,
+      "negative_cre_id": "208-355",
+      "negative_rank": 1,
+      "section_id": "PO.2.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "251-446",
+      "fell_back": false,
+      "negative_cre_id": "267-031",
+      "negative_rank": 2,
+      "section_id": "PO.2.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "148-853",
+      "fell_back": false,
+      "negative_cre_id": "162-655",
+      "negative_rank": 1,
+      "section_id": "PO.3.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "148-853",
+      "fell_back": false,
+      "negative_cre_id": "253-452",
+      "negative_rank": 2,
+      "section_id": "PO.3.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "464-513",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PO.3.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "745-356",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PO.3.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PO.4.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "132-146",
+      "negative_rank": 1,
+      "section_id": "PO.4.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "148-853",
+      "fell_back": false,
+      "negative_cre_id": "251-446",
+      "negative_rank": 3,
+      "section_id": "PO.5.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "148-853",
+      "fell_back": false,
+      "negative_cre_id": "616-305",
+      "negative_rank": 1,
+      "section_id": "PO.5.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "080-466",
+      "fell_back": false,
+      "negative_cre_id": "461-680",
+      "negative_rank": 1,
+      "section_id": "PS.1.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "307-507",
+      "fell_back": false,
+      "negative_cre_id": "251-446",
+      "negative_rank": 1,
+      "section_id": "PS.2.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "461-680",
+      "fell_back": false,
+      "negative_cre_id": "614-353",
+      "negative_rank": 1,
+      "section_id": "PS.3.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "863-521",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 2,
+      "section_id": "PS.3.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "036-275",
+      "negative_rank": 2,
+      "section_id": "PW.1.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "820-877",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PW.1.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "344-611",
+      "fell_back": false,
+      "negative_cre_id": "113-133",
+      "negative_rank": 1,
+      "section_id": "PW.1.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "626-250",
+      "fell_back": false,
+      "negative_cre_id": "616-305",
+      "negative_rank": 1,
+      "section_id": "PW.2.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "613-285",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 1,
+      "section_id": "PW.4.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "417-342",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PW.4.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "613-285",
+      "fell_back": false,
+      "negative_cre_id": "715-223",
+      "negative_rank": 1,
+      "section_id": "PW.4.4",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "636-660",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 1,
+      "section_id": "PW.5.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "314-131",
+      "fell_back": false,
+      "negative_cre_id": "148-853",
+      "negative_rank": 2,
+      "section_id": "PW.6.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "314-131",
+      "fell_back": false,
+      "negative_cre_id": "782-234",
+      "negative_rank": 1,
+      "section_id": "PW.6.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "411-684",
+      "fell_back": false,
+      "negative_cre_id": "611-158",
+      "negative_rank": 1,
+      "section_id": "PW.7.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "411-684",
+      "fell_back": false,
+      "negative_cre_id": "036-275",
+      "negative_rank": 1,
+      "section_id": "PW.7.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "570-487",
+      "fell_back": false,
+      "negative_cre_id": "611-158",
+      "negative_rank": 1,
+      "section_id": "PW.8.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "088-377",
+      "fell_back": false,
+      "negative_cre_id": "616-305",
+      "negative_rank": 1,
+      "section_id": "PW.8.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "180-488",
+      "fell_back": false,
+      "negative_cre_id": "068-102",
+      "negative_rank": 1,
+      "section_id": "PW.9.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "180-488",
+      "fell_back": false,
+      "negative_cre_id": "065-183",
+      "negative_rank": 1,
+      "section_id": "PW.9.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "613-286",
+      "fell_back": false,
+      "negative_cre_id": "036-275",
+      "negative_rank": 1,
+      "section_id": "RV.1.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "036-275",
+      "negative_rank": 1,
+      "section_id": "RV.1.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "053-751",
+      "negative_rank": 1,
+      "section_id": "RV.1.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "463-577",
+      "fell_back": false,
+      "negative_cre_id": "132-146",
+      "negative_rank": 1,
+      "section_id": "RV.1.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "132-146",
+      "negative_rank": 1,
+      "section_id": "RV.2.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "887-750",
+      "negative_rank": 1,
+      "section_id": "RV.2.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "132-146",
+      "negative_rank": 1,
+      "section_id": "RV.3.1",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "036-275",
+      "negative_rank": 1,
+      "section_id": "RV.3.2",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "053-751",
+      "negative_rank": 1,
+      "section_id": "RV.3.3",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "635-851",
+      "fell_back": false,
+      "negative_cre_id": "053-751",
+      "negative_rank": 1,
+      "section_id": "RV.3.4",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "080-466",
+      "fell_back": false,
+      "negative_cre_id": "368-633",
+      "negative_rank": 1,
+      "section_id": "code, executable code, and configuration-as-code \u2013 based on the principle of least privilege so that only authorized personnel, tools, services, etc. have access.",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "570-487",
+      "fell_back": false,
+      "negative_cre_id": "576-651",
+      "negative_rank": 1,
+      "section_id": "should be performed to find vulnerabilities not identified by previous reviews, analysis, or testing and, if so, which types of testing should be used.",
+      "standard": "NIST SSDF"
+    },
+    {
+      "cre_id": "467-215",
+      "fell_back": false,
+      "negative_cre_id": "483-253",
+      "negative_rank": 2,
+      "section_id": "adversarialrobustdistillation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "755-340",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 2,
+      "section_id": "aiprogram",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "230-318",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 1,
+      "section_id": "airesourceexhaustion",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "810-884",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 2,
+      "section_id": "aitransparency",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "342-641",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 1,
+      "section_id": "anomalousinputhandling",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "440-372",
+      "fell_back": false,
+      "negative_cre_id": "173-554",
+      "negative_rank": 1,
+      "section_id": "augmentationdataconfidentiality",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "088-316",
+      "fell_back": false,
+      "negative_cre_id": "217-163",
+      "negative_rank": 1,
+      "section_id": "augmentationdataintegrity",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "173-554",
+      "fell_back": false,
+      "negative_cre_id": "077-235",
+      "negative_rank": 2,
+      "section_id": "augmentationdataleak",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "217-163",
+      "fell_back": false,
+      "negative_cre_id": "173-554",
+      "negative_rank": 2,
+      "section_id": "augmentationdatamanipulation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "646-285",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 1,
+      "section_id": "checkcompliance",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "547-824",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 3,
+      "section_id": "continuousvalidation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "058-443",
+      "fell_back": false,
+      "negative_cre_id": "123-124",
+      "negative_rank": 1,
+      "section_id": "dataminimize",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "615-663",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "datapoison",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "041-188",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "dataqualitycontrol",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "077-772",
+      "fell_back": false,
+      "negative_cre_id": "342-781",
+      "negative_rank": 1,
+      "section_id": "devdataleak",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "342-781",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 2,
+      "section_id": "devmodelleak",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "867-642",
+      "fell_back": false,
+      "negative_cre_id": "342-781",
+      "negative_rank": 2,
+      "section_id": "devmodelpoison",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "686-110",
+      "fell_back": false,
+      "negative_cre_id": "536-158",
+      "negative_rank": 1,
+      "section_id": "directpromptinjection",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "044-202",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 1,
+      "section_id": "disclosureinoutput",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "818-434",
+      "fell_back": false,
+      "negative_cre_id": "810-884",
+      "negative_rank": 1,
+      "section_id": "discrete",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "108-316",
+      "fell_back": false,
+      "negative_cre_id": "364-516",
+      "negative_rank": 1,
+      "section_id": "dosinputvalidation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "430-722",
+      "fell_back": false,
+      "negative_cre_id": "161-451",
+      "negative_rank": 2,
+      "section_id": "encodemodeloutput",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "370-877",
+      "fell_back": false,
+      "negative_cre_id": "384-015",
+      "negative_rank": 2,
+      "section_id": "evasion",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "761-417",
+      "fell_back": false,
+      "negative_cre_id": "384-015",
+      "negative_rank": 1,
+      "section_id": "evasioninputhandling",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "384-015",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 2,
+      "section_id": "evasionrobustmodel",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "661-440",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 2,
+      "section_id": "federatedlearning",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "012-625",
+      "fell_back": false,
+      "negative_cre_id": "483-253",
+      "negative_rank": 1,
+      "section_id": "indirectpromptinjection",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "077-235",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 2,
+      "section_id": "inputdataleak",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "641-760",
+      "fell_back": false,
+      "negative_cre_id": "106-447",
+      "negative_rank": 2,
+      "section_id": "inputdistortion",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "106-447",
+      "fell_back": false,
+      "negative_cre_id": "161-451",
+      "negative_rank": 2,
+      "section_id": "inputsegregation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "220-442",
+      "fell_back": false,
+      "negative_cre_id": "123-124",
+      "negative_rank": 2,
+      "section_id": "leastmodelprivilege",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "886-662",
+      "fell_back": false,
+      "negative_cre_id": "123-124",
+      "negative_rank": 2,
+      "section_id": "limitresources",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "715-644",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "modelaccesscontrol",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "860-723",
+      "fell_back": false,
+      "negative_cre_id": "788-323",
+      "negative_rank": 2,
+      "section_id": "modelalignment",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "146-871",
+      "fell_back": false,
+      "negative_cre_id": "788-323",
+      "negative_rank": 2,
+      "section_id": "modelensemble",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "141-385",
+      "fell_back": false,
+      "negative_cre_id": "788-323",
+      "negative_rank": 2,
+      "section_id": "modelexfiltration",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "768-532",
+      "fell_back": false,
+      "negative_cre_id": "077-235",
+      "negative_rank": 1,
+      "section_id": "modelinputconfidentiality",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "034-540",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 2,
+      "section_id": "modelinversionandmembership",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "474-203",
+      "fell_back": false,
+      "negative_cre_id": "141-385",
+      "negative_rank": 1,
+      "section_id": "modelobfuscation",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "637-021",
+      "fell_back": false,
+      "negative_cre_id": "788-323",
+      "negative_rank": 2,
+      "section_id": "modelwatermarking",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "703-813",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 1,
+      "section_id": "monitoruse",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "444-058",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 2,
+      "section_id": "moretraindata",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "488-626",
+      "fell_back": false,
+      "negative_cre_id": "475-586",
+      "negative_rank": 1,
+      "section_id": "obfuscatetrainingdata",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "010-108",
+      "fell_back": false,
+      "negative_cre_id": "161-451",
+      "negative_rank": 2,
+      "section_id": "obscureconfidence",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "780-757",
+      "fell_back": false,
+      "negative_cre_id": "077-235",
+      "negative_rank": 2,
+      "section_id": "outputcontainsconventionalinjection",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "202-604",
+      "fell_back": false,
+      "negative_cre_id": "114-853",
+      "negative_rank": 3,
+      "section_id": "oversight",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "205-522",
+      "fell_back": false,
+      "negative_cre_id": "114-853",
+      "negative_rank": 3,
+      "section_id": "oversight",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "854-183",
+      "fell_back": false,
+      "negative_cre_id": "601-182",
+      "negative_rank": 1,
+      "section_id": "poisonrobustmodel",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "843-475",
+      "fell_back": false,
+      "negative_cre_id": "106-447",
+      "negative_rank": 2,
+      "section_id": "promptinjectioniohandling",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "187-083",
+      "fell_back": false,
+      "negative_cre_id": "886-662",
+      "negative_rank": 2,
+      "section_id": "ratelimit",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "805-126",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 1,
+      "section_id": "runtimemodelconfidentiality",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "276-748",
+      "fell_back": false,
+      "negative_cre_id": "130-171",
+      "negative_rank": 1,
+      "section_id": "runtimemodelintegrity",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "130-171",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "runtimemodeliointegrity",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "182-732",
+      "fell_back": false,
+      "negative_cre_id": "077-235",
+      "negative_rank": 2,
+      "section_id": "runtimemodelleak",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "020-540",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 1,
+      "section_id": "runtimemodelpoison",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "533-635",
+      "fell_back": false,
+      "negative_cre_id": "364-516",
+      "negative_rank": 1,
+      "section_id": "seceducate",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "204-272",
+      "fell_back": false,
+      "negative_cre_id": "843-475",
+      "negative_rank": 1,
+      "section_id": "sensitiveoutputhandling",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "858-745",
+      "fell_back": false,
+      "negative_cre_id": "356-282",
+      "negative_rank": 2,
+      "section_id": "shortretain",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "788-323",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 2,
+      "section_id": "smallmodel",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "881-234",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "supplychainmanage",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "701-654",
+      "fell_back": false,
+      "negative_cre_id": "020-540",
+      "negative_rank": 3,
+      "section_id": "supplymodelpoison",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "408-838",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "trainadversarial",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "567-025",
+      "fell_back": false,
+      "negative_cre_id": "173-554",
+      "negative_rank": 1,
+      "section_id": "traindatadistortion",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "547-824",
+      "fell_back": false,
+      "negative_cre_id": "205-522",
+      "negative_rank": 1,
+      "section_id": "unwantedbiastesting",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "576-262",
+      "fell_back": false,
+      "negative_cre_id": "187-083",
+      "negative_rank": 1,
+      "section_id": "unwantedinputserieshandling",
+      "standard": "OWASP AI Exchange"
+    },
+    {
+      "cre_id": "036-275",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "134-412",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "162-655",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "224-321",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "267-468",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "344-611",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "380-540",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "482-866",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "630-573",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "670-660",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "725-682",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "731-120",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "736-554",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "746-705",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "765-788",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "782-234",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "806-367",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "820-878",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "822-100",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "848-711",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Abuse Case Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "166-151",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Access Control Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "368-633",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Access Control Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "524-603",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Access Control Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "650-560",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Access Control Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "817-808",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 1,
+      "section_id": "Access Control Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-275",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Attack Surface Analysis Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Attack Surface Analysis Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "344-611",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Attack Surface Analysis Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "820-878",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Attack Surface Analysis Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "822-100",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Attack Surface Analysis Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "333-858",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "354-752",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "524-446",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "525-361",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "558-807",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "802-056",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "808-425",
+      "fell_back": false,
+      "negative_cre_id": "146-556",
+      "negative_rank": 2,
+      "section_id": "Authentication Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "060-472",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "166-151",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "304-667",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "368-633",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "524-603",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "650-560",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "817-808",
+      "fell_back": false,
+      "negative_cre_id": "270-568",
+      "negative_rank": 2,
+      "section_id": "Authorization Testing Automation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "010-308",
+      "negative_rank": 1,
+      "section_id": "Bean Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "010-308",
+      "negative_rank": 1,
+      "section_id": "Bean Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "010-308",
+      "negative_rank": 1,
+      "section_id": "Bean Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "010-308",
+      "negative_rank": 1,
+      "section_id": "Bean Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "235-658",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "270-634",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "327-505",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "358-860",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "455-885",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "487-305",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "543-621",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "581-525",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "623-347",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "630-577",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "751-176",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "772-358",
+      "fell_back": false,
+      "negative_cre_id": "766-162",
+      "negative_rank": 1,
+      "section_id": "Choosing and Using Security Questions Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-147",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-725",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "065-388",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "257-668",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "268-100",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "480-071",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "736-237",
+      "fell_back": false,
+      "negative_cre_id": "135-200",
+      "negative_rank": 1,
+      "section_id": "Content Security Policy Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "327-505",
+      "fell_back": false,
+      "negative_cre_id": "520-617",
+      "negative_rank": 1,
+      "section_id": "Credential Stuffing Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "455-885",
+      "fell_back": false,
+      "negative_cre_id": "520-617",
+      "negative_rank": 1,
+      "section_id": "Credential Stuffing Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "487-305",
+      "fell_back": false,
+      "negative_cre_id": "520-617",
+      "negative_rank": 1,
+      "section_id": "Credential Stuffing Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "630-577",
+      "fell_back": false,
+      "negative_cre_id": "520-617",
+      "negative_rank": 1,
+      "section_id": "Credential Stuffing Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "751-176",
+      "fell_back": false,
+      "negative_cre_id": "520-617",
+      "negative_rank": 1,
+      "section_id": "Credential Stuffing Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "145-310",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "317-743",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "366-835",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "422-005",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "538-446",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "542-445",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "646-462",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "657-084",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "881-434",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "Cross Site Scripting Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "060-472",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "146-706",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "232-034",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "304-667",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "342-055",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "426-842",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "464-084",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "532-878",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "543-512",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "688-081",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "705-182",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "804-220",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 2,
+      "section_id": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "002-801",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-810",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "122-287",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "287-251",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "287-305",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "433-122",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "441-132",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "508-702",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "674-425",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "742-431",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "783-255",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "786-224",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "821-832",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "878-880",
+      "fell_back": false,
+      "negative_cre_id": "758-262",
+      "negative_rank": 1,
+      "section_id": "Cryptographic Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "145-310",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "317-743",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "366-835",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "422-005",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "538-446",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "542-445",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "646-462",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "657-084",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "881-434",
+      "fell_back": false,
+      "negative_cre_id": "760-765",
+      "negative_rank": 1,
+      "section_id": "DOM based XSS Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "387-848",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "736-554",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "762-616",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "764-507",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "782-234",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "806-367",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "831-563",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "848-711",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 3,
+      "section_id": "Deserialization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "028-254",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "180-488",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "208-355",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "253-452",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "307-507",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "314-131",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "336-512",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "347-352",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "462-245",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "577-260",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "640-364",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "715-223",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "715-334",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "801-310",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "860-084",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "863-521",
+      "fell_back": false,
+      "negative_cre_id": "207-435",
+      "negative_rank": 1,
+      "section_id": "Docker Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "208-805",
+      "fell_back": false,
+      "negative_cre_id": "761-417",
+      "negative_rank": 3,
+      "section_id": "Error Handling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "513-183",
+      "fell_back": false,
+      "negative_cre_id": "761-417",
+      "negative_rank": 3,
+      "section_id": "Error Handling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "743-110",
+      "fell_back": false,
+      "negative_cre_id": "761-417",
+      "negative_rank": 3,
+      "section_id": "Error Handling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "163-518",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "175-235",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "463-820",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "547-283",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "660-052",
+      "fell_back": false,
+      "negative_cre_id": "040-843",
+      "negative_rank": 2,
+      "section_id": "File Upload Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "102-811",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "168-186",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "206-254",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "235-658",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "270-634",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "327-505",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "342-764",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "354-753",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "358-860",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "455-885",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "487-305",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "543-621",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "581-525",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "623-347",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "630-577",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "751-176",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "772-358",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "816-631",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "Forgot Password Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTML5 Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTML5 Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTML5 Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTML5 Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "248-646",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTTP Strict Transport Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "745-045",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTTP Strict Transport Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "767-701",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 1,
+      "section_id": "HTTP Strict Transport Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "134-207",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "366-835",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "547-283",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "857-718",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 1,
+      "section_id": "Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "134-207",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "547-283",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "857-718",
+      "fell_back": false,
+      "negative_cre_id": "760-764",
+      "negative_rank": 2,
+      "section_id": "Injection Prevention in Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "010-308",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "Input Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "Input Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "Input Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "Input Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "108-316",
+      "negative_rank": 2,
+      "section_id": "Input Validation Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "060-472",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 2,
+      "section_id": "Insecure Direct Object Reference Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "304-667",
+      "fell_back": false,
+      "negative_cre_id": "182-732",
+      "negative_rank": 2,
+      "section_id": "Insecure Direct Object Reference Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "483-883",
+      "fell_back": false,
+      "negative_cre_id": "716-526",
+      "negative_rank": 1,
+      "section_id": "JSON Web Token for Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "551-054",
+      "fell_back": false,
+      "negative_cre_id": "716-526",
+      "negative_rank": 1,
+      "section_id": "JSON Web Token for Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "551-400",
+      "fell_back": false,
+      "negative_cre_id": "716-526",
+      "negative_rank": 1,
+      "section_id": "JSON Web Token for Java Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "002-801",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "032-213",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-810",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "122-287",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "287-251",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "287-305",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "340-375",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "433-122",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "441-132",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "508-702",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "674-425",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "742-431",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "783-255",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "786-224",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "821-832",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "878-880",
+      "fell_back": false,
+      "negative_cre_id": "112-648",
+      "negative_rank": 1,
+      "section_id": "Key Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 2,
+      "section_id": "LDAP Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "531-558",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 2,
+      "section_id": "LDAP Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 2,
+      "section_id": "LDAP Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 2,
+      "section_id": "LDAP Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "538-770",
+      "negative_rank": 2,
+      "section_id": "LDAP Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "026-280",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "048-612",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "260-200",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "402-706",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "713-683",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "770-361",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "843-841",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 6,
+      "section_id": "Logging Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "031-447",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Mass Assignment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "042-550",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Mass Assignment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "232-217",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Mass Assignment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "653-242",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Mass Assignment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "743-237",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Mass Assignment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "286-500",
+      "negative_rank": 1,
+      "section_id": "OS Command Injection Defense Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "286-500",
+      "negative_rank": 1,
+      "section_id": "OS Command Injection Defense Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "286-500",
+      "negative_rank": 1,
+      "section_id": "OS Command Injection Defense Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "286-500",
+      "negative_rank": 1,
+      "section_id": "OS Command Injection Defense Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "857-718",
+      "fell_back": false,
+      "negative_cre_id": "286-500",
+      "negative_rank": 1,
+      "section_id": "OS Command Injection Defense Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "077-781",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 1,
+      "section_id": "Password Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "078-427",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 1,
+      "section_id": "Password Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "082-530",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 1,
+      "section_id": "Password Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "622-203",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 1,
+      "section_id": "Password Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "767-435",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 1,
+      "section_id": "Password Storage Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Query Parameterization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Query Parameterization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Query Parameterization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Query Parameterization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "732-873",
+      "fell_back": false,
+      "negative_cre_id": "563-186",
+      "negative_rank": 1,
+      "section_id": "Query Parameterization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "146-706",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "201-246",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "284-521",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "426-842",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "464-084",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "532-878",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "543-512",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "615-744",
+      "fell_back": false,
+      "negative_cre_id": "307-242",
+      "negative_rank": 2,
+      "section_id": "REST Assessment Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "146-706",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "426-842",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "464-084",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "483-883",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "532-878",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "543-512",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "551-054",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "551-400",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "REST Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "732-873",
+      "negative_rank": 1,
+      "section_id": "SQL Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "732-873",
+      "negative_rank": 1,
+      "section_id": "SQL Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "732-873",
+      "negative_rank": 1,
+      "section_id": "SQL Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "732-873",
+      "negative_rank": 1,
+      "section_id": "SQL Injection Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "061-186",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "145-310",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "152-725",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "317-743",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "333-888",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "377-680",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "422-005",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "538-446",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "542-445",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "646-462",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "657-084",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "664-080",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "814-322",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "881-434",
+      "fell_back": false,
+      "negative_cre_id": "028-728",
+      "negative_rank": 1,
+      "section_id": "Server Side Request Forgery Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "002-630",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "065-782",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "232-034",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "238-346",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "342-055",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "455-358",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "457-165",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "582-541",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "673-736",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "688-081",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "704-530",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "705-182",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "727-043",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "804-220",
+      "fell_back": false,
+      "negative_cre_id": "114-277",
+      "negative_rank": 2,
+      "section_id": "Session Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "248-646",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "333-858",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "354-752",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "524-446",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "525-361",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "527-034",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "530-671",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "558-807",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "745-045",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "767-701",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "802-056",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "808-425",
+      "fell_back": false,
+      "negative_cre_id": "636-347",
+      "negative_rank": 2,
+      "section_id": "TLS Cipher String Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "175-235",
+      "fell_back": false,
+      "negative_cre_id": "866-553",
+      "negative_rank": 1,
+      "section_id": "Third Party Javascript Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "611-158",
+      "fell_back": false,
+      "negative_cre_id": "866-553",
+      "negative_rank": 1,
+      "section_id": "Third Party Javascript Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "757-271",
+      "fell_back": false,
+      "negative_cre_id": "866-553",
+      "negative_rank": 1,
+      "section_id": "Third Party Javascript Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "036-275",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Threat Modeling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Threat Modeling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "344-611",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Threat Modeling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "820-878",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Threat Modeling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "822-100",
+      "fell_back": false,
+      "negative_cre_id": "663-550",
+      "negative_rank": 1,
+      "section_id": "Threat Modeling Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "582-541",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "Transaction Authorization Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "248-646",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "333-858",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "354-752",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "524-446",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "525-361",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "527-034",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "530-671",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "558-807",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "745-045",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "767-701",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "802-056",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "808-425",
+      "fell_back": false,
+      "negative_cre_id": "503-455",
+      "negative_rank": 1,
+      "section_id": "Transport Layer Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "145-310",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "317-743",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "422-005",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "538-446",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "542-445",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "646-462",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "657-084",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "814-322",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "881-434",
+      "fell_back": false,
+      "negative_cre_id": "541-441",
+      "negative_rank": 1,
+      "section_id": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "224-321",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "User Privacy Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "267-468",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "User Privacy Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "482-866",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "User Privacy Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "731-120",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "User Privacy Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "765-788",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "User Privacy Protection Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "757-271",
+      "fell_back": false,
+      "negative_cre_id": "007-274",
+      "negative_rank": 1,
+      "section_id": "Virtual Patching Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "462-245",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "577-260",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "715-223",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "715-334",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "860-084",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "863-521",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "Vulnerable Dependency Management Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "061-186",
+      "fell_back": false,
+      "negative_cre_id": "467-784",
+      "negative_rank": 1,
+      "section_id": "Web Service Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "152-725",
+      "fell_back": false,
+      "negative_cre_id": "467-784",
+      "negative_rank": 1,
+      "section_id": "Web Service Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "333-888",
+      "fell_back": false,
+      "negative_cre_id": "467-784",
+      "negative_rank": 1,
+      "section_id": "Web Service Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "377-680",
+      "fell_back": false,
+      "negative_cre_id": "467-784",
+      "negative_rank": 1,
+      "section_id": "Web Service Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "664-080",
+      "fell_back": false,
+      "negative_cre_id": "467-784",
+      "negative_rank": 1,
+      "section_id": "Web Service Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "134-207",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "387-848",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "762-616",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "764-507",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "831-563",
+      "fell_back": false,
+      "negative_cre_id": "011-322",
+      "negative_rank": 3,
+      "section_id": "XML External Entity Prevention Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "064-808",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "134-207",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "387-848",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "456-636",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "533-516",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "607-671",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "611-051",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "620-101",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "762-616",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "764-507",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "831-563",
+      "fell_back": false,
+      "negative_cre_id": "542-270",
+      "negative_rank": 1,
+      "section_id": "XML Security Cheat Sheet",
+      "standard": "OWASP Cheat Sheets"
+    },
+    {
+      "cre_id": "177-260",
+      "fell_back": false,
+      "negative_cre_id": "247-250",
+      "negative_rank": 1,
+      "section_id": "A01",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "724-770",
+      "fell_back": false,
+      "negative_cre_id": "247-250",
+      "negative_rank": 1,
+      "section_id": "A01",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "170-772",
+      "fell_back": false,
+      "negative_cre_id": "742-432",
+      "negative_rank": 1,
+      "section_id": "A02",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "760-764",
+      "fell_back": false,
+      "negative_cre_id": "483-253",
+      "negative_rank": 2,
+      "section_id": "A03",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "126-668",
+      "fell_back": false,
+      "negative_cre_id": "586-842",
+      "negative_rank": 1,
+      "section_id": "A04",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "155-155",
+      "fell_back": false,
+      "negative_cre_id": "586-842",
+      "negative_rank": 1,
+      "section_id": "A04",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "486-813",
+      "fell_back": false,
+      "negative_cre_id": "633-428",
+      "negative_rank": 2,
+      "section_id": "A05",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "613-286",
+      "fell_back": false,
+      "negative_cre_id": "866-553",
+      "negative_rank": 1,
+      "section_id": "A06",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "177-260",
+      "fell_back": false,
+      "negative_cre_id": "634-733",
+      "negative_rank": 2,
+      "section_id": "A07",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "586-842",
+      "fell_back": false,
+      "negative_cre_id": "634-733",
+      "negative_rank": 2,
+      "section_id": "A07",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "633-428",
+      "fell_back": false,
+      "negative_cre_id": "634-733",
+      "negative_rank": 2,
+      "section_id": "A07",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "613-287",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "A08",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "836-068",
+      "fell_back": false,
+      "negative_cre_id": "261-010",
+      "negative_rank": 1,
+      "section_id": "A08",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "148-420",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 2,
+      "section_id": "A09",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "402-706",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 2,
+      "section_id": "A09",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "843-841",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 2,
+      "section_id": "A09",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "028-728",
+      "fell_back": false,
+      "negative_cre_id": "028-727",
+      "negative_rank": 1,
+      "section_id": "A10",
+      "standard": "OWASP Top 10 2021"
+    },
+    {
+      "cre_id": "012-625",
+      "fell_back": false,
+      "negative_cre_id": "843-475",
+      "negative_rank": 1,
+      "section_id": "LLM01:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "686-110",
+      "fell_back": false,
+      "negative_cre_id": "843-475",
+      "negative_rank": 1,
+      "section_id": "LLM01:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "034-540",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "LLM02:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "044-202",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "LLM02:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "077-772",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "LLM02:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "701-654",
+      "fell_back": false,
+      "negative_cre_id": "510-324",
+      "negative_rank": 1,
+      "section_id": "LLM03:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "020-540",
+      "fell_back": false,
+      "negative_cre_id": "141-385",
+      "negative_rank": 5,
+      "section_id": "LLM04:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "481-710",
+      "fell_back": false,
+      "negative_cre_id": "141-385",
+      "negative_rank": 5,
+      "section_id": "LLM04:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "615-663",
+      "fell_back": false,
+      "negative_cre_id": "141-385",
+      "negative_rank": 5,
+      "section_id": "LLM04:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "867-642",
+      "fell_back": false,
+      "negative_cre_id": "141-385",
+      "negative_rank": 5,
+      "section_id": "LLM04:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "044-202",
+      "fell_back": false,
+      "negative_cre_id": "843-475",
+      "negative_rank": 1,
+      "section_id": "LLM05:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "780-757",
+      "fell_back": false,
+      "negative_cre_id": "843-475",
+      "negative_rank": 1,
+      "section_id": "LLM05:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "230-318",
+      "fell_back": false,
+      "negative_cre_id": "866-553",
+      "negative_rank": 1,
+      "section_id": "LLM10:2025",
+      "standard": "OWASP Top10 for LLM"
+    },
+    {
+      "cre_id": "326-704",
+      "fell_back": false,
+      "negative_cre_id": "155-155",
+      "negative_rank": 1,
+      "section_id": "D-SA-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "072-713",
+      "fell_back": false,
+      "negative_cre_id": "571-271",
+      "negative_rank": 1,
+      "section_id": "D-SA-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "004-517",
+      "fell_back": false,
+      "negative_cre_id": "124-564",
+      "negative_rank": 1,
+      "section_id": "D-SR-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "613-285",
+      "fell_back": false,
+      "negative_cre_id": "172-101",
+      "negative_rank": 1,
+      "section_id": "D-SR-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "307-242",
+      "fell_back": false,
+      "negative_cre_id": "068-102",
+      "negative_rank": 3,
+      "section_id": "D-TA-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "068-102",
+      "fell_back": false,
+      "negative_cre_id": "267-786",
+      "negative_rank": 1,
+      "section_id": "D-TA-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "244-750",
+      "fell_back": false,
+      "negative_cre_id": "428-544",
+      "negative_rank": 1,
+      "section_id": "G-EG-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "118-775",
+      "fell_back": false,
+      "negative_cre_id": "560-224",
+      "negative_rank": 1,
+      "section_id": "G-EG-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "004-517",
+      "fell_back": false,
+      "negative_cre_id": "234-282",
+      "negative_rank": 1,
+      "section_id": "G-PC-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "510-324",
+      "fell_back": false,
+      "negative_cre_id": "124-564",
+      "negative_rank": 2,
+      "section_id": "G-PC-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "635-851",
+      "fell_back": false,
+      "negative_cre_id": "473-177",
+      "negative_rank": 1,
+      "section_id": "G-SM-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "635-851",
+      "fell_back": false,
+      "negative_cre_id": "010-678",
+      "negative_rank": 1,
+      "section_id": "G-SM-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 1,
+      "section_id": "I-DM-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "732-148",
+      "fell_back": false,
+      "negative_cre_id": "058-083",
+      "negative_rank": 1,
+      "section_id": "I-DM-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "473-177",
+      "fell_back": false,
+      "negative_cre_id": "326-704",
+      "negative_rank": 2,
+      "section_id": "I-SB-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "613-286",
+      "fell_back": false,
+      "negative_cre_id": "613-287",
+      "negative_rank": 1,
+      "section_id": "I-SB-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "473-177",
+      "fell_back": false,
+      "negative_cre_id": "424-242",
+      "negative_rank": 2,
+      "section_id": "I-SD-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "223-780",
+      "fell_back": false,
+      "negative_cre_id": "125-010",
+      "negative_rank": 2,
+      "section_id": "I-SD-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "233-748",
+      "fell_back": false,
+      "negative_cre_id": "124-564",
+      "negative_rank": 2,
+      "section_id": "O-EM-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "007-274",
+      "fell_back": false,
+      "negative_cre_id": "842-876",
+      "negative_rank": 2,
+      "section_id": "O-EM-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "058-083",
+      "fell_back": false,
+      "negative_cre_id": "552-588",
+      "negative_rank": 2,
+      "section_id": "O-IM-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "463-577",
+      "fell_back": false,
+      "negative_cre_id": "240-464",
+      "negative_rank": 2,
+      "section_id": "O-IM-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "074-873",
+      "fell_back": false,
+      "negative_cre_id": "362-550",
+      "negative_rank": 1,
+      "section_id": "O-OM-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "424-242",
+      "fell_back": false,
+      "negative_cre_id": "473-177",
+      "negative_rank": 2,
+      "section_id": "O-OM-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "626-250",
+      "fell_back": false,
+      "negative_cre_id": "364-516",
+      "negative_rank": 1,
+      "section_id": "V-AA-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "626-250",
+      "fell_back": false,
+      "negative_cre_id": "326-704",
+      "negative_rank": 1,
+      "section_id": "V-AA-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "128-128",
+      "negative_rank": 1,
+      "section_id": "V-RT-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "555-083",
+      "negative_rank": 1,
+      "section_id": "V-RT-B",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "473-177",
+      "negative_rank": 1,
+      "section_id": "V-ST-A",
+      "standard": "SAMM"
+    },
+    {
+      "cre_id": "433-442",
+      "fell_back": false,
+      "negative_cre_id": "887-750",
+      "negative_rank": 1,
+      "section_id": "V-ST-B",
+      "standard": "SAMM"
+    }
+  ],
+  "smoke": false,
+  "top_n": 50
+}

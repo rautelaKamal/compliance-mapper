@@ -10,6 +10,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -32,8 +33,9 @@ from compliance_mapper.eval_cases import EvalCase, build_eval_cases
 from compliance_mapper.hybrid import first_line, make_hybrid_search
 from compliance_mapper.records import Section, read_jsonl
 from compliance_mapper.search import make_db_search
-from scripts import cache_candidates, embed_topics
-from scripts.cache_candidates import topic_text_differences
+from compliance_mapper.verifier import K
+from scripts import cache_candidates, embed_topics, verify_candidates
+from scripts.cache_candidates import slug_of, topic_text_differences
 
 BASE = "BAAI/bge-m3"
 NAME = "step6-test"
@@ -432,6 +434,66 @@ def test_cache_runs_the_fine_tuned_model_on_test_into_its_folder_and_logs_each_s
     with pytest.raises(SystemExit, match="TEST candidates already cached"):
         cache_candidates.main(argv)  # once only
     assert len((tmp_path / "results" / "test" / "test-runs.log").read_text().splitlines()) == 2
+
+
+@pytest.mark.db
+def test_the_verifier_accepts_and_reads_the_test_folder_the_cache_wrote(
+    loaded_db: Connection,
+    tiny_sections: list[Section],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """End to end on the TEST path: cache_candidates writes the folder, then the verifier's
+    pinned-input and case-id checks pass on it and build_items reads it (no call)."""
+    standards = [NIST, "CWE"]
+    prepare_cache(loaded_db, tiny_sections, monkeypatch, standards)
+    monkeypatch.setattr(cache_candidates, "split_cases", tiny_cases(tiny_sections, "test"))
+    for standard in standards:
+        embed_variant(loaded_db, FakeEmbedder(), NAME, standard, batch_size=2)
+    monkeypatch.setattr(cache_candidates, "BgeM3Embedder", recorder([]))
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
+    weights = hashlib.sha256(WEIGHTS).hexdigest()
+    monkeypatch.setitem(cache_candidates.TEST_MODEL_WEIGHTS, NAME, weights)
+    unlocked = ["--split", "test", "--final-test-run", "--reason", "why"]
+    argv = [*unlocked, "--model-path", str(fake_model_dir(tmp_path)), "--model-name", NAME]
+    assert cache_candidates.main(argv) == 0
+    out = cache_candidates.fine_tuned_dir(NAME, None, "test")
+
+    # Step 6b as declared, but on this test's model, weights and two standards.
+    files = tuple((f"{slug_of(s)}.jsonl", "a DEV pin, never a TEST file's hash") for s in standards)
+    step = replace(
+        verify_candidates.STEP6B,
+        candidates=NAME,
+        embed_model=NAME,
+        embed_weights_sha256=weights,
+        candidates_sha256=files,
+    )
+    assert verify_candidates.candidates_folder(step, "test") == out
+    assert verify_candidates.pinned_input_problems(step, out, "test") == []
+
+    def split_case_ids(standard: str, part: str) -> set[str]:
+        """The tiny fixture's cases stand in for the TEST split (no split file is read)."""
+        assert part == "test"
+        return {case.case_id for case in build_eval_cases(tiny_sections, standard)}
+
+    monkeypatch.setattr(verify_candidates, "split_case_ids", split_case_ids)
+    for standard in standards:
+        rows = read_jsonl(out / f"{slug_of(standard)}.jsonl")
+        texts = {c: f"topic {c}" for row in rows for c, _ in row["candidates"]}
+        monkeypatch.setattr(verify_candidates, "topic_texts_for", lambda _s, t=texts: t)
+        items = verify_candidates.build_items(standard, "groq", "m", step, "test")
+        assert [it["row"]["case_id"] for it in items] == [row["case_id"] for row in rows]
+        assert items[0]["shown_ids"] == [c for c, _ in rows[0]["candidates"]][:K]
+        run_config = verify_candidates.run_config_for(items, standard, "groq", "m", 0, step, "test")
+        on_disk = hashlib.sha256((out / f"{slug_of(standard)}.jsonl").read_bytes()).hexdigest()
+        assert run_config["candidates_sha256"] == on_disk
+        assert (run_config["model"], run_config["embed_weights_sha256"]) == (NAME, weights)
+        assert run_config["split"]["part"] == "test"
+    # a case the split does not hold stops before any call
+    monkeypatch.setattr(verify_candidates, "split_case_ids", lambda _s, _p: {"CWE:other"})
+    with pytest.raises(SystemExit, match="STOP before any call"):
+        verify_candidates.build_items("CWE", "groq", "m", step, "test")
 
 
 @pytest.mark.db

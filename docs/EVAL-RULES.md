@@ -329,6 +329,9 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   5. **Secondary metric (§5): hierarchy-aware recall@5,** declared before any TEST
      number. Reported for the step-6 DEV comparison and in the final TEST report, always
      labelled secondary; strict recall@5 stays the primary metric and the headline.
+  6. **Multiple comparisons (§8).** Every training run (the six grid points and seeds 2
+     and 3) is logged in `docs/STEP6.md` ("Run log") with its validation recall@10,
+     whatever the result.
 - 2026-12-07 — status note, no rule changed, before any TEST number: step 6b was scored
   on DEV and adopted by item 3 of the entry above (its paired CI vs step 5 is entirely
   above zero, `docs/ABLATION.md`). So by item 4 the final TEST run scores the baseline,
@@ -336,6 +339,3 @@ At the end of the week: the ablation table updated, DEV only. No TEST run (§4).
   TEST run. Step 6b's commands were added to `docs/TEST-RUN.md` and reviewed by a fresh
   agent before any TEST command. The comparison that adopted step 6 (step 6b vs step 5)
   is DEV only: step 5 is not run on TEST.
-  6. **Multiple comparisons (§8).** Every training run (the six grid points and seeds 2
-     and 3) is logged in `docs/STEP6.md` ("Run log") with its validation recall@10,
-     whatever the result.

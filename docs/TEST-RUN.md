@@ -105,7 +105,8 @@ uv run python -m scripts.check_test_setup candidates "$SCR/repro_s6" data/proces
   Pass = every check exits 0: both `rankings` checks report `0 with a different top 10`,
   and the `candidates` check reports `0 in only one file, 0 with a different top 10` for
   each of the three files (its top-50 count is information only). Anything else: stop
-  before any TEST command and report to the owner.
+  before any TEST command and report to the owner. (Re-running the re-cache needs a new,
+  empty `--out-dir`: a fine-tuned DEV re-cache never overwrites candidate files.)
 
 **1. Baseline** (dense bge-m3; NIST query = title + OSCAL statement):
 
@@ -157,8 +158,10 @@ uv run python -m scripts.verify_candidates --step 6 --split test --final-test-ru
 Expected: 150 NIST, 47 ISO 27001 and 58 CWE TEST cases (the case ids in
 `splits/nist-800-53-v5.json` and `splits/pool-iso-27001-cwe.json`), and `API calls a full
 run would make: 255`. Before counting, it checks that the TEST candidate folder's
-`meta.json` names `step6-seed1`, the TEST split and seed 1's pinned weights. On TEST the
-dry run prints counts only, never a metric.
+`meta.json` names `step6-seed1`, the TEST split, seed 1's pinned weights, depth 50 and
+RRF k 60, and that each candidate file holds exactly its TEST split's case ids, once
+each, with no two cases sharing a query text. On TEST the dry run prints counts only,
+never a metric.
 
 **5. Step 6b on TEST, in sessions paced by Groq's daily token limit.** Each attempt is:
 
@@ -167,7 +170,11 @@ uv run python -m scripts.verify_candidates --step 6 --split test --final-test-ru
 ```
 
 From each attempt's file read only its exit code, the per-standard counts (`... TEST
-cases, ... cached, ... to call`), the `STOP after ...` line and the failed-request lines.
+cases, ... cached, ... to call`), the count lines (`answered calls: ...`, `API calls
+made this run: ...`, `... TEST cases still have no answer; results NOT written`), the
+`... waiting ... s, then retry ...` lines, the `STOP after ...` message with the
+`429 limit: ...; retry-after: N s` line below it (the per-day rule below needs that
+value), and the failed-request lines. None of these carries a metric.
 The attempt that answers the last case scores and writes every result; only after it
 exits 0 with all four files written is the rest of its file read (it prints each
 standard's TEST recall@5 and the TEST threshold grid): the run is scored by then, and the

@@ -51,9 +51,18 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      # The embedding model's download cache (HF_HOME in the Dockerfile). Kept between
-      # restarts, so the model is downloaded once, on the first POST /map.
-      - hf-cache:/home/app/.cache/huggingface
+      # The embedding model: step 6b's fine-tuned bge-m3 of seed 1 (private weights).
+      # Fetch it once on the host with the read token from .env:
+      #   uv run python -m scripts.fetch_step6_model --seed 1
+      # Read-only; the app checks the pinned SHA-256 before loading it
+      # (compliance_mapper/live_model.py). create_host_path false: if ./data/models is
+      # missing, starting fails, instead of Docker creating an empty folder.
+      - type: bind
+        source: ./data/models
+        target: /app/data/models
+        read_only: true
+        bind:
+          create_host_path: false
     # A small init process runs as PID 1: it passes the stop signal on to the server and
     # cleans up exited child processes.
     init: true
@@ -74,4 +83,3 @@ services:
 
 volumes:
   pgdata:
-  hf-cache:

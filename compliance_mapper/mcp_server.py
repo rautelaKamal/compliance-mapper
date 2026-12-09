@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from compliance_mapper.live_models import (
     MAX_QUERY_CHARS,
+    NONE_FIT_DESCRIPTION,
     Candidate,
     MappingWorkflow,
     PendingReview,
@@ -48,12 +49,14 @@ Input: text, one rule, e.g. "All admin logins need an OTP".
 
 What happens: search proposes the closest OpenCRE topics (top 10), then an LLM verifier \
 judges each one (verdict "match", "related" or "no_match", with a confidence from 0 to 1) \
-and puts them in its final order. If no LLM gives a usable answer, the topics keep the \
-search order without verdicts, verifier is null and verifier_error says why.
+and puts them in its final order. It also says whether none of the topics fits (none_fit). \
+If no LLM gives a usable answer, the topics keep the search order without verdicts, \
+verifier is null, none_fit is null and verifier_error says why.
 
 Output: thread_id, status, review_note, query, candidates in their final order (cre_id, \
 name, verdict, confidence, retriever_rank = position in the search results), verifier \
-("<provider>/<model>" of the LLM that judged) or verifier_error, and accepted_cre_ids.
+("<provider>/<model>" of the LLM that judged) or verifier_error, none_fit (true: the \
+verifier says none of the topics fits the rule) and accepted_cre_ids.
 
 IMPORTANT: the candidates are UNREVIEWED SUGGESTIONS, not a decision. A human must accept, \
 reject or correct them through this project's HTTP API, POST /review/{thread_id}, before \
@@ -108,14 +111,22 @@ class MapControlResult(BaseModel):
     candidates: list[Candidate] = Field(description="final order: the verifier's, if it judged")
     verifier: str | None = Field(description="'<provider>/<model>' of the LLM that judged")
     verifier_error: str | None = Field(description="why no LLM judged, when verifier is null")
+    none_fit: bool | None = Field(description=NONE_FIT_DESCRIPTION)
     accepted_cre_ids: list[str] = Field(description="empty unless status is auto_accepted")
 
 
-def pending_review_note(thread_id: str) -> str:
-    """The plain warning attached to a mapping that waits for a human (the normal case)."""
+def pending_review_note(thread_id: str, none_fit: bool | None = None) -> str:
+    """The plain warning attached to a mapping that waits for a human (the normal case).
+
+    When the verifier says none of the topics fits (none_fit true), the note says so first:
+    the MCP client's counterpart of the warning badge reviewers see in the UI.
+    """
+    no_fit = (
+        "The LLM verifier says NONE of these topics fits the rule. " if none_fit is True else ""
+    )
     return (
-        "UNREVIEWED SUGGESTIONS, not a decision: no human has checked these topics yet. "
-        "A human must accept, reject or correct them via the HTTP API, "
+        f"{no_fit}UNREVIEWED SUGGESTIONS, not a decision: no human has checked these topics "
+        "yet. A human must accept, reject or correct them via the HTTP API, "
         f"POST /review/{thread_id}, before they count. "
         "Do not present them as the confirmed mapping."
     )
@@ -137,11 +148,12 @@ def result_from_pending(pending: PendingReview) -> MapControlResult:
     return MapControlResult(
         thread_id=pending.thread_id,
         status="pending_review",
-        review_note=pending_review_note(pending.thread_id),
+        review_note=pending_review_note(pending.thread_id, proposal.none_fit),
         query=proposal.query,
         candidates=proposal.candidates,
         verifier=proposal.verifier,
         verifier_error=proposal.verifier_error,
+        none_fit=proposal.none_fit,
         accepted_cre_ids=[],
     )
 
@@ -163,6 +175,7 @@ def result_from_decision(decision: SavedDecision) -> MapControlResult:
         candidates=proposal.candidates,
         verifier=proposal.verifier,
         verifier_error=proposal.verifier_error,
+        none_fit=proposal.none_fit,
         accepted_cre_ids=decision.cre_ids,
     )
 

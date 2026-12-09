@@ -1,7 +1,7 @@
 #!/bin/sh
 # Container start-up for the API image (Dockerfile): make sure keys can only come from
-# /app/.env, check the model cache is writable, then run the command (the image's CMD,
-# or the one given to `docker run` / `docker compose run`).
+# /app/.env, then run the command (the image's CMD, or the one given to `docker run` /
+# `docker compose run`).
 #
 # The app reads its keys and its API token ONLY from /app/.env
 # (compliance_mapper/env_file.py), never from the environment. docker compose mounts
@@ -16,8 +16,9 @@ set -eu
 
 ENV_FILE=/app/.env
 # Names that must never reach the app from the environment: the API token, the LLM keys,
-# the Gemini fallback switch and the LangSmith settings of .env.example.
-KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_GEMINI_FALLBACK LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT"
+# the Gemini fallback switch, the LangSmith settings and the Hugging Face read token of
+# .env.example (the container never uses that token: the model is mounted).
+KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_GEMINI_FALLBACK LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT HF_TOKEN"
 
 say() {
     # A status line on stderr, like the app's own "[live] ..." lines.
@@ -35,13 +36,6 @@ for name in $KEY_NAMES; do
     fi
     unset "$name"
 done
-
-# The model (about 2 GB) is downloaded into HF_HOME on the first POST /map. Fail now,
-# with a clear message, rather than on that request.
-if [ ! -w "$HF_HOME" ]; then
-    say "HF_HOME ($HF_HOME) is not writable by user $(id -u): the model download would fail"
-    exit 1
-fi
 
 # Replace this shell by the command, so the command itself receives the stop signal
 # (a shell left in between would not pass it on).

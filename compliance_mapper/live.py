@@ -5,15 +5,19 @@ embedder, LLM calls) and returns the plain function the workflow needs (Retrieve
 VerifyFn, TopicLookup in live_models.py). Tests pass fakes; compliance_mapper/live_wiring.py
 passes the real ones.
 
-What is the same as in the scored runs (week 2):
-- retrieve = step 1b, the adopted retriever: dense top 50 + full-text top 50 on the
+What is the same as the adopted step 6b (owner, 2026-12-09, after the TEST run;
+docs/TEST-RESULTS.md):
+- retrieve = step 1b's retriever with step 6b's embedding model (the fine-tuned bge-m3
+  of seed 1, compliance_mapper/live_model.py): dense top 50 + full-text top 50 on the
   query's first line, fused with RRF (k = 60), top 10 kept;
-- verify = step 4: the same prompt (v3: letters instead of ids, ids stripped), the same
-  answer check and the same final order (verdict, then confidence inside "match", then
-  retriever rank).
+- verify = step 5's verifier: the same prompt (v4: step 4's v3 plus the none_fit
+  question; letters instead of ids, ids stripped), the same answer check and the same
+  final order (verdict, then confidence inside "match", then retriever rank). none_fit
+  is passed on to the reviewer, who sees it as a warning.
 What is different, on purpose:
-- the index is the live variant (topic_text.LIVE_VARIANT): every standard's text is in
-  it, because a live query is not a section of any standard;
+- the index is the live variant (topic_text.LIVE_VARIANT), embedded with the same
+  fine-tuned model: every standard's text is in it, because a live query is not a
+  section of any standard;
 - the verifier may fall back to a second LLM when the first one fails, but only if .env
   says LIVE_GEMINI_FALLBACK=on (off by default, owner 2026-12-03: live sessions use Groq
   only; scored runs never have a fallback);
@@ -29,6 +33,7 @@ from compliance_mapper.db import Connection, vector_literal
 from compliance_mapper.embedding import Embedder
 from compliance_mapper.fulltext import DEFAULT_NORMALIZATION, rank_by_keywords
 from compliance_mapper.hybrid import DEFAULT_DEPTH, first_line, ids_only
+from compliance_mapper.live_model import LIVE_MODEL_NAME
 from compliance_mapper.live_models import (
     Candidate,
     LinkedSection,
@@ -45,6 +50,7 @@ from compliance_mapper.rrf import DEFAULT_RRF_K, rrf_fuse
 from compliance_mapper.search import count_variant_rows, rank_topics
 from compliance_mapper.topic_text import LIVE_VARIANT
 from compliance_mapper.verifier import (
+    PROMPT_VERSION_ABSTAIN,
     K,
     build_prompt,
     check_judgements,
@@ -73,18 +79,37 @@ WHERE l.cre_id = %s AND l.link_type = %s
 ORDER BY s.standard_name, s.section_id
 """
 ERROR_CHARS = 300  # how much of a malformed answer's reason is kept in verifier_error
+# The live prompt: step 5's v4, the verifier of the adopted step 6b. Its answer schema
+# (verifier.SCHEMAS[LIVE_PROMPT_VERSION]) is what live_wiring gives the LLM calls.
+LIVE_PROMPT_VERSION = PROMPT_VERSION_ABSTAIN
+
+
+LIVE_INDEX_COMMAND = "uv run python -m scripts.embed_topics --live"
+
+
+def live_index_command(model_name: str) -> str:
+    """The command that builds the live index for this model.
+
+    The live service's model is the fine-tuned seed 1 (live_model.LIVE_MODEL_NAME): its
+    index needs the model folder and name. Plain --live builds the base model's index.
+    """
+    if model_name == LIVE_MODEL_NAME:
+        folder = f"data/models/{LIVE_MODEL_NAME}"
+        return f"{LIVE_INDEX_COMMAND} --model-path {folder} --model-name {LIVE_MODEL_NAME}"
+    return LIVE_INDEX_COMMAND
 
 
 def require_live_index(conn: Connection, model_name: str) -> None:
     """Stop if the live index has no rows for this model (never fall back to another one).
 
-    The other variants each leave a standard out; using one silently would give worse
-    answers with no warning. Build it with: python -m scripts.embed_topics --live.
+    The other variants each leave a standard out, and another model's rows hold other
+    vectors; using either silently would give worse answers with no warning. The message
+    names the command that builds this model's live index (live_index_command).
     """
     if count_variant_rows(conn, LIVE_VARIANT, model_name) == 0:
         raise RuntimeError(
             f"no live index for model {model_name!r}; "
-            "build it with: uv run python -m scripts.embed_topics --live"
+            f"build it with: {live_index_command(model_name)}"
         )
 
 
@@ -162,26 +187,44 @@ def error_summary(error: BaseException) -> str:
 
 
 def judge_with(call: LlmCall, prompt: str, labels: Sequence[str]) -> tuple[Any, str | None]:
-    """One LLM's judgements (by letter), or None and the reason its answer is unusable.
+    """One LLM's parsed answer (judgements by letter, and none_fit), or None and the reason
+    its answer is unusable.
 
     An API error (rate limit, outage, timeout) is caught here on purpose: in the live
     service the next LLM is tried instead. For an API error only error_summary is kept;
-    for a malformed answer, our own check's reason, cut to ERROR_CHARS.
+    for a malformed answer, our own check's reason, cut to ERROR_CHARS. An answer without
+    a true/false none_fit counts as malformed too (none_fit_problem).
     """
     try:
         record = call(prompt)
     except Exception as error:  # any provider failure: try the next LLM
         return None, error_summary(error)
-    failure = record["parsing_error"] or check_judgements(record["parsed"], labels)
+    parsed = record["parsed"]
+    failure = (
+        record["parsing_error"] or check_judgements(parsed, labels) or none_fit_problem(parsed)
+    )
     if failure:
         return None, str(failure)[:ERROR_CHARS]
-    return record["parsed"]["judgements"], None
+    return parsed, None
+
+
+def none_fit_problem(parsed: dict[str, Any]) -> str | None:
+    """Why the answer's none_fit is unusable, or None if it is true or false.
+
+    Prompt v4's schema makes none_fit a required boolean, so a parsed answer should always
+    have it. This check makes sure an answer without it (say, in an older shape) is
+    treated as malformed, so the next LLM is tried, instead of failing the whole mapping.
+    """
+    if not isinstance(parsed.get("none_fit"), bool):
+        return "none_fit is missing or not true/false"
+    return None
 
 
 def ordered_candidates(
     candidates: Sequence[Candidate], judgements: Sequence[dict[str, Any]]
 ) -> list[Candidate]:
-    """The candidates in step 4's final order, each with its verdict and confidence."""
+    """The candidates in step 4's final order (step 5 keeps it), each with its verdict and
+    confidence."""
     by_id = {c.cre_id: c for c in candidates}
     judged = {j["cre_id"]: j for j in judgements}
     order = order_by_verdict([c.cre_id for c in candidates], judgements)
@@ -200,25 +243,27 @@ def make_verify(texts: Callable[[list[str]], dict[str, str]], llms: Sequence[Nam
     """A VerifyFn: judge the candidates with the first LLM that gives a usable answer.
 
     texts gives the topics' live-index texts. llms are tried in order (Groq, then the
-    Gemini fallback only if .env switched it on). If none answers usably, the candidates keep the
-    retriever's order without verdicts and verifier_error lists every LLM's reason.
+    Gemini fallback only if .env switched it on); each must answer in prompt v4's schema.
+    If none answers usably, the candidates keep the retriever's order without verdicts,
+    verifier_error lists every LLM's reason and none_fit is None.
     """
 
     def verify(query: str, candidates: list[Candidate]) -> VerifierResult:
-        """Build step 4's prompt for these candidates, ask the LLMs, return the result."""
+        """Build prompt v4 for these candidates, ask the LLMs, return the result."""
         ids = [c.cre_id for c in candidates]
         found = texts(ids)
-        prompt = build_prompt(query, [found[cre_id] for cre_id in ids])
+        prompt = build_prompt(query, [found[cre_id] for cre_id in ids], LIVE_PROMPT_VERSION)
         labels = label_map(ids)
         reasons = []
         for name, call in llms:
-            judgements, reason = judge_with(call, prompt, list(labels))
-            if judgements is not None:
-                judged = with_cre_ids(judgements, labels)
+            parsed, reason = judge_with(call, prompt, list(labels))
+            if parsed is not None:
+                judged = with_cre_ids(parsed["judgements"], labels)
                 return VerifierResult(
                     candidates=ordered_candidates(candidates, judged),
                     verifier=name,
                     verifier_error=None,
+                    none_fit=parsed["none_fit"],
                 )
             reasons.append(f"{name}: {reason}")
         return VerifierResult(

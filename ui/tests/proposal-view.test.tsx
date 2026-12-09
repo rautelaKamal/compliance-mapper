@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { ProposalView } from "../components/ProposalView";
 import { installFakeFetch, sentRequests } from "./fake-fetch";
-import { judgedProposal, topicDetail, unjudgedProposal } from "./fixtures";
+import { judgedProposal, noneFitProposal, topicDetail, unjudgedProposal } from "./fixtures";
 
 /** The table's body rows as lists of cell texts. */
 function rowTexts(): string[][] {
@@ -48,6 +48,37 @@ describe("ProposalView", () => {
       ["1", "Sessions", "222-222", "not judged", "none", "1"],
       ["2", "MFA", "111-111", "not judged", "none", "2"],
     ]);
+  });
+
+  test("warns, right after the verifier line, when the verifier says no candidate fits", () => {
+    render(<ProposalView proposal={noneFitProposal()} />);
+
+    const title = screen.getByText("Verifier: no candidate fits");
+    expect(screen.getByText(/none of these topics fits this control/)).toBeTruthy();
+    expect(screen.getByText(/reject or correct the mapping\s+if none of them fits/)).toBeTruthy();
+    // The warning box comes straight after the "Verdicts suggested by ..." line.
+    const verifierLine = screen.getByText(/Verdicts suggested by the LLM verifier/);
+    expect(verifierLine.nextElementSibling).toBe(title.parentElement);
+  });
+
+  test("leaves out the advice on what to decide once the decision is saved", () => {
+    render(<ProposalView proposal={noneFitProposal()} decided />);
+
+    expect(screen.getByText("Verifier: no candidate fits")).toBeTruthy();
+    expect(screen.getByText(/this is a suggestion, not an answer\.$/)).toBeTruthy();
+    expect(screen.queryByText(/reject or correct the mapping/)).toBeNull();
+  });
+
+  test("shows no 'no candidate fits' warning when none_fit is false", () => {
+    render(<ProposalView proposal={judgedProposal()} />);
+
+    expect(screen.queryByText("Verifier: no candidate fits")).toBeNull();
+  });
+
+  test("shows no 'no candidate fits' warning when none_fit is null", () => {
+    render(<ProposalView proposal={unjudgedProposal()} />);
+
+    expect(screen.queryByText("Verifier: no candidate fits")).toBeNull();
   });
 
   test("opens a candidate's linked sections on request", async () => {

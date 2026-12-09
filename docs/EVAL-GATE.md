@@ -108,6 +108,35 @@ exercises the same `BgeM3Embedder`), and the vectors file is a binary in git.
 - The gate step runs with `HF_HUB_OFFLINE=1`: no Hub request at all. No LLM, no OpenCRE, no
   LangSmith is imported or called.
 
+## Why the gate stays on base `BAAI/bge-m3` (owner, 2026-12-09)
+
+Since the final TEST run the live service runs step 6b, whose retriever embeds with the
+fine-tuned bge-m3 of seed 1 (`compliance_mapper/live_model.py`). The gate keeps
+measuring step 1b with the base model, on purpose:
+
+- **The weights are private and CI has no secrets.** They live only in the owner's
+  private Hugging Face repo, and CLAUDE.md (owner, 2026-12-05) says they are never in git
+  and never downloaded in tests or CI. No workflow in `.github/workflows/` uses a secret,
+  and the gate runs on every pull request; giving it the read token would put a
+  credential for private weights into the CI of a public GitHub repository.
+- **What it guards is the code both models share.** The gate is a regression alarm for
+  the scored retrieval code: topic text, the leakage rule, dense and full-text search,
+  RRF fusion and the eval runner. Step 6b's scored runs used that same code; only the
+  vectors differ, so a code change that breaks retrieval shows up with the base model
+  too. The live service's own pieces (the live index's text and `live.live_ranking`)
+  are not run by the gate; they are covered by the unit tests.
+- **The fine-tuned weights cannot drift silently anyway.** They are pinned by SHA-256:
+  the live service checks the pin (and every file against the training manifest) at
+  start and refuses other weights, and the live index can only be built with them
+  (`scripts.embed_topics --live`). The TEST run recorded the same pin in
+  `results/test/` (`embed_weights_sha256`).
+- **Its value was never comparable with the scored numbers**: it uses a fixture without
+  restricted or TEST-half sections and is compared only with its own reference (above).
+
+What it therefore does not check: retrieval quality with the fine-tuned model, and the
+LLM verifier (no LLM call in CI). Those were measured once, in the scored DEV and TEST
+runs (`docs/ABLATION.md`, `docs/TEST-RESULTS.md`).
+
 ## Tolerance: one case's worth (1/N, N = 82)
 
 The reference is made with the same committed topic vectors and the same CPU fp32 model, so

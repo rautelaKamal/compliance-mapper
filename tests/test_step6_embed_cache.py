@@ -132,6 +132,8 @@ def test_embed_options_are_checked_before_any_model(tmp_path: Path) -> None:
         ["--exclude", "CWE", "--model-path", folder],
         ["--exclude", "CWE", "--model-name", NAME],
         ["--exclude", "CWE", "--model-path", folder, "--model-name", NAME, "--embedder", "fake"],
+        # --live takes only the live service's model (step6-seed1, pinned weights):
+        # refused here for the name (tests/test_live_model.py covers the rest).
         ["--live", "--model-path", folder, "--model-name", NAME],
         ["--exclude", "ASVS", "--model-path", folder, "--model-name", NAME],
         ["--exclude", "CWE", "--model-path", folder, "--model-name", BASE],

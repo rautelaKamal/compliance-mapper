@@ -68,6 +68,7 @@ def make_proposal(
     verifier: str | None = "groq/fake-model",
     verifier_error: str | None = None,
     threshold: float | None = None,
+    none_fit: bool | None = False,
 ) -> MappingProposal:
     """A proposal as the workflow would build it (auto_accepted only if a threshold is set)."""
     return MappingProposal(
@@ -75,6 +76,7 @@ def make_proposal(
         candidates=candidates,
         verifier=verifier,
         verifier_error=verifier_error,
+        none_fit=none_fit,
         auto_accept_threshold=threshold,
         auto_accepted=threshold is not None,
     )
@@ -203,6 +205,8 @@ def test_map_control_returns_unreviewed_suggestions_in_final_order(client_mode: 
     assert data["accepted_cre_ids"] == []
     assert data["verifier"] == "groq/fake-model"
     assert data["verifier_error"] is None
+    assert data["none_fit"] is False
+    assert "NONE of these topics fits" not in data["review_note"]
     # The verifier's final order, each with its verdict, confidence and search rank.
     assert data["candidates"] == [c.model_dump(mode="json") for c in FINAL_ORDER]
     assert "UNREVIEWED SUGGESTIONS" in data["review_note"]
@@ -215,14 +219,29 @@ def test_map_control_reports_the_verifier_error_when_no_llm_answered(client_mode
     """With no usable LLM answer the candidates keep search order and the error is shown."""
     in_search_order = [FINAL_ORDER[1], FINAL_ORDER[2], FINAL_ORDER[0]]  # ranks 1, 2, 3
     unjudged = [c.model_copy(update={"verdict": None, "confidence": None}) for c in in_search_order]
-    proposal = make_proposal("Rule text", unjudged, verifier=None, verifier_error="timeout")
+    proposal = make_proposal(
+        "Rule text", unjudged, verifier=None, verifier_error="timeout", none_fit=None
+    )
     server = mcp_server.create_server(FakeWorkflow(pending_review(proposal)), fake_topic_lookup)
     data = call_tool(server, client_mode, "map_control", {"text": "Rule text"}).structured_content
     assert data["verifier"] is None
     assert data["verifier_error"] == "timeout"
+    assert data["none_fit"] is None
     assert [c["cre_id"] for c in data["candidates"]] == ["111-111", "222-222", "333-333"]
     assert all(c["verdict"] is None for c in data["candidates"])
     assert data["status"] == "pending_review"
+
+
+def test_map_control_warns_first_when_the_verifier_says_none_fits(client_mode: str) -> None:
+    """none_fit true: the note says so before the usual review warning (the UI's badge)."""
+    proposal = make_proposal("Rule text", FINAL_ORDER, none_fit=True)
+    server = mcp_server.create_server(FakeWorkflow(pending_review(proposal)), fake_topic_lookup)
+    result = call_tool(server, client_mode, "map_control", {"text": "Rule text"})
+    data = result.structured_content
+    assert data["none_fit"] is True
+    assert data["review_note"].startswith("The LLM verifier says NONE of these topics fits")
+    assert "UNREVIEWED SUGGESTIONS" in data["review_note"]
+    assert "NONE of these topics fits" in text_of(result)
 
 
 def test_map_control_auto_accepted_says_no_human_reviewed_it(client_mode: str) -> None:

@@ -3,9 +3,11 @@
 Usage:
   uv run python -m scripts.embed_topics --exclude ASVS [--exclude "NIST 800-53 v5"]
       [--embedder bge-m3|fake]
-  uv run python -m scripts.embed_topics --live     # the live service's index (week 3)
+  uv run python -m scripts.embed_topics --live     # base model's live index (week 3; unused now)
   uv run python -m scripts.embed_topics --exclude "NIST 800-53 v5" --exclude "ISO 27001" \
       --exclude CWE --model-path data/models/step6-seed1 --model-name step6-seed1   # step 6
+  uv run python -m scripts.embed_topics --live \
+      --model-path data/models/step6-seed1 --model-name step6-seed1   # the live service
 
 --live builds topic_text.LIVE_VARIANT, which holds every standard's text. It is only for
 the live service; no eval reads it.
@@ -13,7 +15,12 @@ the live service; no eval reads it.
 --model-path / --model-name (step 6): embed with a fine-tuned model from a local
 sentence-transformers folder and store its rows under that NAME, next to (never over) the
 base model's rows. The topic texts and the leakage rule are exactly the base model's
-(embed_variant); only the vectors differ. Eval variants only: not with --live.
+(embed_variant); only the vectors differ.
+
+--live with --model-path (owner, 2026-12-09, after the TEST run): the live service runs
+step 6b, so its index is embedded with the same fine-tuned model. Only seed 1's exact
+model is accepted there (--model-name step6-seed1, the pinned weights and its training
+manifest: compliance_mapper/live_model.py). No eval reads the live index.
 
 The real model needs `uv sync --extra embed`. Batch size comes from EMBED_BATCH_SIZE
 (default 16), the base model id from EMBED_MODEL (default BAAI/bge-m3).
@@ -40,15 +47,17 @@ from compliance_mapper.embed_topics import (
     write_report,
 )
 from compliance_mapper.embedding import BgeM3Embedder, Embedder, FakeEmbedder
+from compliance_mapper.live_model import LIVE_MODEL_NAME, live_model_problems
 
 
 def check_fine_tuned_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Stop with a clear message unless --model-path and --model-name are used correctly.
 
-    Both or neither; only with the real embedder and the eval standards' variants (not
-    --live, not a standard the model may be trained on, such as ASVS); the name must not
-    be the base model's (its rows would be replaced) and the folder must be a local
-    sentence-transformers folder with safetensors weights (nothing is downloaded).
+    Both or neither; only with the real embedder; for --exclude, only the eval standards
+    (not a standard the model may be trained on, such as ASVS); for --live, only the live
+    service's model (live_model_args_problems); the name must not be the base model's
+    (its rows would be replaced) and the folder must be a local sentence-transformers
+    folder with safetensors weights (nothing is downloaded).
     """
     if args.model_path is None and args.model_name is None:
         return
@@ -57,13 +66,29 @@ def check_fine_tuned_args(parser: argparse.ArgumentParser, args: argparse.Namesp
     if args.embedder != "bge-m3":
         parser.error("--model-path needs --embedder bge-m3 (a fine-tuned bge-m3 folder)")
     if args.live:
-        parser.error("--model-path is for the eval variants only (step 6), not --live")
+        problems = live_model_args_problems(args.model_path, args.model_name)
+        if problems:
+            parser.error("; ".join(problems))
     try:
         refuse_trained_standards(args.exclude)
         refuse_reserved_model_name(args.model_name, embed_model_name())
         require_local_model_dir(args.model_path)
     except ValueError as exc:
         parser.error(str(exc))
+
+
+def live_model_args_problems(model_path: Path, model_name: str) -> list[str]:
+    """Why --live may not use this fine-tuned model (empty list = fine).
+
+    The live service reads the rows stored under live_model.LIVE_MODEL_NAME and embeds its
+    queries with seed 1's pinned weights, so the live index must be made by exactly that
+    model: the same name, the pinned SHA-256 and the training manifest saved next to the
+    folder by scripts.fetch_step6_model.
+    """
+    if model_name != LIVE_MODEL_NAME:
+        return [f"--live needs --model-name {LIVE_MODEL_NAME} (the live service reads those rows)"]
+    manifest = model_path.parent / f"{model_path.name}.manifest.json"
+    return live_model_problems(model_path, manifest)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -155,9 +180,8 @@ def main(argv: list[str] | None = None) -> None:
             report = embed_variant(conn, embedder, model_name, standard, batch_size)
             save_report(report | extra, model_load_seconds, model_tag)
         if args.live:
-            save_report(
-                embed_live_variant(conn, embedder, model_name, batch_size), model_load_seconds
-            )
+            report = embed_live_variant(conn, embedder, model_name, batch_size)
+            save_report(report | extra, model_load_seconds, model_tag)
 
 
 if __name__ == "__main__":

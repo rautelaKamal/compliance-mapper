@@ -4,7 +4,13 @@ Code: `compliance_mapper/api.py` (FastAPI). Tests: `tests/test_api.py`. Shared t
 `compliance_mapper/live_models.py`, contract in `docs/CONTRACTS.md` section 7.
 
 One mapping: `POST /map` retrieves the top 10 OpenCRE topics for a rule, the LLM verifier
-judges them, and the proposal waits for a human. Auto-accept is off
+judges them, and the proposal waits for a human. This is the adopted step 6b (owner,
+2026-12-09, after the final TEST run, `docs/TEST-RESULTS.md`): retrieval with the
+fine-tuned bge-m3 of seed 1 (`compliance_mapper/live_model.py`), then step 5's verifier
+(prompt v4), which also answers whether none of the candidates fits: the proposal's
+`none_fit` (`true`: the verifier says none fits; `false`: at least one does; `null`: no
+verifier answer, or a proposal made before this field existed). It is a suggestion like
+the verdicts; the review UI shows `true` as a warning. Auto-accept is off
 (`config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None`), so **every** mapping goes to the review
 queue: `GET /review` lists it, `POST /review/{thread_id}` saves the decision.
 
@@ -143,6 +149,7 @@ curl -s -X POST http://127.0.0.1:8000/map -H "Authorization: Bearer $TOKEN" \
                             {"cre_id": "222-222", "name": "Sessions", "retriever_rank": 1,
                              "verdict": "related", "confidence": 0.4}],
                           "verifier": "fake/verifier", "verifier_error": null,
+                          "none_fit": false,
                           "auto_accept_threshold": null, "auto_accepted": false},
              "created_at": "2026-12-03T12:00:00Z"}}
 ```
@@ -195,9 +202,10 @@ body itself was invalid.
 
 The API first reads `MAPPER_API_TOKEN` from this repo's `.env` and stops if it is missing
 or unusable (section "Authentication"), before anything else is built. The real services
-are built by `compliance_mapper.live_wiring.build_live_services()`. It needs Postgres with
-both migrations applied and the live index built, and a `GROQ_API_KEY` in this repo's
-`.env`. It uses Groq only; the live-only Gemini fallback is added only when `.env` also
+are built by `compliance_mapper.live_wiring.build_live_services()`. It needs the
+fine-tuned model in `data/models/step6-seed1/` with seed 1's pinned weights (fetched with
+the read token `HF_TOKEN` from `.env`), Postgres with both migrations applied and the
+live index built with that model, and a `GROQ_API_KEY` in this repo's `.env`. It uses Groq only; the live-only Gemini fallback is added only when `.env` also
 says `LIVE_GEMINI_FALLBACK=on` (with a `GEMINI_API_KEY`), and the start-up line
 `[live] LLM providers active: ...` names the providers in use. It refuses to start
 while a shell variable could redirect the prompts or switch on LangSmith's global tracing;
@@ -207,7 +215,9 @@ live tracing is switched on in `.env` (`docs/TRACING.md`).
 uv sync --extra embed --extra llm --extra api   # embedder, LLM clients, FastAPI/uvicorn
 docker compose up -d --wait
 uv run python -m scripts.migrate                # adds the mappings table (002_mappings.sql)
-uv run python -m scripts.embed_topics --live    # the live index: every standard's text
+uv run python -m scripts.fetch_step6_model --seed 1   # the fine-tuned model (HF_TOKEN in .env)
+uv run python -m scripts.embed_topics --live --model-path data/models/step6-seed1 \
+  --model-name step6-seed1                      # the live index: every standard's text
 python -c "import secrets; print(secrets.token_urlsafe(32))"   # paste as MAPPER_API_TOKEN in .env
 uv run python -m compliance_mapper.api           # http://127.0.0.1:8000
 uv run python -m compliance_mapper.api --host 127.0.0.1 --port 8001

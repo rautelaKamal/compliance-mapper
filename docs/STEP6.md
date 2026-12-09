@@ -234,6 +234,8 @@ text is in the training data.
 
 - The rules in `docs/EVAL-RULES.md`, except the dated 2026-12-05 entry.
 - The live service. Using a fine-tuned model there would be a separate owner decision.
+  (Taken on 2026-12-09, after the final TEST run: the live service runs step 6b with
+  seed 1; `compliance_mapper/live_model.py`, `docs/EVAL-GATE.md`.)
 - The TEST lock (`docs/EVAL-RULES.md` §4): no TEST case is read before the final run.
 
 ## Run log

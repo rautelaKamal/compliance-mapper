@@ -129,8 +129,9 @@ them; generated reports may shorten them, and topic texts join them with other e
    applies to weights made from it; it is not checked here. Until the question is
    settled: the weights are **not published**; the only durable copy is a **private**
    Hugging Face Hub repo of the owner's (the private Kaggle notebook's output zips are
-   deleted once that copy is verified), plus the copy on the laptop while it is
-   evaluated (`data/models/`, gitignored); they are never committed to git and never
+   deleted once that copy is verified), plus seed 1's copy on the laptop, which the live
+   service loads since 2026-12-09 (`data/models/`, gitignored, mounted read-only into the
+   API container); they are never committed to git and never
    downloaded in tests or CI. The training data holds no ISO 27001, Cloud Controls Matrix
    or ETSI text. DevSecOps Maturity Model (GPL-3.0), PCI DSS and CAPEC have automatic
    links only in OpenCRE (`docs/data-summary.md`), so none of their text is in it.

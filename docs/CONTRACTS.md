@@ -171,22 +171,31 @@ de-duplicated, ordered by (`standard_name`, `section_id`), joined by newlines, c
 Shared types: `compliance_mapper/live_models.py` (Pydantic). The workflow, the HTTP API
 and the MCP server all speak them, so each is built and tested on its own with fakes.
 
+The live service runs the adopted step 6b (owner, 2026-12-09, after the final TEST run):
+step 1b's retriever with the fine-tuned bge-m3 of seed 1, then step 5's verifier (prompt
+v4). `VerifierResult` and `MappingProposal` carry `none_fit: bool | None` (default
+`None`): `true` when the verifier says none of the candidates fits, `false` when at least
+one does, `None` with no usable verifier answer and in proposals saved before the field
+existed.
+
 | piece | module | gets (injected) | gives |
 |---|---|---|---|
-| live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"` | — | topic text with **every** standard's expert-linked sections; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
+| live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"`, rows under model `step6-seed1` | — | topic text with **every** standard's expert-linked sections, embedded with the fine-tuned model; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
+| embedding model | `live_model.py` | the local folder `data/models/step6-seed1/` (from `scripts.fetch_step6_model --seed 1`, read token `HF_TOKEN` from `.env`) | seed 1's fine-tuned bge-m3, checked at start (pinned SHA-256 of the weights, every file against the training manifest), loaded on the first mapping; a missing or different model stops the start, never a fallback to the base model |
 | retrieve | `live.make_retrieve(...)` | DB connection, embedder | `RetrieveFn`: query → top 10 `Candidate`s (step 1b over the live variant) |
-| verify | `live.make_verify(...)` | LLM calls in order (Groq; Gemini 3.6-flash follows only if `.env` says `LIVE_GEMINI_FALLBACK=on`) | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v3, final order as in step 4) |
+| verify | `live.make_verify(...)` | LLM calls in order (Groq; Gemini 3.6-flash follows only if `.env` says `LIVE_GEMINI_FALLBACK=on`), each answering in prompt v4's schema | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v4, final order as in step 4, plus `none_fit`; an answer without a true/false `none_fit` is malformed and the next LLM is tried) |
 | topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None; each section's text passes through `restricted.shown_text` (full text only for allow-listed standards; `docs/API.md`) |
 | workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
 | HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup`, the API token (`MAPPER_API_TOKEN` from the repo `.env`, at least 32 characters) | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}` (each needs `Authorization: Bearer <token>`, else 401), `GET /health` (no token) |
-| MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control`, `get_topic` |
+| MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control` (its result has `none_fit`; when true, the review note says so first), `get_topic` |
 | remote MCP server (week 4) | `mcp_remote.py` | the deployed API's base URL (HTTP, standard library) and its token (`COMPLIANCE_MAPPER_API_TOKEN`, sent when set; the API needs it) | the same two tools, same names, descriptions and result types; `RemoteWorkflow` implements only `start` (`POST /map`) |
 | review UI (week 4) | `ui/` (Next.js) | the API's base URL and token (`MAPPER_API_URL`, `MAPPER_API_TOKEN`, both server-side only) | `ui/lib/api-types.ts` mirrors `live_models.py` and `api.py` by hand: change them together |
 | tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |
 
 Rules:
-- `config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None` (step 4 reached no threshold), so every
-  mapping is a `PendingReview`. `SavedDecision.action == "auto_accept"` exists for later:
+- `config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None` (no scored step reached a threshold), so
+  every mapping is a `PendingReview`. With a threshold, auto-accept would follow step 5's
+  rule (`verifier.is_auto_accepted`): never when `none_fit` is true. `SavedDecision.action == "auto_accept"` exists for later:
   it saves the top candidate only (`cre_ids = [top]`, reviewer `"auto"`).
 - The workflow's topic check is a plain `Callable[[str], bool]` (`live.make_topic_exists`).
 - The real parts are put together in one place, `live_wiring.build_live_services()`.
@@ -196,8 +205,8 @@ Rules:
 - `verifier_error` keeps only the error type and HTTP status of a provider error, never
   its message (it can name the account), because it is stored, returned and traced.
 - The roadmap's "one query-rewrite retry" before the human-review pause (CLAUDE.md,
-  week 3) is **not built: unmeasured, adds an LLM call** (owner, 2026-12-03). It needs
-  an abstain signal first (README, future work).
+  week 3) is **not built: unmeasured, adds an LLM call** (owner, 2026-12-03). Step 5's
+  `none_fit` is the signal it would retry on (README, future work).
 - `ReviewDecision`: `accept` confirms ids among the proposal's candidates; `reject` has
   no ids; `correct` names any existing topic ids. The workflow raises
   `InvalidDecisionError`, `UnknownThreadError` or `AlreadyDecidedError`.

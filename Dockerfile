@@ -4,8 +4,10 @@
 #
 # The API image: the live HTTP API (compliance_mapper/api.py) with the three extras it
 # needs. What it is, how to build and run it, and why each choice: docs/DOCKER.md.
-# No model weights are downloaded here: BAAI/bge-m3 downloads at run time, on the first
-# POST /map, into HF_HOME (a volume in docker-compose.yml).
+# No model weights are in the image or downloaded by it: the live service runs step 6b's
+# fine-tuned bge-m3 (seed 1, private weights), fetched once on the host with the read
+# token from .env and mounted read-only at /app/data/models (docker-compose.yml). The
+# app checks the pinned SHA-256 before loading it (compliance_mapper/live_model.py).
 
 # Official Python 3.12 image, Debian 13 "trixie", slim variant. No compiler is needed:
 # every package in uv.lock ships as a wheel. The Debian name is in the tag so a new
@@ -62,7 +64,8 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.8,source=/uv,target=/bin/uv \
 ENV HF_HOME=/home/app/.cache/huggingface
 
 # The only two places the app user may write:
-# - HF_HOME, for the model download on the first POST /map;
+# - HF_HOME, for Hugging Face libraries' own small files (no model is downloaded:
+#   HF_HUB_OFFLINE below);
 # - /app/.env, created empty here (mode 600: only its owner reads it). docker compose
 #   mounts the real .env over it. Nothing fills it from environment variables (D3 "no",
 #   docs/DOCKER.md "Keys"): without a mounted .env the API refuses to start.
@@ -80,10 +83,13 @@ COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 #   (no `uv run` at run time; uv is not in the image);
 # - PYTHONUNBUFFERED: log lines appear at once, and are not lost if the process dies;
 # - HF_HUB_DISABLE_TELEMETRY: Hugging Face libraries send no usage data;
+# - HF_HUB_OFFLINE: Hugging Face libraries never reach the Hub, so the container cannot
+#   download a model (the fine-tuned one is mounted, docs/DOCKER.md);
 # - PORT: the port the API listens on; 7860 is what Hugging Face Docker Spaces expect.
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     HF_HUB_DISABLE_TELEMETRY=1 \
+    HF_HUB_OFFLINE=1 \
     PORT=7860
 
 USER app

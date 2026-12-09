@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { installFakeFetch, sentRequests } from "./fake-fetch";
-import { pendingReview, savedDecision, unjudgedProposal } from "./fixtures";
+import {
+  judgedProposal,
+  noneFitProposal,
+  pendingReview,
+  savedDecision,
+  unjudgedProposal,
+} from "./fixtures";
 
 describe("ReviewQueue", () => {
   test("lists the pending mappings in the API's order (oldest first)", async () => {
@@ -18,6 +24,26 @@ describe("ReviewQueue", () => {
     expect(items[0].textContent).toContain("2026-12-03T12:00:00Z");
     expect(items[0].textContent).toContain("verifier fake/verifier");
     expect(items[1].textContent).toContain("no verifier verdicts");
+  });
+
+  test("badges an item whose verifier says no candidate fits, and only that one", async () => {
+    installFakeFetch({
+      "GET /api/review": {
+        status: 200,
+        body: [
+          pendingReview("thread-1", noneFitProposal()), // none_fit: true
+          pendingReview("thread-2", judgedProposal()), // none_fit: false
+          pendingReview("thread-3", unjudgedProposal()), // none_fit: null
+        ],
+      },
+    });
+    render(<ReviewQueue />);
+
+    const list = await screen.findByRole("list", { name: "Mappings waiting for review" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0].textContent).toContain("verifier fake/verifier · verifier: no candidate fits");
+    expect(items[1].textContent).not.toContain("no candidate fits");
+    expect(items[2].textContent).not.toContain("no candidate fits");
   });
 
   test("says so when nothing is waiting", async () => {

@@ -265,6 +265,18 @@ td {
   color: #3c4043;
 }
 
+/* A short warning label inside a line of text, e.g. "verifier: no candidate fits". */
+.badge-warning {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border: 1px solid var(--warning-border);
+  border-radius: 4px;
+  background: var(--warning-bg);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .topic {
   padding: 0.5rem 0;
 }

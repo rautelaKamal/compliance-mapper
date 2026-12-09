@@ -11,6 +11,7 @@ from compliance_mapper.embed_topics import embed_live_variant, embed_variant, li
 from compliance_mapper.embedding import FakeEmbedder
 from compliance_mapper.live import (
     ERROR_CHARS,
+    LIVE_PROMPT_VERSION,
     error_summary,
     fetch_topic,
     judge_with,
@@ -19,13 +20,19 @@ from compliance_mapper.live import (
     make_topic_exists,
     make_topic_lookup,
     make_verify,
+    none_fit_problem,
     ordered_candidates,
 )
 from compliance_mapper.live_models import Candidate
 from compliance_mapper.records import EXPERT_LINK, Section, Topic
 from compliance_mapper.restricted import OMITTED
 from compliance_mapper.topic_text import LIVE_VARIANT
-from compliance_mapper.verifier import order_by_verdict
+from compliance_mapper.verifier import (
+    NONE_FIT_RULE,
+    PROMPT_VERSION_ABSTAIN,
+    build_prompt,
+    order_by_verdict,
+)
 
 FAKE = "fake"
 
@@ -35,13 +42,13 @@ def candidates(n: int) -> list[Candidate]:
     return [Candidate(cre_id=f"t{i}", name=f"topic {i}", retriever_rank=i) for i in range(1, n + 1)]
 
 
-def answer(verdicts: list[tuple[str, float]]) -> dict[str, Any]:
-    """A well-formed LLM record judging letters A, B, ... with these verdicts."""
+def answer(verdicts: list[tuple[str, float]], none_fit: bool = False) -> dict[str, Any]:
+    """A well-formed prompt-v4 LLM record judging letters A, B, ... with these verdicts."""
     judgements = [
         {"label": "ABCDEFGHIJ"[i], "verdict": v, "confidence": c}
         for i, (v, c) in enumerate(verdicts)
     ]
-    return {"parsed": {"judgements": judgements}, "parsing_error": None}
+    return {"parsed": {"judgements": judgements, "none_fit": none_fit}, "parsing_error": None}
 
 
 def texts_for(ids: list[str]) -> dict[str, str]:
@@ -68,6 +75,7 @@ def test_verify_uses_the_first_llm_and_step_4_order() -> None:
     result = verify("q", candidates(3))
     assert result.verifier == "groq/m"
     assert result.verifier_error is None
+    assert result.none_fit is False
     assert [c.cre_id for c in result.candidates] == ["t3", "t2", "t1"]
     assert [(c.verdict, c.confidence) for c in result.candidates] == [
         ("match", 0.8),
@@ -98,6 +106,7 @@ def test_verify_keeps_retriever_order_when_every_llm_fails() -> None:
         "q", candidates(3)
     )
     assert result.verifier is None
+    assert result.none_fit is None
     assert [c.cre_id for c in result.candidates] == ["t1", "t2", "t3"]
     assert all(c.verdict is None for c in result.candidates)
     assert result.verifier_error is not None
@@ -119,6 +128,42 @@ def test_verify_prompt_shows_texts_and_letters_never_ids() -> None:
     assert "Admins need an OTP" in seen[0]
     assert "Candidate C:" in seen[0] and "words about 3" in seen[0]
     assert "t1" not in seen[0]
+
+
+def test_verify_asks_prompt_v4_and_passes_none_fit_on() -> None:
+    """The live verifier is step 5's: prompt v4 asks for none_fit, and the answer's value
+    reaches the result unchanged, with step 4's order of the candidates."""
+    seen: list[str] = []
+
+    def record(prompt: str) -> dict[str, Any]:
+        """Keep the prompt, answer that none fits."""
+        seen.append(prompt)
+        return answer([("related", 0.4), ("no_match", 0.9)], none_fit=True)
+
+    result = make_verify(texts_for, [("groq/m", record)])("q", candidates(2))
+    assert LIVE_PROMPT_VERSION == PROMPT_VERSION_ABSTAIN
+    assert seen[0] == build_prompt("q", ["text of t1", "text of t2"], PROMPT_VERSION_ABSTAIN)
+    assert NONE_FIT_RULE in seen[0]
+    assert result.none_fit is True
+    assert [c.cre_id for c in result.candidates] == ["t1", "t2"]
+
+
+def test_verify_falls_back_when_an_answer_has_no_none_fit() -> None:
+    """An answer in step 4's shape (no none_fit) is malformed for prompt v4: next LLM."""
+    v3_shape = {"parsed": {"judgements": GOOD["parsed"]["judgements"]}, "parsing_error": None}
+    result = make_verify(texts_for, [("groq/m", lambda p: v3_shape), ("gemini/m", lambda p: GOOD)])(
+        "q", candidates(3)
+    )
+    assert result.verifier == "gemini/m"
+    assert result.none_fit is False
+
+
+def test_none_fit_problem_accepts_only_true_or_false() -> None:
+    judgements = GOOD["parsed"]["judgements"]
+    assert none_fit_problem({"judgements": judgements, "none_fit": True}) is None
+    assert none_fit_problem({"judgements": judgements, "none_fit": False}) is None
+    assert none_fit_problem({"judgements": judgements}) is not None
+    assert none_fit_problem({"judgements": judgements, "none_fit": "yes"}) is not None
 
 
 def test_judge_with_keeps_only_type_and_status_of_an_api_error() -> None:

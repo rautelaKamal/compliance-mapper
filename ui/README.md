@@ -16,7 +16,11 @@ What every page says plainly, because it is how the service works today:
   (`auto_accept_threshold` is `null`), so each one waits in the review queue;
 - the LLM verifier's verdict (match / related / no match) and confidence are suggestions too;
 - when `verifier` is `null`, `verifier_error` says why, and the candidates are in search
-  (retriever) order without verdicts.
+  (retriever) order without verdicts;
+- when the verifier says none of the candidates fits (`none_fit` is `true`), the proposal
+  shows a "Verifier: no candidate fits" warning and its review-queue item a "verifier: no
+  candidate fits" badge; `false` and `null` (no verifier answer, or an older proposal) add
+  nothing.
 
 API errors are shown with their status and the API's `detail`: 401 (the API refused the
 UI's token), 404 (unknown mapping or topic), 409 (already decided), 422 with a text (the
@@ -141,10 +145,10 @@ body sent. The sample data in `tests/fixtures.ts` is made up.
 
 | file | covers |
 |---|---|
-| `tests/proposal-view.test.tsx` | candidates render in final order with verdict, confidence and retriever rank; the "unreviewed" note; the verifier-error case; opening a topic's sections |
+| `tests/proposal-view.test.tsx` | candidates render in final order with verdict, confidence and retriever rank; the "unreviewed" note; the verifier-error case; the "no candidate fits" warning (shown only for `none_fit: true`); opening a topic's sections |
 | `tests/map-control.test.tsx` | the rule is sent trimmed; results and review form appear; blank rule not sent; 422 list and 502 shown; the saved decision replaces the form, and the proposal's note then no longer says nothing is decided |
 | `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action, and the message going away once the form changes; 404, 409, 422 (text and list) and 413 answers shown |
-| `tests/review-queue.test.tsx` | list in the API's order, empty queue, error, deciding removes an item, refresh, two saves that finish out of order |
+| `tests/review-queue.test.tsx` | list in the API's order, the "no candidate fits" badge (only for `none_fit: true`), empty queue, error, deciding removes an item, refresh, two saves that finish out of order |
 | `tests/topic-detail.test.tsx` | name, linked sections table, links open in a new tab, a non-http address is not a link, 404 |
 | `tests/lib.test.ts` | the pure helpers: request body builder, error text (including the 401 title), detail parsing, formatting |
 | `tests/forward.test.ts` | the server-side forwarding and the four route handlers, against a fake API; the 415, 403, 413 and dot-id 404 refusals; the token: sent as `Authorization: Bearer` on every forwarded request, a missing or blank one gives 500 without calling the API, the API's 401 passed back, and the token never in an answer to the browser or in the server log |

@@ -11,7 +11,7 @@ database and the LLM keys all stay on the deployed service.
 | | in-process server (`mcp_server.py`, README "MCP server") | remote server (`mcp_remote.py`, this page) |
 |---|---|---|
 | runs the search, model, database, LLM | on your machine | on the deployed service |
-| you need | Docker Postgres, the data, the live index, about 2 GB of model, a Groq key | `uv` and a clone of this repo |
+| you need | Docker Postgres, the data, the live index, the fine-tuned model (private weights, `HF_TOKEN`), a Groq key | `uv` and a clone of this repo |
 | tools | `map_control`, `get_topic` | the same two, same names, descriptions and result shapes |
 
 **Not published yet.** The remote server is not on PyPI or any MCP registry. For now you
@@ -141,8 +141,9 @@ See the README "MCP server" table for what each returns.
 - `map_control(text)` sends `POST {api_url}/map` with `{"query": text}`. A blank text or
   one over 4000 characters is refused before any request, with the in-process server's
   error. The answer is the same `MapControlResult`: `thread_id`, `status`, `review_note`,
-  the candidate topics in their final order, the verifier (or `verifier_error`) and
-  `accepted_cre_ids`.
+  the candidate topics in their final order, the verifier (or `verifier_error`),
+  `none_fit` (true: the verifier says none of the topics fits; the review note then says
+  so first) and `accepted_cre_ids`.
 - `get_topic(cre_id)` sends `GET {api_url}/topics/{cre_id}`. The id is URL-encoded, so it
   is always one path segment. The API's own "no topic with id ..." 404 gives the
   in-process error:
@@ -175,9 +176,9 @@ loop over it in bulk. `get_topic` makes no LLM call; it only reads the database.
 
 ## Time limits
 
-- `map_control`: **180 s**. On a cold free-tier host the first mapping loads the
-  embedding model (about 2 GB, README "MCP server") before the LLM verifier runs, which
-  can take a minute or two. Later mappings take seconds. Raise it with `--map-timeout` if
+- `map_control`: **180 s**. After a start the first mapping loads the embedding model
+  (step 6b's fine-tuned bge-m3, README "MCP server") before the LLM verifier runs, and on
+  a slow host that can take a minute or two. Later mappings take seconds. Raise it with `--map-timeout` if
   your host is slower.
 - `get_topic`: **30 s**. It reads only the database.
 - A free-tier host that went to sleep may need longer to start than either limit. Then

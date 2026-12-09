@@ -177,9 +177,14 @@ OpenCRE's data changes over time, so a fresh crawl can give slightly different c
 ## Live service (week 3)
 
 One rule in, the top 10 OpenCRE topics out, each judged by the LLM verifier, then a human
-decides. It reuses what week 2 measured: step 1b retrieval (over a live index that holds
-every standard's text) and step 4's verifier prompt. Auto-accept stays off until a scored
-step finds a threshold, so **every mapping waits for human review**.
+decides. Since the final TEST run it runs the adopted **step 6b** (owner, 2026-12-09):
+step 1b retrieval with the fine-tuned bge-m3 of seed 1 (over a live index that holds
+every standard's text, embedded with the same model), then step 5's verifier prompt
+(v4), which also says whether none of the candidates fits (`none_fit`, shown to reviewers
+as a warning). Auto-accept stays off, because no scored step found a threshold, so
+**every mapping waits for human review**. The fine-tuned weights are private: the live
+service needs read access to the owner's Hugging Face repo (below); the CI eval gate
+stays on base `BAAI/bge-m3` ([`docs/EVAL-GATE.md`](docs/EVAL-GATE.md) says why).
 
 | piece | where | docs |
 |---|---|---|
@@ -210,7 +215,8 @@ providers. Scored runs never use the fallback, the tracing or the live index.
 - **Let the verifier say "none of these fit".** Without it, the model calls a candidate a
   "match" even when no candidate is right (same page). Step 5 ("abstain") tested this on
   DEV and was adopted: what `none_fit` caught, its false alarms and its recall@1 cost are
-  in "Step 5 in plain words" above ([`docs/ABLATION.md`](docs/ABLATION.md)).
+  in "Step 5 in plain words" above ([`docs/ABLATION.md`](docs/ABLATION.md)). Done: the
+  live service shows it to reviewers as a warning (owner, 2026-12-09).
 - **Query-rewrite retry** (roadmap, week 3): not built, because it is unmeasured and adds
   an LLM call. Step 5's `none_fit` answer is the signal it would retry on; the retry
   itself would be a new declared step.
@@ -222,7 +228,7 @@ the live service through two tools:
 
 | tool | input | output |
 |---|---|---|
-| `map_control` | `text`: one security rule in plain English | `thread_id`, `status`, a review note, and the candidate topics in their final order (`cre_id`, `name`, the LLM verifier's `verdict` and `confidence`, the search's `retriever_rank`), plus which verifier answered or why none did |
+| `map_control` | `text`: one security rule in plain English | `thread_id`, `status`, a review note, and the candidate topics in their final order (`cre_id`, `name`, the LLM verifier's `verdict` and `confidence`, the search's `retriever_rank`), plus which verifier answered or why none did, and `none_fit` (true: the verifier says none of the topics fits; the review note then says so first) |
 | `get_topic` | `cre_id`, e.g. `616-305` | the topic's name, its parent topics, and the sections of other standards that OpenCRE's experts linked to it; an unknown id is a tool error |
 
 **Every mapping is an unreviewed suggestion until a human decides.** Auto-accept is off
@@ -241,16 +247,22 @@ first:
 - the data in Docker Postgres: the setup steps in [Reproduce week 1](#reproduce-week-1)
   (`docker compose`, fetch, migrate, load);
 - the mappings table: `uv run python -m scripts.migrate`;
-- the live index (topic text with every standard's expert links):
-  `uv run python -m scripts.embed_topics --live` (loads the embedding model once);
+- the fine-tuned embedding model (step 6b, seed 1; private weights): a read token for the
+  owner's Hugging Face repo as `HF_TOKEN` in this repo's `.env`, then
+  `uv run python -m scripts.fetch_step6_model --seed 1` (checks every file's SHA-256 and
+  puts the model in `data/models/step6-seed1/`, gitignored);
+- the live index (topic text with every standard's expert links), embedded with that
+  model: `uv run python -m scripts.embed_topics --live --model-path data/models/step6-seed1 --model-name step6-seed1`
+  (loads the model once);
 - the embedding model and the extras the live service uses:
   `uv sync --extra embed --extra llm --extra api` (`mcp` is in the `api` extra);
 - a Groq API key as `GROQ_API_KEY` in this repo's `.env` (copy `.env.example`), and
   optionally a `GEMINI_API_KEY` plus `LIVE_GEMINI_FALLBACK=on` for the live-only fallback
   LLM (off by default). Keys are read only from that file, never from the shell.
 
-The embedding model (about 2 GB) loads on the first `map_control` call, so that call can
-take a minute or two; later ones take seconds. On an 8 GB machine, map from one process at
+The embedding model is checked at start (the pinned SHA-256 of seed 1's weights; a
+missing or different model stops the start, naming the fetch command) and loads on the
+first `map_control` call, so that call is slower; later ones take seconds. On an 8 GB machine, map from one process at
 a time: if the HTTP API also serves `POST /map`, it loads its own copy of the model. A
 process that only serves reviews never loads it.
 

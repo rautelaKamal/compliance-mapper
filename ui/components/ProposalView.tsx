@@ -12,8 +12,9 @@ type ProposalViewProps = { proposal: MappingProposal; decided?: boolean };
 
 /**
  * Shows one proposal: the "unreviewed" warning, who judged the candidates (or why nobody
- * did), and the candidates in their final order. `decided` is true once a reviewer's decision
- * on it was saved, so the warning no longer says that nothing is decided.
+ * did), the verifier's "no candidate fits" warning if it gave one, and the candidates in
+ * their final order. `decided` is true once a reviewer's decision on it was saved, so the
+ * warning no longer says that nothing is decided.
  */
 export function ProposalView({ proposal, decided = false }: ProposalViewProps) {
   const headingId = useId();
@@ -25,6 +26,7 @@ export function ProposalView({ proposal, decided = false }: ProposalViewProps) {
         <strong>Control:</strong> {proposal.query}
       </p>
       <VerifierStatus verifier={proposal.verifier} verifierError={proposal.verifier_error} />
+      <NoneFitWarning noneFit={proposal.none_fit} decided={decided} />
       <CandidateTable candidates={proposal.candidates} />
     </section>
   );
@@ -85,6 +87,30 @@ export function VerifierStatus({ verifier, verifierError }: VerifierStatusProps)
       <p className="message-title">No verifier verdicts</p>
       <p>Verifier error: {verifierError ?? "no reason given"}</p>
       <p>The candidates are in search (retriever) order, without verdicts.</p>
+    </div>
+  );
+}
+
+type NoneFitWarningProps = { noneFit: boolean | null; decided?: boolean };
+
+/**
+ * Warns when the LLM verifier says no candidate fits (`none_fit` true); otherwise nothing.
+ * Once the reviewer's decision is saved (`decided`), the advice on what to decide is left out.
+ */
+export function NoneFitWarning({ noneFit, decided = false }: NoneFitWarningProps) {
+  if (noneFit !== true) {
+    return null;
+  }
+  return (
+    <div className="message message-warning">
+      <p className="message-title">Verifier: no candidate fits</p>
+      <p>
+        The LLM verifier says none of these topics fits this control. Like its verdicts, this
+        is a suggestion, not an answer
+        {decided
+          ? "."
+          : ": check the candidates, and reject or correct the mapping if none of them fits."}
+      </p>
     </div>
   );
 }

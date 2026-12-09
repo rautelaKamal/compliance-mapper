@@ -7,7 +7,7 @@ run next to the existing Postgres service with `docker compose`, and built in CI
 |---|---|
 | `Dockerfile` | the API image: Python 3.12 slim, uv, the `embed` + `llm` + `api` extras, non-root user (uid 1000) |
 | `.dockerignore` | an allowlist: only `pyproject.toml`, `uv.lock`, `README.md`, `compliance_mapper/`, `scripts/`, `migrations/`, `docker/` reach the builder; never `.env` |
-| `docker/entrypoint.sh` | start-up: prepares `/app/.env` (see [Keys](#keys)), checks the model cache is writable, runs the command |
+| `docker/entrypoint.sh` | start-up: prepares `/app/.env` (see [Keys](#keys)), runs the command |
 | `docker-compose.yml` | `db` (unchanged) + `api` (new, behind the `api` profile) |
 | `.github/workflows/docker.yml` | CI: builds the image, never pushes, no secrets, no model download |
 
@@ -17,6 +17,13 @@ The `api` service is behind a compose **profile**: a plain `docker compose up -d
 ## Build and run (in this order)
 
 ```bash
+# 0. On the host, once: the fine-tuned model (read token HF_TOKEN from .env) and the live
+#    index built with it (see the next section). Compose mounts ./data/models for every
+#    `run` and `up`, so without it even step 2 fails ("bind source path does not exist").
+uv run python -m scripts.fetch_step6_model --seed 1
+uv run python -m scripts.embed_topics --live \
+  --model-path data/models/step6-seed1 --model-name step6-seed1
+
 # 1. Build the image (heavy: torch, see "Image size" below). Compose names it after the
 #    project and the service.
 docker compose build api
@@ -32,7 +39,7 @@ curl -s http://127.0.0.1:8000/health
 curl -s -X POST http://127.0.0.1:8000/map -H 'content-type: application/json' \
   -d '{"query": "All admin logins need an OTP"}'
 
-# Logs, and stop (the volumes, with the data and the model cache, are kept).
+# Logs, and stop (the database volume is kept).
 docker compose --profile api logs -f api
 docker compose --profile api down
 ```
@@ -40,35 +47,53 @@ docker compose --profile api down
 `docker compose run api ...` does not need `--profile api`: naming the service is enough,
 and it starts `db` first (its `depends_on`).
 
-### One-time setup: migrations and the live index
+### One-time setup: the model, migrations and the live index
 
-The API checks both at start and stops with a clear message if either is missing
-(`compliance_mapper/live_wiring.py`, `check_database`). Neither is run at every start.
+The API checks all three at start and stops with a clear message if one is missing
+(`compliance_mapper/live_wiring.py`: `fine_tuned_embedder`, `check_database`). None is
+run at every start.
+
+- **Model** (owner, 2026-12-09: the live service runs step 6b, whose embedding model is
+  the fine-tuned bge-m3 of seed 1, private weights): fetch it **on the host**, once, with
+  the read token `HF_TOKEN` from `.env`:
+  `uv run python -m scripts.fetch_step6_model --seed 1`. It checks the training manifest
+  and every file's SHA-256, then puts the model in `data/models/step6-seed1/`
+  (gitignored). Compose mounts `./data/models` read-only at `/app/data/models`
+  (`create_host_path: false`: without the folder, `up` fails instead of mounting an empty
+  one). At start the app checks the pinned SHA-256 of the weights and every file against
+  the manifest (`compliance_mapper/live_model.py`), and stops, naming the fetch command,
+  if they differ. The image sets `HF_HUB_OFFLINE=1` and the entrypoint drops `HF_TOKEN`
+  from the environment, so the container never downloads a model.
 
 - **Migrations**: `docker compose run --rm api python -m scripts.migrate`. Safe to repeat:
   it applies only what is missing and says "up to date" otherwise.
-- **Live index**: build it **from the host**, as before:
-  `uv run python -m scripts.embed_topics --live`. The compose `db` service is the same
-  database on `localhost:5433`, with the same `pgdata` volume, so an index built in week 3
-  is already there. On the host the model runs on MPS and the report lands in
-  `results/embed_live-all-standards.json`, where it belongs.
+- **Live index**: build it **from the host**, with the same fine-tuned model:
+  `uv run python -m scripts.embed_topics --live --model-path data/models/step6-seed1 --model-name step6-seed1`.
+  It accepts only seed 1's pinned weights. The compose `db` service is the same database
+  on `localhost:5433`, with the same `pgdata` volume, so an index built on the host is
+  already there. On the host the model runs on MPS and the report lands in
+  `results/embed_step6-seed1_live-all-standards.json`, where it belongs. (The base
+  model's week-3 index, `results/embed_live-all-standards.json`, stays in the database
+  under `BAAI/bge-m3`; the live service no longer reads it.)
 
   Inside the container it would run on the CPU in fp32 (Linux has no MPS), more slowly and
   with about twice the memory of fp16. It would also fail to write its report: `/app/results`
   is not in the image and `/app` is read-only for the app user. The report is written
   after the index is stored. If you must build it in the container, mount the repo's
   `results/` for the report:
-  `docker compose run --rm -v ./results:/app/results api python -m scripts.embed_topics --live`
-  (not tried).
+  `docker compose run --rm -v ./results:/app/results api python -m scripts.embed_topics --live ...`
+  (not tried; `HF_HUB_OFFLINE` does not matter here, the model is the mounted folder).
 
 ### The first `POST /map` is slow
 
-The image holds no model weights. On the first `POST /map` the API downloads `BAAI/bge-m3`
-(about 2 GB, see the README) into the `hf-cache` volume (`HF_HOME=/home/app/.cache/huggingface`),
-then loads it. That request takes much longer than later ones; the download comes on top of
-the model loading that the README already describes. Later requests, and later restarts
-of the container, reuse the cached download. `docker compose down -v` deletes the cache
-(and the database volume): avoid `-v`.
+The image holds no model weights. On the first `POST /map` the API loads the fine-tuned
+model from the mounted `/app/data/models/step6-seed1` (checked at start, see above). That
+request takes longer than later ones; nothing is downloaded. On the host, loading it took
+10.8 s on MPS (`model_load_seconds` in
+`results/embed_step6-seed1_live-all-standards.json`); in the container (CPU, fp32) it took
+65.7 s, with a peak of 3.2 GB of memory (the 2026-12-09 check below). Docker Desktop's VM
+on the laptop has 4.1 GB (`docker info`), shared with `db`, so close other containers
+before a session.
 
 Memory: in the container the model runs on the CPU in fp32. Docker Desktop on the 8 GB
 laptop runs containers in a VM with its own memory limit (Docker Desktop, Settings,
@@ -94,7 +119,11 @@ an empty `/app/.env` (owned by the app user, mode 600). `.dockerignore` keeps th
   copies nothing into `/app/.env`. It removes these names from the app's environment,
   naming each one that was set (never its value): `MAPPER_API_TOKEN`, `GROQ_API_KEY`,
   `GEMINI_API_KEY`, `LIVE_GEMINI_FALLBACK`, `LIVE_TRACING`, `LANGSMITH_API_KEY`,
-  `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`. Every other variable is left alone.
+  `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`, `HF_TOKEN`. Every other variable is left
+  alone.
+- **`HF_TOKEN`**: the container never uses it (the model is mounted, `HF_HUB_OFFLINE=1`),
+  but the whole `.env` is mounted, so the read token is readable inside the container's
+  `/app/.env`. It can only read the owner's private model repo.
 - **No `.env` mounted**: `/app/.env` stays empty and the API refuses to start, because it
   has no `MAPPER_API_TOKEN` (docs/API.md). Commands that do not start the API (the CI
   checks, `id -u`) still run.
@@ -154,8 +183,10 @@ is [docs/DEPLOY.md](DEPLOY.md).
   A Postgres on port 5432 elsewhere would be unreachable from the Space: **the deploy plan
   needs a database it can reach on those ports**, or another host.
 - **Disk**: not persistent; "The data written on disk is lost whenever your Docker Space
-  restarts" (a paid Storage Bucket keeps data). So the model is downloaded again after
-  every restart; free Spaces also sleep when unused.
+  restarts" (a paid Storage Bucket keeps data). The image as built cannot fetch the
+  private fine-tuned model itself (`HF_HUB_OFFLINE=1`, `HF_TOKEN` removed from the
+  environment, `/app` not writable), and a Space has no host folder to mount, so a Space
+  would need a different design; free Spaces also sleep when unused.
 - **Exposure**: every endpoint but `/health` needs the API token (D2, docs/API.md), but
   anyone holding the token can call `POST /map` (spending the Groq quota) and save
   review decisions.
@@ -165,9 +196,6 @@ is [docs/DEPLOY.md](DEPLOY.md).
 The lead runs the builds. These were checked on paper only:
 
 - the image builds, and its size;
-- a new `hf-cache` volume takes the owner (uid 1000) of the image folder it is mounted
-  on. Docker's docs say a new volume gets the folder's contents, but say nothing about
-  ownership. If it does not, the entrypoint stops with "HF_HOME ... is not writable".
 - the CI job fits the runner's disk (see CI above);
 - `uv sync --locked --no-install-project` with only `pyproject.toml` and `uv.lock` mounted
   (as in uv's example project) passes the lock check for this project;
@@ -177,8 +205,32 @@ The entrypoint's logic was tested on the host against a scratch copy, with fake 
 covering:
 - an empty `.env`: keys and the token set in the environment are named, removed, and
   never written; other variables are kept;
-- a non-empty `.env`: used as it is, and a key also set in the environment is removed;
-- an unwritable `HF_HOME`: the entrypoint stops with its message.
+- a non-empty `.env`: used as it is, and a key also set in the environment is removed.
+
+Checked on 2026-12-09, after the switch to step 6b (lead, one-off commands, no API start,
+no LLM call): `docker compose build api` built the image; in
+`docker compose run --rm --no-deps api`, `HF_HUB_OFFLINE` was `1`, `HF_TOKEN` was not in
+the environment, the mounted seed-1 folder passed `live_model.live_model_problems()`, and
+writing to `/app/data/models` failed (read-only mount). Then, to repeat:
+
+```bash
+docker compose run --rm --no-deps api python -c "
+import time, resource
+from compliance_mapper import live_model as m
+t = time.time(); folder = m.require_live_model(); print('check', round(time.time() - t, 1))
+t = time.time(); e = m.load_live_embedder(folder, 4); print('load', round(time.time() - t, 1))
+print(e.embed(['All admin logins need an OTP']).shape,
+      round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024), 'MB peak')"
+```
+
+It printed: the check (pins and manifest, read through the bind mount) 7.8 s, inside the
+healthcheck's 30 s `start_period`; the model load 65.7 s, offline; one query embedded as
+`(1, 1024)`; peak RSS 3207 MB.
+
+The `hf-cache` volume of the old setup (base `BAAI/bge-m3`, downloaded on the first
+`POST /map`) is no longer used by compose. Docker keeps it until it is removed on purpose:
+`docker volume rm compliance-mapper_hf-cache` (about the size of the base model; the
+owner decides).
 
 `docker compose config` validates the compose file with and without the `api` profile.
 

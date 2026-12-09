@@ -8,11 +8,13 @@ section 7.
 One mapping, in plain words:
 1. retrieve: the adopted retriever (step 1b) proposes the top 10 topics (Candidate, in
    retriever order, no verdict yet);
-2. verify: the LLM verifier (step 4) judges them; the candidates come back in the final
-   order with a verdict and a confidence each (VerifierResult);
+2. verify: the LLM verifier (step 5's prompt v4, the verifier of the adopted step 6b)
+   judges them; the candidates come back in the final order with a verdict and a
+   confidence each, plus none_fit: whether the verifier says no candidate fits
+   (VerifierResult);
 3. the proposal (MappingProposal) waits for a human (PendingReview), unless it is
-   auto-accepted. Auto-accept needs a threshold, and step 4 found none
-   (config.LIVE_AUTO_ACCEPT_THRESHOLD is None), so for now every mapping is reviewed;
+   auto-accepted. Auto-accept needs a threshold, and no scored step found one
+   (config.LIVE_AUTO_ACCEPT_THRESHOLD is None), so every mapping is reviewed;
 4. the reviewer accepts, rejects or corrects it (ReviewDecision) and the decision is
    saved (SavedDecision).
 """
@@ -33,6 +35,13 @@ ReviewAction = Literal["accept", "reject", "correct"]
 # reads only its first max_seq_length tokens (embedding.py), so a longer text would not
 # even help retrieval.
 MAX_QUERY_CHARS = 4000
+# What none_fit means, shared by VerifierResult and MappingProposal (and shown in the API
+# schema). Its default None also covers proposals saved before the field existed (owner,
+# 2026-12-09: the live service switched to step 6b, whose prompt v4 asks for none_fit).
+NONE_FIT_DESCRIPTION = (
+    "true: the LLM verifier says none of the candidates fits the rule; false: at least one "
+    "does; null: no verifier answer, or a proposal made before this field existed"
+)
 # A reviewer's name: spaces at both ends removed, then at least one character.
 ReviewerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -53,13 +62,14 @@ class VerifierResult(BaseModel):
     """What the verify step returns: the candidates in their final order, and who judged.
 
     verifier is "<provider>/<model>" of the LLM that answered, or None when no LLM gave a
-    usable answer; then the candidates keep the retriever's order without verdicts and
-    verifier_error says why.
+    usable answer; then the candidates keep the retriever's order without verdicts,
+    verifier_error says why and none_fit is None.
     """
 
     candidates: list[Candidate]
     verifier: str | None
     verifier_error: str | None
+    none_fit: bool | None = Field(default=None, description=NONE_FIT_DESCRIPTION)
 
 
 class MappingProposal(BaseModel):
@@ -69,6 +79,7 @@ class MappingProposal(BaseModel):
     candidates: list[Candidate] = Field(description="final order: the verifier's, if any")
     verifier: str | None
     verifier_error: str | None
+    none_fit: bool | None = Field(default=None, description=NONE_FIT_DESCRIPTION)
     auto_accept_threshold: float | None = Field(description="None: never auto-accept")
     auto_accepted: bool
 

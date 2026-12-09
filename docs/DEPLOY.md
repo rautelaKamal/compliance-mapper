@@ -24,6 +24,18 @@ Neon, UI on Vercel, keys as platform secrets, no credit card.
 > - **D8: what `GET /topics` shows.** Full section text only for allow-listed
 >   standards; ISO 27001, CCM and ETSI: id and title; PCI DSS and any other: id only.
 
+> **Owner decision, 2026-12-09 (after the final TEST run):** the live service runs step
+> 6b, whose embedding model is the fine-tuned bge-m3 of seed 1 (private weights). Where
+> this page says the API downloads `BAAI/bge-m3` on the first `POST /map`, read: the API
+> loads seed 1 from `data/models/step6-seed1/`, fetched once on the host with the read
+> token `HF_TOKEN` from `.env` and mounted read-only into the container
+> (docs/DOCKER.md); the container downloads no model. A hosted query embedder (section 9)
+> would now have to serve those private weights, not public `BAAI/bge-m3`. The live
+> index rows the API reads are now `live:all-standards` under model `step6-seed1`, so the
+> copy in section 4.3 (base-model rows only) would leave an API that refuses to start;
+> the model load times below (89 s) are the base model's. The CI eval gate stays on base
+> `BAAI/bge-m3` (docs/EVAL-GATE.md).
+
 Every provider fact below was read on the provider's own page on **2026-12-03** (IST),
 with the URL next to it. Pages were fetched with web tools that convert or summarise a
 page, so quotes are as returned by those tools; the Groq table was also read in a

@@ -64,9 +64,10 @@ API_URL_ENV = "COMPLIANCE_MAPPER_API_URL"
 API_TOKEN_ENV = "COMPLIANCE_MAPPER_API_TOKEN"
 UI_URL_ENV = "COMPLIANCE_MAPPER_UI_URL"
 
-# POST /map can be slow: on a cold free-tier host the first mapping loads the embedding
-# model (about 2 GB, README "MCP server") before the LLM verifier runs, which can take a
-# minute or two. 180 s leaves room for that; later mappings take seconds.
+# POST /map can be slow: after a start the first mapping loads the embedding model
+# (step 6b's fine-tuned bge-m3, README "MCP server") before the LLM verifier runs, and on
+# a slow host that can take a minute or two. 180 s leaves room for that; later mappings
+# take seconds.
 MAP_TIMEOUT_SECONDS = 180.0
 # GET /topics/{cre_id} only reads the database (no model, no LLM), so it gets a short limit.
 TOPIC_TIMEOUT_SECONDS = 30.0

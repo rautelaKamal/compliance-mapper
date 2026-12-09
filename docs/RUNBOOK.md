@@ -22,8 +22,7 @@ Rules for every session:
   (`docker-compose.yml`). Never pass a key with `-e`: the container ignores keys from the
   environment (decision D3, `docs/DOCKER.md` "Keys").
 - No live session while a scored run is using Groq (section 2.1).
-- Never run `docker compose down -v`: it deletes the database and the model cache
-  (`docs/DOCKER.md`).
+- Never run `docker compose down -v`: it deletes the database (`docs/DOCKER.md`).
 
 ## 1. One-time setup
 
@@ -57,6 +56,22 @@ Rules for every session:
    ```bash
    docker compose build api
    ```
+
+   The live service runs step 6b (owner, 2026-12-09): its embedding model is the
+   fine-tuned bge-m3 of seed 1, whose weights are private. Fetch it once on the host
+   (the read token `HF_TOKEN` comes only from `.env`; every file's SHA-256 is checked),
+   then build the live index with it (on the host: 10.8 s to load the model and 67.2 s
+   to embed, `results/embed_step6-seed1_live-all-standards.json`; `docs/DOCKER.md`):
+
+   ```bash
+   uv run python -m scripts.fetch_step6_model --seed 1
+   uv run python -m scripts.embed_topics --live \
+     --model-path data/models/step6-seed1 --model-name step6-seed1
+   ```
+
+   Compose mounts `data/models/` read-only into the container: if that folder is
+   missing, `run` and `up` fail at once; if it holds another model, the API stops at
+   start and says how to fetch seed 1 again.
 
    Only if this database has never been migrated (the week-3 database has been):
    `docker compose run --rm api python -m scripts.migrate` (`docs/DOCKER.md`).
@@ -111,7 +126,9 @@ Expect `{"status":"ok"}` (`docs/API.md`). Then check the start-up log:
 docker compose --profile api logs api | grep '\[live\]'
 ```
 
-Expect `[live] Gemini fallback: off (LIVE_GEMINI_FALLBACK is not 'on' in .env)` and
+Expect `[live] Gemini fallback: off (LIVE_GEMINI_FALLBACK is not 'on' in .env)`,
+`[live] fine-tuned embedding model checked: /app/data/models/step6-seed1 (pinned SHA-256
+and manifest match)`, `[live] embedding model: step6-seed1; verifier prompt: v4`,
 `[live] LLM providers active: groq; models in order: ['groq/openai/gpt-oss-120b'];
 tracing: False` and `auto-accept threshold: None (None: all reviewed)`
 (`compliance_mapper/live_wiring.py`). If `gemini` is among the active providers or
@@ -142,9 +159,8 @@ scripts in `ui/package.json` pass `-H 127.0.0.1`: the UI listens on this machine
 ### 2.4 Warm up the model (one mapping, locally)
 
 In the UI, map `All admin logins need an OTP` and wait for the candidates. The first
-`POST /map` after a container start loads the embedding model; the very first one on a new
-`hf-cache` volume also downloads about 2 GB first (`docs/DOCKER.md`, "The first
-`POST /map` is slow"). Doing it here, not through the tunnel, keeps the slow request away
+`POST /map` after a container start loads the fine-tuned embedding model from the mounted
+folder (`docs/DOCKER.md`, "The first `POST /map` is slow"). Doing it here, not through the tunnel, keeps the slow request away
 from Cloudflare's response timeout (section 5). It adds one item to the review queue.
 
 ### 2.5 Start the Quick Tunnel
@@ -261,9 +277,9 @@ requests, if needed, off screen: `docker compose --profile api logs -f api`.
 | URL | changes on every run; stops working when `cloudflared` stops | Cloudflare, Quick Tunnels |
 | email gate | `--allowed-mail` needs "an interactive browser session" and "does not support non-interactive clients", so it cannot protect an API called by curl or the MCP client; the bearer token does that | Cloudflare, Quick Tunnels |
 | response timeout | Cloudflare's error 524: the origin sent no response "before the default 125 seconds" (the current page has no 100-second figure). Proxy Read Timeout 125 s, configurable "for Enterprise zones" only. Whether it applies to a Quick Tunnel: the pages do not say (**not verified**); plan as if it does | Cloudflare, error 524; connection limits |
-| slow `/map` | a mapping runs retrieval plus an LLM call; the first one after a container start also loads the model (2.4). The model load took 89 s on the host (MPS); in the container (CPU, fp32) it is not measured | `docs/DEPLOY.md` D6; `docs/DOCKER.md` |
+| slow `/map` | a mapping runs retrieval plus an LLM call; the first one after a container start also loads the model (2.4). Loading the fine-tuned model took 10.8 s on the host (MPS, `model_load_seconds` in `results/embed_step6-seed1_live-all-standards.json`) and 65.7 s in the container (CPU, fp32; `docs/DOCKER.md`, 2026-12-09 check), so warm up before opening the tunnel | `docs/DEPLOY.md` D6; `docs/DOCKER.md` |
 | after a timeout | the MCP client waits 180 s, longer than Cloudflare's 125 s. After a 524 or a timeout, look in the review queue before sending the same rule again: the service may still finish and queue it | `docs/MCP-REMOTE.md` |
-| memory | 8 GB laptop. In the container the model runs on the CPU in fp32; `db` and `api` with the model loaded must fit in Docker Desktop's VM limit (Settings, Resources). `docker stats` shows each container's memory. Not measured with UI, browser and recording added | `CLAUDE.md`; `docs/DOCKER.md` |
+| memory | 8 GB laptop. In the container the model runs on the CPU in fp32 (peak 3.2 GB when loaded, `docs/DOCKER.md`); `db` and `api` with the model loaded must fit in Docker Desktop's VM limit (4.1 GB on 2026-12-09; Settings, Resources). `docker stats` shows each container's memory. Not measured with UI, browser and recording added | `CLAUDE.md`; `docs/DOCKER.md` |
 | Groq quota | about 111 mappings a day for the whole organization, 4 a minute, shared with scored runs | `docs/DEPLOY.md` section 2 |
 
 ## 6. Demo video

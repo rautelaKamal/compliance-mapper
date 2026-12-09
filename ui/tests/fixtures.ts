@@ -32,6 +32,8 @@ export function judgedProposal(): MappingProposal {
     ],
     verifier: "fake/verifier",
     verifier_error: null,
+    // The verifier found a fitting topic (MFA is a match).
+    none_fit: false,
     auto_accept_threshold: null,
     auto_accepted: false,
   };
@@ -47,8 +49,34 @@ export function unjudgedProposal(): MappingProposal {
     ],
     verifier: null,
     verifier_error: "groq: RateLimitError (HTTP 429)",
+    // No verifier answer, so no answer to "does none fit?" either.
+    none_fit: null,
     auto_accept_threshold: null,
     auto_accepted: false,
+  };
+}
+
+/** A judged proposal where the (fake) verifier says none of the candidates fits. */
+export function noneFitProposal(): MappingProposal {
+  return {
+    ...judgedProposal(),
+    candidates: [
+      {
+        cre_id: "222-222",
+        name: "Sessions",
+        retriever_rank: 1,
+        verdict: "related",
+        confidence: 0.3,
+      },
+      {
+        cre_id: "333-333",
+        name: "Logging",
+        retriever_rank: 2,
+        verdict: "no_match",
+        confidence: 0.1,
+      },
+    ],
+    none_fit: true,
   };
 }
 

@@ -115,6 +115,13 @@ function QueueItem({ item, open, onToggle, onDecided }: QueueItemProps) {
         Waiting since <time dateTime={item.created_at}>{item.created_at}</time> ·{" "}
         {proposal.candidates.length} candidates ·{" "}
         {proposal.verifier === null ? "no verifier verdicts" : `verifier ${proposal.verifier}`}
+        {/* The verifier's "none of these fits" answer, in words, so it stands out in the list. */}
+        {proposal.none_fit === true && (
+          <>
+            {" · "}
+            <span className="badge-warning">verifier: no candidate fits</span>
+          </>
+        )}
       </p>
       <button
         type="button"

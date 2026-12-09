@@ -36,6 +36,9 @@ export type MappingProposal = {
   verifier: string | null;
   // Why there are no verdicts, when verifier is null.
   verifier_error: string | null;
+  // true: the verifier says none of the candidates fits the rule; false: at least one fits;
+  // null: no verifier answer (verifier is null too), or a proposal saved before this field.
+  none_fit: boolean | null;
   // null: never auto-accept (the setting today).
   auto_accept_threshold: number | null;
   auto_accepted: boolean;

@@ -2,8 +2,9 @@
 
 The HTTP API (compliance_mapper/api.py) and the MCP server (compliance_mapper/mcp_server.py)
 call build_live_services() in their main() functions. It needs Postgres with both
-migrations applied and the live index built, the embedding model, and a Groq key in the
-repo's .env. A test passes a fake embedder and fake LLM calls instead
+migrations applied and the live index built with the fine-tuned model, that model in
+data/models/step6-seed1/ (compliance_mapper/live_model.py), and a Groq key in the repo's
+.env. A test passes a fake embedder and fake LLM calls instead
 (tests/test_live_wiring.py), so the whole path runs without a model or a network.
 
 What it builds, in order:
@@ -17,11 +18,15 @@ What it builds, in order:
    LIVE_GEMINI_FALLBACK=on: then gemini-3.6-flash follows as the live-only fallback (read
    before anything slow, so a missing key fails at once). The start-up line names the
    active providers;
-4. the workflow with retrieve (step 1b over the live index), verify (step 4's prompt),
-   the auto-accept threshold from config (None: every mapping is reviewed), the topic
-   check, the Postgres checkpointer, the decision store and the tracing callbacks.
-The embedding model (about 2 GB) is loaded on the first mapping, not at start-up, so a
-process used only for reviews never loads it (one model at a time on the 8 GB laptop).
+4. the workflow with retrieve (step 1b's retriever over the live index, embedded with
+   step 6b's fine-tuned bge-m3 of seed 1), verify (step 5's prompt v4, which also asks
+   whether none of the candidates fits), the auto-accept threshold from config (None:
+   every mapping is reviewed), the topic check, the Postgres checkpointer, the decision
+   store and the tracing callbacks. This is the adopted step 6b (owner, 2026-12-09).
+The fine-tuned model's weights are checked at start (live_model.require_live_model: the
+pinned SHA-256, and every file against its training manifest) but loaded only on the
+first mapping, so a process used only for reviews never loads them (one model at a time
+on the 8 GB laptop).
 Status lines go to stderr: the MCP server's stdout carries its protocol messages.
 """
 
@@ -39,11 +44,12 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from compliance_mapper import config, env_file
+from compliance_mapper import config, env_file, live_model
 from compliance_mapper.db import Connection, applied_migrations
 from compliance_mapper.decisions import PostgresDecisionStore
-from compliance_mapper.embedding import EMBED_DIM, BgeM3Embedder, Embedder
+from compliance_mapper.embedding import EMBED_DIM, Embedder
 from compliance_mapper.live import (
+    LIVE_PROMPT_VERSION,
     NamedLlm,
     make_retrieve,
     make_texts,
@@ -55,6 +61,7 @@ from compliance_mapper.live import (
 from compliance_mapper.live_models import MappingWorkflow, TopicLookup
 from compliance_mapper.llm_client import KEY_NAMES, MODELS, blocked_env_vars_set, make_llm_call
 from compliance_mapper.tracing import live_callbacks
+from compliance_mapper.verifier import SCHEMAS
 from compliance_mapper.workflow import LangGraphWorkflow
 
 REQUIRED_MIGRATIONS = ("001_core.sql", "002_mappings.sql")
@@ -156,9 +163,13 @@ def llm_status_line(llm_names: Sequence[str], tracing: bool) -> str:
 
 
 def _named(provider: str, api_key: str) -> NamedLlm:
-    """("<provider>/<model>", the call) for one provider's pinned model."""
+    """("<provider>/<model>", the call) for one provider's pinned model.
+
+    The call answers in the live prompt's schema (prompt v4: judgements and none_fit).
+    """
     model = MODELS[provider]
-    return f"{provider}/{model}", make_llm_call(provider, model, api_key)
+    schema = SCHEMAS[LIVE_PROMPT_VERSION]
+    return f"{provider}/{model}", make_llm_call(provider, model, api_key, schema)
 
 
 class LazyEmbedder:
@@ -191,6 +202,19 @@ class LazyEmbedder:
         return self._model.embed(texts)
 
 
+def fine_tuned_embedder() -> Embedder:
+    """Step 6b's fine-tuned bge-m3 (seed 1): its weights checked now, the model loaded later.
+
+    require_live_model stops the start, with the fetch command, unless the local folder
+    holds exactly the pinned weights and manifest (compliance_mapper/live_model.py).
+    Reading every file once to hash it takes about a second on the laptop's disk; loading
+    the model waits for the first mapping.
+    """
+    folder = live_model.require_live_model()
+    say(f"fine-tuned embedding model checked: {folder} (pinned SHA-256 and manifest match)")
+    return LazyEmbedder(lambda: live_model.load_live_embedder(folder, config.embed_batch_size()))
+
+
 def open_pool(url: str, kwargs: dict[str, Any]) -> ConnectionPool[Any]:
     """Open a small connection pool and wait until it has a connection."""
     pool: ConnectionPool[Any] = ConnectionPool(
@@ -209,25 +233,25 @@ def build_live_services(
 ) -> LiveServices:
     """Build the real services; every argument left as None gets the real default.
 
-    Defaults: the database from config.database_url(), BAAI/bge-m3 (a LazyEmbedder:
-    loaded on the first mapping), Groq (plus Gemini only if .env says
-    LIVE_GEMINI_FALLBACK=on), and the tracing
-    callbacks from .env (an empty list unless LIVE_TRACING=on). Keys and tracing settings
-    are read first, so a missing key fails before any pool is opened.
+    Defaults: the database from config.database_url(), step 6b's fine-tuned bge-m3 of
+    seed 1 (its weights checked now, loaded by a LazyEmbedder on the first mapping; its
+    index rows are stored under live_model.LIVE_MODEL_NAME), Groq (plus Gemini only if
+    .env says LIVE_GEMINI_FALLBACK=on), and the tracing callbacks from .env (an empty
+    list unless LIVE_TRACING=on). Keys, tracing settings and the model's weights are
+    checked first, so a missing key or model fails before any pool is opened.
+
+    embedder and model_name go together (both or neither): the model's name says which
+    index rows are searched, so a name without its embedder (or the reverse) would search
+    one model's rows with another model's query vectors, silently.
     """
+    if (embedder is None) != (model_name is None):
+        raise ValueError("pass embedder and model_name together, or neither")
     refuse_blocked_env()
     llms = list(llms) if llms is not None else live_llms()
     callbacks = callbacks if callbacks is not None else live_callbacks()
     url = url or config.database_url()
-    model_name = model_name or config.embed_model_name()
-    model_id = model_name  # a plain str for the lambda below
-    the_embedder: Embedder = (
-        embedder
-        if embedder is not None
-        else LazyEmbedder(
-            lambda: BgeM3Embedder(model_name=model_id, batch_size=config.embed_batch_size())
-        )
-    )
+    model_name = model_name or live_model.LIVE_MODEL_NAME
+    the_embedder = embedder if embedder is not None else fine_tuned_embedder()
     pool = open_pool(url, {"autocommit": True})
     checkpoint_pool = open_pool(
         url, {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
@@ -243,6 +267,7 @@ def build_live_services(
             check_database(conn, model_name)
         checkpointer = PostgresSaver(checkpoint_pool)
         checkpointer.setup()
+        say(f"embedding model: {model_name}; verifier prompt: {LIVE_PROMPT_VERSION}")
         say(llm_status_line([name for name, _call in llms], bool(callbacks)))
         say(f"auto-accept threshold: {config.LIVE_AUTO_ACCEPT_THRESHOLD} (None: all reviewed)")
         workflow = LangGraphWorkflow(

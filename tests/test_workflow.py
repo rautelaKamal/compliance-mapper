@@ -58,7 +58,9 @@ class FakeRetriever:
         ]
 
 
-def make_verify(top_verdict: Verdict, top_confidence: float) -> VerifyFn:
+def make_verify(
+    top_verdict: Verdict, top_confidence: float, none_fit: bool | None = False
+) -> VerifyFn:
     """A fake verifier: moves the retriever's #2 to the top with the given judgement."""
 
     def verify(query: str, candidates: list[Candidate]) -> VerifierResult:
@@ -70,7 +72,9 @@ def make_verify(top_verdict: Verdict, top_confidence: float) -> VerifyFn:
         judged += [
             c.model_copy(update={"verdict": "no_match", "confidence": 0.8}) for c in reordered[1:]
         ]
-        return VerifierResult(candidates=judged, verifier="fake/judge", verifier_error=None)
+        return VerifierResult(
+            candidates=judged, verifier="fake/judge", verifier_error=None, none_fit=none_fit
+        )
 
     return verify
 
@@ -133,14 +137,16 @@ def proposal_with_top(verdict: Verdict | None, confidence: float | None) -> Mapp
 def test_top_is_auto_accepted_rule() -> None:
     """Only a "match" at or above a set threshold; never without a threshold or verdict."""
     match_09 = proposal_with_top("match", 0.9).candidates
-    assert top_is_auto_accepted(match_09, 0.9)  # >= threshold
-    assert not top_is_auto_accepted(match_09, 0.91)
-    assert not top_is_auto_accepted(match_09, None)
-    assert not top_is_auto_accepted(proposal_with_top("related", 0.99).candidates, 0.5)
-    assert not top_is_auto_accepted(proposal_with_top("no_match", 0.99).candidates, 0.5)
-    assert not top_is_auto_accepted(proposal_with_top(None, None).candidates, 0.5)
-    assert not top_is_auto_accepted(proposal_with_top("match", None).candidates, 0.5)
-    assert not top_is_auto_accepted([], 0.5)
+    assert top_is_auto_accepted(match_09, False, 0.9)  # >= threshold
+    assert top_is_auto_accepted(match_09, None, 0.9)  # no none_fit field: step 4's rule
+    assert not top_is_auto_accepted(match_09, True, 0.9)  # the verifier says none fits
+    assert not top_is_auto_accepted(match_09, False, 0.91)
+    assert not top_is_auto_accepted(match_09, False, None)
+    assert not top_is_auto_accepted(proposal_with_top("related", 0.99).candidates, False, 0.5)
+    assert not top_is_auto_accepted(proposal_with_top("no_match", 0.99).candidates, False, 0.5)
+    assert not top_is_auto_accepted(proposal_with_top(None, None).candidates, False, 0.5)
+    assert not top_is_auto_accepted(proposal_with_top("match", None).candidates, False, 0.5)
+    assert not top_is_auto_accepted([], False, 0.5)
 
 
 def test_check_decision() -> None:
@@ -288,6 +294,7 @@ def test_auto_accept_with_threshold() -> None:
         (None, make_verify("match", 0.99)),  # no threshold: never
         (0.8, make_verify("match", 0.7)),  # below the threshold
         (0.8, make_verify("related", 0.99)),  # confident, but not a match
+        (0.8, make_verify("match", 0.99, none_fit=True)),  # the verifier says none fits
         (0.8, failed_verify),  # the verifier gave no usable answer
     ],
 )
@@ -299,11 +306,28 @@ def test_no_auto_accept_goes_to_review(threshold: float | None, verify: VerifyFn
     assert pending.proposal.auto_accepted is False
 
 
+def test_none_fit_reaches_the_proposal_and_the_saved_decision() -> None:
+    """The verifier's none_fit is kept in the pending proposal and in the decision saved on it."""
+    workflow = make_workflow(verify=make_verify("related", 0.6, none_fit=True))
+    pending = start_pending(workflow)
+    assert pending.proposal.none_fit is True
+    saved = workflow.review(pending.thread_id, ReviewDecision(action="reject", reviewer="bob"))
+    assert saved.proposal.none_fit is True
+
+
+def test_a_proposal_saved_before_none_fit_existed_still_reads() -> None:
+    """Rows written before the switch to step 6b have no none_fit: they read as None."""
+    old = proposal_with_top("match", 0.9).model_dump(mode="json")
+    del old["none_fit"]
+    assert MappingProposal.model_validate(old).none_fit is None
+
+
 def test_failed_verifier_keeps_retriever_order() -> None:
     """With no verifier answer the proposal says why and keeps the retriever's order."""
     pending = start_pending(make_workflow(threshold=0.8, verify=failed_verify))
     assert pending.proposal.verifier is None
     assert pending.proposal.verifier_error == "no usable answer"
+    assert pending.proposal.none_fit is None
     assert [c.cre_id for c in pending.proposal.candidates] == ["111-111", "222-222", "333-333"]
 
 

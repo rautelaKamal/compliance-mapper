@@ -7,9 +7,10 @@ One mapping is one LangGraph "thread" (a run with its own saved state):
 
 - retrieve: the injected RetrieveFn proposes the top topics for the query;
 - verify: the injected VerifyFn judges them; the MappingProposal is built here, with
-  auto_accepted from the threshold rule (verifier.is_accepted);
-- auto_accept: only when a threshold is set and the top candidate is a confident
-  "match". config.LIVE_AUTO_ACCEPT_THRESHOLD is None today, so this never happens yet;
+  auto_accepted from step 5's threshold rule (verifier.is_auto_accepted);
+- auto_accept: only when a threshold is set, the verifier did not say none_fit, and the
+  top candidate is a confident "match". config.LIVE_AUTO_ACCEPT_THRESHOLD is None, so
+  this never happens yet;
 - queue_for_review: writes the pending row the reviewers see (DecisionStore.add_pending);
 - human_review: calls LangGraph's interrupt(), which stops the run and saves its state in
   the checkpointer. review() later resumes the thread with Command(resume=decision);
@@ -48,7 +49,7 @@ from compliance_mapper.live_models import (
     UnknownThreadError,
     VerifyFn,
 )
-from compliance_mapper.verifier import is_accepted
+from compliance_mapper.verifier import is_auto_accepted
 
 AUTO_REVIEWER = "auto"  # the reviewer name on an auto-accepted decision (docs/CONTRACTS.md 7)
 
@@ -68,19 +69,22 @@ class MappingState(TypedDict, total=False):
     decision: dict[str, Any]  # ReviewDecision dump, or the auto-accept decision
 
 
-def top_is_auto_accepted(candidates: list[Candidate], threshold: float | None) -> bool:
+def top_is_auto_accepted(
+    candidates: list[Candidate], none_fit: bool | None, threshold: float | None
+) -> bool:
     """True if the #1 candidate may be accepted without a human.
 
-    No threshold means never. Otherwise the step-4 rule (verifier.is_accepted): verdict
-    "match" AND confidence >= threshold. A candidate without a verdict or a confidence
-    (the verifier gave no usable answer) is never auto-accepted.
+    No threshold means never. Otherwise step 5's rule (verifier.is_auto_accepted): none_fit
+    is not true AND verdict "match" AND confidence >= threshold. A candidate without a
+    verdict or a confidence (the verifier gave no usable answer) is never auto-accepted.
     """
     if threshold is None or not candidates:
         return False
     top = candidates[0]
     if top.verdict is None or top.confidence is None:
         return False
-    return is_accepted({"verdict": top.verdict, "confidence": top.confidence}, threshold)
+    judgement = {"verdict": top.verdict, "confidence": top.confidence}
+    return is_auto_accepted(judgement, none_fit, threshold)
 
 
 def build_proposal(
@@ -88,16 +92,18 @@ def build_proposal(
     candidates: list[Candidate],
     verifier: str | None,
     verifier_error: str | None,
+    none_fit: bool | None,
     threshold: float | None,
 ) -> MappingProposal:
-    """Put the verified candidates and the auto-accept outcome into one proposal."""
+    """Put the verified candidates, none_fit and the auto-accept outcome into one proposal."""
     return MappingProposal(
         query=query,
         candidates=candidates,
         verifier=verifier,
         verifier_error=verifier_error,
+        none_fit=none_fit,
         auto_accept_threshold=threshold,
-        auto_accepted=top_is_auto_accepted(candidates, threshold),
+        auto_accepted=top_is_auto_accepted(candidates, none_fit, threshold),
     )
 
 
@@ -206,6 +212,7 @@ class LangGraphWorkflow:
             result.candidates,
             result.verifier,
             result.verifier_error,
+            result.none_fit,
             self._threshold,
         )
         return {"proposal": proposal.model_dump(mode="json")}

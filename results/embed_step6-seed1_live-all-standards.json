@@ -1,0 +1,17 @@
+{
+  "batch_size": 16,
+  "embed_seconds": 65.144,
+  "exclude_standard": null,
+  "model": "step6-seed1",
+  "model_dir": "step6-seed1",
+  "model_load_seconds": 10.76,
+  "mps_allocated_mb": 2152.625,
+  "n_texts": 522,
+  "peak_rss_mb": 810.2,
+  "texts_per_sec": 8.01,
+  "total_seconds": 67.17,
+  "variant": "live:all-standards",
+  "weights_sha256": {
+    "model.safetensors": "9e65ee6dd72ddfd0659e36abc20f2cb7d4a3f5e45aa518f37c509c358c675529"
+  }
+}

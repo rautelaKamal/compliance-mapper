@@ -36,8 +36,8 @@ def embed_batch_size() -> int:
     return int(os.environ.get("EMBED_BATCH_SIZE", "16"))
 
 
-# Live service (week 3). Step 4 found no confidence threshold whose auto-accept precision
-# reaches the 0.70 target (docs/ABLATION.md, docs/verifier-diagnosis.md), so the live
-# workflow auto-accepts nothing: every mapping goes to human review. Set a number here
-# only after a scored DEV step chooses one.
+# Live service (week 3). No scored step found a confidence threshold whose auto-accept
+# precision reaches the 0.70 target (steps 4, 5 and 6b: docs/ABLATION.md; TEST agrees,
+# docs/TEST-RESULTS.md), so the live workflow auto-accepts nothing: every mapping goes to
+# human review. Set a number here only after a scored DEV step chooses one.
 LIVE_AUTO_ACCEPT_THRESHOLD: float | None = None

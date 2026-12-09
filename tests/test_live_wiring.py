@@ -2,7 +2,7 @@
 
 Only the embedder and the LLM are fakes (no model, no network); everything else is the
 code the live service runs: both migrations, PostgresSaver, PostgresDecisionStore, step 1b
-over the live index and step 4's prompt and order.
+over the live index, and step 5's prompt v4 with step 4's order and none_fit.
 """
 
 import re
@@ -31,13 +31,14 @@ TOKEN = "made-up-live-wiring-test-token-0123456789"  # never a real token
 
 
 def fake_llm(prompt: str) -> dict[str, Any]:
-    """Judge every shown letter: A is a match (0.9), every other one no_match."""
+    """Answer prompt v4: A is a match (0.9), every other letter no_match; none_fit false."""
     letters = re.findall(r"^Candidate ([A-J]):$", prompt, flags=re.MULTILINE)
     judgements = [
         {"label": letter, "verdict": "match" if letter == "A" else "no_match", "confidence": 0.9}
         for letter in letters
     ]
-    return {"parsed": {"judgements": judgements}, "parsing_error": None}
+    assert "none_fit" in prompt  # the live service asks step 5's prompt v4
+    return {"parsed": {"judgements": judgements, "none_fit": False}, "parsing_error": None}
 
 
 @pytest.fixture
@@ -77,6 +78,7 @@ def test_map_review_and_topic_through_the_api(services: LiveServices) -> None:
     assert mapped["status"] == "pending_review"
     proposal = mapped["pending"]["proposal"]
     assert proposal["verifier"] == "fake/llm"
+    assert proposal["none_fit"] is False
     assert proposal["auto_accepted"] is False  # no threshold: every mapping is reviewed
     top = proposal["candidates"][0]
     assert (top["cre_id"], top["verdict"], top["retriever_rank"]) == ("100-002", "match", 1)

@@ -16,6 +16,7 @@ pytest.importorskip("langgraph.checkpoint.postgres")
 from compliance_mapper import env_file as env_reader  # noqa: E402
 from compliance_mapper import live_wiring  # noqa: E402
 from compliance_mapper.llm_client import MODELS  # noqa: E402
+from compliance_mapper.verifier import VerificationAbstain  # noqa: E402
 
 GROQ = f"groq/{MODELS['groq']}"
 GEMINI = f"gemini/{MODELS['gemini']}"
@@ -24,8 +25,12 @@ GEMINI = f"gemini/{MODELS['gemini']}"
 def fake_maker(built: list[tuple[str, str]]) -> Any:
     """A stand-in for llm_client.make_llm_call that records (provider, key) and calls nothing."""
 
-    def make(provider: str, model: str, api_key: str) -> Any:
-        """Record which key this provider got; return a call that is never used."""
+    def make(provider: str, model: str, api_key: str, schema: Any) -> Any:
+        """Record which key this provider got; return a call that is never used.
+
+        Every live LLM must answer in prompt v4's schema (judgements and none_fit).
+        """
+        assert schema is VerificationAbstain
         built.append((provider, api_key))
         return lambda prompt: {"parsed": None, "parsing_error": None}
 

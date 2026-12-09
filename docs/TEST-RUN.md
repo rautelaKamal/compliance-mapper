@@ -229,4 +229,31 @@ Dated entries only, written while the run happens. A case id copied here goes th
 section title (the accepted `5.10` exception, CLAUDE.md), and no ISO 27001, CCM or ETSI
 section text goes into a tracked file.
 
-Nothing run yet.
+- 2026-12-07, before the run: a fresh agent re-reviewed the fixes made after the cold
+  review (no blockers; its valid findings fixed in `8d337d9`), and CI passed on
+  `a2cd565`, `c3f4026` and `8d337d9`. Owner's go given; `caffeinate -is` held from the
+  start.
+- 2026-12-07 12:36–12:43, step 0 (preflight) at `8d337d9`, passed: no `results/test/`,
+  no TEST candidates, tree clean and pushed, Postgres up, no live service; seed 1 fetched
+  fresh (`all file hashes match the manifest`); step 6b's DEV dry run needs 0 calls; the
+  baseline and step 1b NIST DEV re-runs have 0 cases with a different top 10; seed 1's
+  DEV re-cache has 0 cases in only one file and 0 with a different top 10 in all three
+  files.
+- 2026-12-07 12:44–12:49, steps 1–4, passed: the six baseline and step-1b TEST runs each
+  exited 0 with one `wrote` line, and `check_test_setup configs` reported "same config"
+  for all six; step 6b's TEST candidates were cached (150 NIST, 47 ISO 27001, 58 CWE
+  cases, 50 candidates each); the dry run counted 255 calls. No TEST number was read.
+- 2026-12-07 12:49, step 5 started: step 6b's Groq sessions, chained as on DEV.
+- 2026-12-07 12:49 to 2026-12-09 12:03, step 5, passed: six sessions, 241 attempts, 255
+  answered calls and 240 failed requests (495 requests). Every failed request was a
+  per-day 429 that ended its attempt: 235 had a retry-after of at most 15 minutes and were
+  waited out inside the session; 5 had a longer one (914, 933, 1025, 953 and 902 s) and
+  ended sessions 1 to 5, each next session starting after its retry-after. No other
+  failure: no 503 or 504, no timeout, no request cap, no in-run retry, no resume used. 0
+  malformed answers. The last attempt exited 0 and wrote the four result files; the three
+  step 6b lines took `results/test/test-runs.log` to 12 lines. `caffeinate` held to the
+  end and no session was interrupted. No fix of any kind was needed.
+- 2026-12-09 12:03, step 6: `make_test_report` exited 0 and wrote `docs/TEST-RESULTS.md`
+  and the README's "Final TEST results" block. The run is scored once and complete. After
+  the first TEST number was seen, nothing was changed except this run log (the header's
+  status line above is left as declared, by the rule at the top of this file).

@@ -1,11 +1,22 @@
 """Wire the real live service together: database, embedder, LLM calls, tracing, workflow.
 
 The HTTP API (compliance_mapper/api.py) and the MCP server (compliance_mapper/mcp_server.py)
-call build_live_services() in their main() functions. It needs Postgres with both
-migrations applied and the live index built with the fine-tuned model, that model in
-data/models/step6-seed1/ (compliance_mapper/live_model.py), and a Groq key in the repo's
-.env. A test passes a fake embedder and fake LLM calls instead
-(tests/test_live_wiring.py), so the whole path runs without a model or a network.
+call build_live_services() in their main() functions. It needs Postgres with the three
+migrations applied, the live index built with the active embedding model, that model on
+disk, and a Groq key in the repo's .env. A test passes a fake embedder and fake LLM calls
+instead (tests/test_live_wiring.py), so the whole path runs without a model or a network.
+
+The embedding model is chosen by LIVE_EMBEDDING in .env (owner, 2026-12-09), and the
+start-up log says which one is active:
+- "finetuned" (the default, also when missing or empty): step 6b's fine-tuned bge-m3 of
+  seed 1, the adopted configuration. Its weights are private: fetched once with the
+  owner's Hugging Face read token into data/models/step6-seed1/
+  (compliance_mapper/live_model.py);
+- "base": the public BAAI/bge-m3, so a plain clone without that token can run the
+  service. With the same retriever and prompt v4 it is step 5's configuration (scored on
+  DEV, never on TEST). Its live index is built with `scripts.embed_topics --live`, which
+  also puts the model in the local Hugging Face cache; the service then loads it from
+  that cache only (local_files_only), never from the Hub.
 
 What it builds, in order:
 1. refuses to start while a shell variable could redirect the prompts or switch on
@@ -19,14 +30,16 @@ What it builds, in order:
    before anything slow, so a missing key fails at once). The start-up line names the
    active providers;
 4. the workflow with retrieve (step 1b's retriever over the live index, embedded with
-   step 6b's fine-tuned bge-m3 of seed 1), verify (step 5's prompt v4, which also asks
-   whether none of the candidates fits), the auto-accept threshold from config (None:
-   every mapping is reviewed), the topic check, the Postgres checkpointer, the decision
-   store and the tracing callbacks. This is the adopted step 6b (owner, 2026-12-09).
-The fine-tuned model's weights are checked at start (live_model.require_live_model: the
-pinned SHA-256, and every file against its training manifest) but loaded only on the
-first mapping, so a process used only for reviews never loads them (one model at a time
-on the 8 GB laptop).
+   the active model), verify (step 5's prompt v4, which also asks whether none of the
+   candidates fits), the auto-accept threshold from config (None: every mapping is
+   reviewed), the topic check, the Postgres checkpointer, the decision store, the model
+   name and prompt version written into every proposal, and the tracing callbacks. With
+   the fine-tuned model this is the adopted step 6b (owner, 2026-12-09).
+The model's files are checked at start (fine-tuned: live_model.require_live_model, the
+pinned SHA-256 and every file against its training manifest; base: present in the local
+Hugging Face cache) but the model is loaded only on the first mapping, so a process used
+only for reviews never loads it (one model at a time on the 8 GB laptop). The live
+service never downloads a model.
 Status lines go to stderr: the MCP server's stdout carries its protocol messages.
 """
 
@@ -47,10 +60,11 @@ from psycopg_pool import ConnectionPool
 from compliance_mapper import config, env_file, live_model
 from compliance_mapper.db import Connection, applied_migrations
 from compliance_mapper.decisions import PostgresDecisionStore
-from compliance_mapper.embedding import EMBED_DIM, Embedder
+from compliance_mapper.embedding import EMBED_DIM, BgeM3Embedder, Embedder
 from compliance_mapper.live import (
     LIVE_PROMPT_VERSION,
     NamedLlm,
+    live_index_command,
     make_retrieve,
     make_texts,
     make_topic_exists,
@@ -60,11 +74,11 @@ from compliance_mapper.live import (
 )
 from compliance_mapper.live_models import MappingWorkflow, TopicLookup
 from compliance_mapper.llm_client import KEY_NAMES, MODELS, blocked_env_vars_set, make_llm_call
-from compliance_mapper.tracing import live_callbacks
+from compliance_mapper.tracing import live_callbacks, read_env_values
 from compliance_mapper.verifier import SCHEMAS
 from compliance_mapper.workflow import LangGraphWorkflow
 
-REQUIRED_MIGRATIONS = ("001_core.sql", "002_mappings.sql")
+REQUIRED_MIGRATIONS = ("001_core.sql", "002_mappings.sql", "003_mapping_provenance.sql")
 POOL_MAX_SIZE = 4  # a few concurrent requests; the 8 GB laptop is the real limit
 
 # The Gemini fallback's switch, read from the repo's .env only (owner, 2026-12-03: live
@@ -72,6 +86,11 @@ POOL_MAX_SIZE = 4  # a few concurrent requests; the 8 GB laptop is the real limi
 # is "on"; a GEMINI_API_KEY alone does not switch it on.
 GEMINI_FALLBACK_NAME = "LIVE_GEMINI_FALLBACK"
 SWITCH_VALUES = {"on": True, "off": False, "": False}
+
+# The embedding model switch (owner, 2026-12-09), read from the repo's .env only, like the
+# other live switches. Missing or empty means "finetuned": step 6b stays the default.
+EMBEDDING_SWITCH_NAME = "LIVE_EMBEDDING"
+EMBEDDING_CHOICES = {"finetuned": "finetuned", "": "finetuned", "base": "base"}
 
 
 @dataclass
@@ -215,6 +234,97 @@ def fine_tuned_embedder() -> Embedder:
     return LazyEmbedder(lambda: live_model.load_live_embedder(folder, config.embed_batch_size()))
 
 
+def embedding_choice(values: Mapping[str, str]) -> str:
+    """'finetuned' or 'base', from the .env values; missing or empty means 'finetuned'.
+
+    Any other value raises, so a typo like "fine-tuned" is noticed instead of silently
+    picking a model (the same rule as LIVE_GEMINI_FALLBACK). Pure, so it is tested with a
+    plain dict.
+    """
+    value = values.get(EMBEDDING_SWITCH_NAME, "")
+    if value not in EMBEDDING_CHOICES:
+        raise ValueError(
+            f"{EMBEDDING_SWITCH_NAME} in .env must be 'finetuned' or 'base', got {value!r}"
+        )
+    return EMBEDDING_CHOICES[value]
+
+
+def model_in_hf_cache(model_name: str) -> bool:
+    """True if the model's modules.json is in the local Hugging Face cache (no network call).
+
+    Building the base live index (scripts.embed_topics --live) downloads the whole model
+    into that cache, so the file is there at least whenever that step ran on this machine
+    (any other earlier load of the model puts it there too).
+    """
+    from huggingface_hub import try_to_load_from_cache
+
+    return isinstance(try_to_load_from_cache(model_name, "modules.json"), str)
+
+
+def base_embedder(model_name: str) -> Embedder:
+    """The public base model: checked in the local cache now, loaded on the first mapping.
+
+    It is loaded by its Hub id, as the base live index was built (scripts.embed_topics
+    --live), but from the local cache only (local_files_only=True): the live service never
+    contacts the Hub, so a newer revision pushed there can never change the queries'
+    vectors behind the index's back, and an incomplete cache fails instead of
+    downloading. No Hugging Face token is needed. The Docker image has no Hugging Face
+    cache, so this check stops a base start there, with what to do instead.
+    """
+    if model_name != config.DEFAULT_EMBED_MODEL:
+        raise SystemExit(
+            f"{EMBEDDING_SWITCH_NAME}=base runs {config.DEFAULT_EMBED_MODEL}, but EMBED_MODEL "
+            f"in the shell says {model_name!r}: unset it (scripts.embed_topics --live stores "
+            "the base live index under that name too)"
+        )
+    if not model_in_hf_cache(model_name):
+        raise SystemExit(
+            f"live embedding model not usable: {model_name} is not in the local Hugging Face "
+            f"cache. To fix: build its live index first ({live_index_command(model_name)}), "
+            "which downloads the public model (no token). In Docker, use "
+            f"{EMBEDDING_SWITCH_NAME}=finetuned: the image never downloads a model "
+            "(docs/DOCKER.md)"
+        )
+    say(f"base embedding model checked: {model_name} is in the local Hugging Face cache")
+    return LazyEmbedder(
+        lambda: BgeM3Embedder(
+            model_name=model_name, batch_size=config.embed_batch_size(), local_files_only=True
+        )
+    )
+
+
+def embedding_status_line(choice: str, model_name: str) -> str:
+    """The start-up line that says which embedding model is active, and what that means."""
+    if choice == "base":
+        meaning = (
+            "the public base model; with prompt v4 this is step 5's configuration (scored on "
+            "DEV only), not the adopted step 6b"
+        )
+    else:
+        meaning = "step 6b's fine-tuned bge-m3 (seed 1), the adopted configuration"
+    return f"embedding: {EMBEDDING_SWITCH_NAME}={choice} -> {model_name}, {meaning}"
+
+
+def live_embedding(env_path: Path = env_file.ENV_FILE) -> tuple[Embedder, str]:
+    """The embedder and the name its live index rows are stored under, as .env says.
+
+    LIVE_EMBEDDING=finetuned (or missing): step 6b's seed 1, rows under
+    live_model.LIVE_MODEL_NAME. LIVE_EMBEDDING=base: BAAI/bge-m3, read through
+    config.embed_model_name(), the same name scripts.embed_topics --live stores the base
+    rows under (base_embedder refuses if EMBED_MODEL names another model). Either model's
+    files are checked now; a missing model stops the start before any pool is opened.
+    """
+    choice = embedding_choice(read_env_values(env_path))
+    if choice == "base":
+        model_name = config.embed_model_name()
+        embedder = base_embedder(model_name)
+    else:
+        model_name = live_model.LIVE_MODEL_NAME
+        embedder = fine_tuned_embedder()
+    say(embedding_status_line(choice, model_name))
+    return embedder, model_name
+
+
 def open_pool(url: str, kwargs: dict[str, Any]) -> ConnectionPool[Any]:
     """Open a small connection pool and wait until it has a connection."""
     pool: ConnectionPool[Any] = ConnectionPool(
@@ -233,12 +343,13 @@ def build_live_services(
 ) -> LiveServices:
     """Build the real services; every argument left as None gets the real default.
 
-    Defaults: the database from config.database_url(), step 6b's fine-tuned bge-m3 of
-    seed 1 (its weights checked now, loaded by a LazyEmbedder on the first mapping; its
-    index rows are stored under live_model.LIVE_MODEL_NAME), Groq (plus Gemini only if
-    .env says LIVE_GEMINI_FALLBACK=on), and the tracing callbacks from .env (an empty
-    list unless LIVE_TRACING=on). Keys, tracing settings and the model's weights are
-    checked first, so a missing key or model fails before any pool is opened.
+    Defaults: the database from config.database_url(), the embedding model .env's
+    LIVE_EMBEDDING chooses (live_embedding: step 6b's fine-tuned seed 1 unless it says
+    "base"; its files checked now, loaded by a LazyEmbedder on the first mapping), Groq
+    (plus Gemini only if .env says LIVE_GEMINI_FALLBACK=on), and the tracing callbacks
+    from .env (an empty list unless LIVE_TRACING=on). Keys, tracing settings and the
+    model's files are checked first, so a missing key or model fails before any pool is
+    opened. Every proposal records the model name and the prompt version.
 
     embedder and model_name go together (both or neither): the model's name says which
     index rows are searched, so a name without its embedder (or the reverse) would search
@@ -250,8 +361,10 @@ def build_live_services(
     llms = list(llms) if llms is not None else live_llms()
     callbacks = callbacks if callbacks is not None else live_callbacks()
     url = url or config.database_url()
-    model_name = model_name or live_model.LIVE_MODEL_NAME
-    the_embedder = embedder if embedder is not None else fine_tuned_embedder()
+    if embedder is None or model_name is None:
+        the_embedder, model_name = live_embedding()
+    else:
+        the_embedder = embedder
     pool = open_pool(url, {"autocommit": True})
     checkpoint_pool = open_pool(
         url, {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
@@ -277,6 +390,8 @@ def build_live_services(
             topic_exists=make_topic_exists(pool.connection),
             checkpointer=checkpointer,
             store=PostgresDecisionStore(pool),
+            embedding_model=model_name,
+            prompt_version=LIVE_PROMPT_VERSION,
             callbacks=callbacks,
         )
     except BaseException:

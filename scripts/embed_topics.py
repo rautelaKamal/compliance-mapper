@@ -3,7 +3,7 @@
 Usage:
   uv run python -m scripts.embed_topics --exclude ASVS [--exclude "NIST 800-53 v5"]
       [--embedder bge-m3|fake]
-  uv run python -m scripts.embed_topics --live     # base model's live index (week 3; unused now)
+  uv run python -m scripts.embed_topics --live     # base model's live index (LIVE_EMBEDDING=base)
   uv run python -m scripts.embed_topics --exclude "NIST 800-53 v5" --exclude "ISO 27001" \
       --exclude CWE --model-path data/models/step6-seed1 --model-name step6-seed1   # step 6
   uv run python -m scripts.embed_topics --live \

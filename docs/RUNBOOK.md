@@ -71,9 +71,12 @@ Rules for every session:
 
    Compose mounts `data/models/` read-only into the container: if that folder is
    missing, `run` and `up` fail at once; if it holds another model, the API stops at
-   start and says how to fetch seed 1 again.
+   start and says how to fetch seed 1 again. Leave `LIVE_EMBEDDING` empty (or
+   `finetuned`) in `.env`: the container runs the fine-tuned model only and stops at
+   start with `LIVE_EMBEDDING=base` (`docs/DOCKER.md`).
 
-   Only if this database has never been migrated (the week-3 database has been):
+   Apply any missing migration (safe to repeat; a database set up before 2026-12-09
+   still needs `003_mapping_provenance.sql`, and the API refuses to start without it):
    `docker compose run --rm api python -m scripts.migrate` (`docs/DOCKER.md`).
 
 5. Build the UI (Node 22, `ui/README.md`):
@@ -128,7 +131,9 @@ docker compose --profile api logs api | grep '\[live\]'
 
 Expect `[live] Gemini fallback: off (LIVE_GEMINI_FALLBACK is not 'on' in .env)`,
 `[live] fine-tuned embedding model checked: /app/data/models/step6-seed1 (pinned SHA-256
-and manifest match)`, `[live] embedding model: step6-seed1; verifier prompt: v4`,
+and manifest match)`, `[live] embedding: LIVE_EMBEDDING=finetuned -> step6-seed1, step
+6b's fine-tuned bge-m3 (seed 1), the adopted configuration`, `[live] embedding model:
+step6-seed1; verifier prompt: v4`,
 `[live] LLM providers active: groq; models in order: ['groq/openai/gpt-oss-120b'];
 tracing: False` and `auto-accept threshold: None (None: all reviewed)`
 (`compliance_mapper/live_wiring.py`). If `gemini` is among the active providers or

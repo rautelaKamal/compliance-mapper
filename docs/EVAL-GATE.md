@@ -111,8 +111,10 @@ exercises the same `BgeM3Embedder`), and the vectors file is a binary in git.
 ## Why the gate stays on base `BAAI/bge-m3` (owner, 2026-12-09)
 
 Since the final TEST run the live service runs step 6b, whose retriever embeds with the
-fine-tuned bge-m3 of seed 1 (`compliance_mapper/live_model.py`). The gate keeps
-measuring step 1b with the base model, on purpose:
+fine-tuned bge-m3 of seed 1 (`compliance_mapper/live_model.py`), unless `.env` says
+`LIVE_EMBEDDING=base` (the public base model, for a clone without the owner's token;
+README, "Which embedding model"). The gate keeps measuring step 1b with the base model,
+on purpose:
 
 - **The weights are private and CI has no secrets.** They live only in the owner's
   private Hugging Face repo, and CLAUDE.md (owner, 2026-12-05) says they are never in git
@@ -127,7 +129,7 @@ measuring step 1b with the base model, on purpose:
   are not run by the gate; they are covered by the unit tests.
 - **The fine-tuned weights cannot drift silently anyway.** They are pinned by SHA-256:
   the live service checks the pin (and every file against the training manifest) at
-  start and refuses other weights, and the live index can only be built with them
+  start and refuses other weights, and their live index can only be built with them
   (`scripts.embed_topics --live`). The TEST run recorded the same pin in
   `results/test/` (`embed_weights_sha256`).
 - **Its value was never comparable with the scored numbers**: it uses a fixture without

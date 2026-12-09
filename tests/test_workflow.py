@@ -40,6 +40,8 @@ from compliance_mapper.workflow import (
 QUERY = "All admin logins need an OTP"
 RETRIEVED = [("111-111", "Authentication"), ("222-222", "MFA"), ("333-333", "Logging")]
 KNOWN_TOPICS = {"111-111", "222-222", "333-333", "444-444"}  # 444-444 exists, never proposed
+EMBEDDING_MODEL = "fake-embedder"  # what the workflow writes into every proposal
+PROMPT_VERSION = "v4"
 
 
 class FakeRetriever:
@@ -100,6 +102,8 @@ def make_workflow(
         topic_exists=lambda cre_id: cre_id in KNOWN_TOPICS,
         checkpointer=checkpointer or InMemorySaver(),
         store=store or InMemoryDecisionStore(),
+        embedding_model=EMBEDDING_MODEL,
+        prompt_version=PROMPT_VERSION,
         callbacks=callbacks,
     )
 
@@ -322,6 +326,29 @@ def test_a_proposal_saved_before_none_fit_existed_still_reads() -> None:
     assert MappingProposal.model_validate(old).none_fit is None
 
 
+def test_every_proposal_says_which_model_and_prompt_made_it() -> None:
+    """The workflow's embedding model and prompt version reach the proposal and the decision."""
+    workflow = make_workflow()
+    pending = start_pending(workflow)
+    assert (pending.proposal.embedding_model, pending.proposal.prompt_version) == (
+        EMBEDDING_MODEL,
+        PROMPT_VERSION,
+    )
+    saved = workflow.review(pending.thread_id, accept("222-222"))
+    assert (saved.proposal.embedding_model, saved.proposal.prompt_version) == (
+        EMBEDDING_MODEL,
+        PROMPT_VERSION,
+    )
+
+
+def test_a_proposal_saved_before_the_provenance_fields_still_reads() -> None:
+    """Pre-6b rows have neither field (migration 003): they read as None, not as an error."""
+    old = proposal_with_top("match", 0.9).model_dump(mode="json")
+    del old["embedding_model"], old["prompt_version"]
+    proposal = MappingProposal.model_validate(old)
+    assert (proposal.embedding_model, proposal.prompt_version) == (None, None)
+
+
 def test_failed_verifier_keeps_retriever_order() -> None:
     """With no verifier answer the proposal says why and keeps the retriever's order."""
     pending = start_pending(make_workflow(threshold=0.8, verify=failed_verify))
@@ -498,9 +525,11 @@ def test_review_after_restart_with_postgres(db: Connection, empty_db_url: str) -
     assert saved.proposal == pending.proposal
     assert retriever.queries == []  # the new object resumed the paused run, nothing re-ran
     row = db.execute(
-        "SELECT status, action, cre_ids FROM mappings WHERE thread_id = %s", (pending.thread_id,)
+        "SELECT status, action, cre_ids, embedding_model, prompt_version FROM mappings "
+        "WHERE thread_id = %s",
+        (pending.thread_id,),
     ).fetchone()
-    assert row == ("decided", "accept", ["222-222"])
+    assert row == ("decided", "accept", ["222-222"], EMBEDDING_MODEL, PROMPT_VERSION)
 
 
 @pytest.mark.db
@@ -516,3 +545,8 @@ def test_auto_accept_with_postgres(db: Connection, empty_db_url: str) -> None:
         saved = workflow.start(QUERY)
     assert isinstance(saved, SavedDecision)
     assert (saved.action, saved.reviewer, saved.cre_ids) == ("auto_accept", "auto", ["222-222"])
+    row = db.execute(
+        "SELECT status, embedding_model, prompt_version FROM mappings WHERE thread_id = %s",
+        (saved.thread_id,),
+    ).fetchone()
+    assert row == ("decided", EMBEDDING_MODEL, PROMPT_VERSION)

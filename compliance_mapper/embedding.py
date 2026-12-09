@@ -74,7 +74,11 @@ class BgeM3Embedder:
         batch_size: int = 16,
         max_seq_length: int = 512,
         device: str | None = None,
+        local_files_only: bool = False,
     ) -> None:
+        """Load the model. local_files_only=True reads only the local Hugging Face cache
+        and never contacts the Hub (the live service's base model); the scored scripts
+        keep the default."""
         from sentence_transformers import SentenceTransformer
 
         self.device = device or pick_device()
@@ -83,7 +87,10 @@ class BgeM3Embedder:
         import torch
 
         dtype = torch.float16 if self.device == "mps" else torch.float32
-        kwargs: dict[str, Any] = {"model_kwargs": {"torch_dtype": dtype}}
+        kwargs: dict[str, Any] = {
+            "model_kwargs": {"torch_dtype": dtype},
+            "local_files_only": local_files_only,
+        }
         self.model = SentenceTransformer(model_name, device=self.device, **kwargs)
         self.model.max_seq_length = max_seq_length
         dim = self.model.get_embedding_dimension()

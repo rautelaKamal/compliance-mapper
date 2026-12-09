@@ -83,7 +83,8 @@ def test_every_refusal_says_how_to_fix_it(tmp_path: Path) -> None:
         live_model.require_live_model(folder, manifest)
     message = str(stop.value)
     assert "not seed 1's pinned training manifest" in message
-    assert message.endswith(live_model.FETCH_COMMAND)
+    assert live_model.FETCH_COMMAND in message
+    assert message.endswith(live_model.BASE_HINT)  # the way out without the owner's token
 
 
 def test_another_manifest_is_refused(tmp_path: Path) -> None:
@@ -171,6 +172,7 @@ def test_live_wiring_stops_before_any_pool_without_the_model(
 
     monkeypatch.setattr(live_model, "require_live_model", no_model)
     monkeypatch.setattr(live_wiring, "open_pool", no_pool)
+    monkeypatch.setattr(live_wiring, "read_env_values", lambda path: {})  # not the real .env
     with pytest.raises(SystemExit, match="not usable"):
         live_wiring.build_live_services(url="postgresql://unused", llms=[], callbacks=[])
 
@@ -189,6 +191,108 @@ def test_a_missing_live_index_names_the_command_for_that_model() -> None:
         "--model-path data/models/step6-seed1 --model-name step6-seed1"
     )
     assert live_index_command("BAAI/bge-m3") == "uv run python -m scripts.embed_topics --live"
+
+
+# ---- the embedding switch: LIVE_EMBEDDING in .env ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("values", "choice"),
+    [
+        ({}, "finetuned"),  # missing: step 6b stays the default
+        ({"LIVE_EMBEDDING": ""}, "finetuned"),
+        ({"LIVE_EMBEDDING": "finetuned"}, "finetuned"),
+        ({"LIVE_EMBEDDING": "base"}, "base"),
+    ],
+)
+def test_embedding_choice(values: dict[str, str], choice: str) -> None:
+    assert live_wiring.embedding_choice(values) == choice
+
+
+def test_a_misspelt_embedding_choice_stops_instead_of_guessing() -> None:
+    with pytest.raises(ValueError, match="'finetuned' or 'base', got 'fine-tuned'"):
+        live_wiring.embedding_choice({"LIVE_EMBEDDING": "fine-tuned"})
+
+
+def write_env(tmp_path: Path, text: str) -> Path:
+    """A made-up .env file for one test (never the repo's real one)."""
+    env = tmp_path / ".env"
+    env.write_text(text)
+    return env
+
+
+def test_the_default_is_the_fine_tuned_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    checked = FakeEmbedder()
+    monkeypatch.setattr(live_wiring, "fine_tuned_embedder", lambda: checked)
+    embedder, model_name = live_wiring.live_embedding(write_env(tmp_path, "GROQ_API_KEY=x\n"))
+    assert (embedder, model_name) == (checked, live_model.LIVE_MODEL_NAME)
+    assert "LIVE_EMBEDDING=finetuned -> step6-seed1, step 6b's" in capsys.readouterr().err
+
+
+def test_base_uses_the_public_model_and_loads_it_only_on_first_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loads: list[dict[str, Any]] = []
+
+    def fake_load(**kwargs: Any) -> FakeEmbedder:
+        """Stands in for BgeM3Embedder: records how it was called, loads nothing."""
+        loads.append(kwargs)
+        return FakeEmbedder()
+
+    def no_fine_tuned() -> Any:
+        """Proves the fine-tuned model is not even checked in base mode."""
+        raise AssertionError("the fine-tuned model was checked")
+
+    monkeypatch.delenv("EMBED_MODEL", raising=False)
+    monkeypatch.setattr(live_wiring, "fine_tuned_embedder", no_fine_tuned)
+    monkeypatch.setattr(live_wiring, "model_in_hf_cache", lambda name: True)
+    monkeypatch.setattr(live_wiring, "BgeM3Embedder", fake_load)
+    env = write_env(tmp_path, "LIVE_EMBEDDING=base\n")
+    embedder, model_name = live_wiring.live_embedding(env)
+    assert model_name == "BAAI/bge-m3"  # the name the base live index is stored under
+    assert loads == []  # checked, not loaded
+    embedder.embed(["a rule"])
+    assert len(loads) == 1
+    assert loads[0]["model_name"] == "BAAI/bge-m3"
+    assert loads[0]["local_files_only"] is True  # the cache only, never the Hub
+    err = capsys.readouterr().err
+    assert "LIVE_EMBEDDING=base -> BAAI/bge-m3, the public base model" in err
+    assert "step 5's configuration (scored on DEV only), not the adopted step 6b" in err
+
+
+def test_base_not_in_the_cache_stops_with_what_to_do(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("EMBED_MODEL", raising=False)
+    monkeypatch.setattr(live_wiring, "model_in_hf_cache", lambda name: False)
+    with pytest.raises(SystemExit) as stop:
+        live_wiring.live_embedding(write_env(tmp_path, "LIVE_EMBEDDING=base\n"))
+    message = str(stop.value)
+    assert "BAAI/bge-m3 is not in the local Hugging Face cache" in message
+    assert "uv run python -m scripts.embed_topics --live)" in message
+    assert "In Docker, use LIVE_EMBEDDING=finetuned" in message
+
+
+def test_base_refuses_another_model_named_in_the_shell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Base means BAAI/bge-m3: an exported EMBED_MODEL must not quietly swap the model."""
+    monkeypatch.setenv("EMBED_MODEL", "someone/other-model")
+    monkeypatch.setattr(live_wiring, "model_in_hf_cache", lambda name: True)
+    with pytest.raises(SystemExit, match="EMBED_MODEL in the shell says 'someone/other-model'"):
+        live_wiring.live_embedding(write_env(tmp_path, "LIVE_EMBEDDING=base\n"))
+
+
+def test_model_in_hf_cache_only_trusts_a_cached_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = pytest.importorskip("huggingface_hub")
+    answers: dict[str, Any] = {"cached/model": "/cache/modules.json", "absent/model": None}
+    monkeypatch.setattr(hub, "try_to_load_from_cache", lambda repo, name: answers.get(repo))
+    assert live_wiring.model_in_hf_cache("cached/model")
+    assert not live_wiring.model_in_hf_cache("absent/model")
+    answers["absent/model"] = object()  # huggingface_hub's "known not to exist" marker
+    assert not live_wiring.model_in_hf_cache("absent/model")
 
 
 # ---- scripts.embed_topics --live with the fine-tuned model -----------------------------

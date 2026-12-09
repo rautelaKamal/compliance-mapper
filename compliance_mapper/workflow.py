@@ -7,7 +7,9 @@ One mapping is one LangGraph "thread" (a run with its own saved state):
 
 - retrieve: the injected RetrieveFn proposes the top topics for the query;
 - verify: the injected VerifyFn judges them; the MappingProposal is built here, with
-  auto_accepted from step 5's threshold rule (verifier.is_auto_accepted);
+  auto_accepted from step 5's threshold rule (verifier.is_auto_accepted), and the
+  embedding model and prompt version this workflow was built with (every proposal says
+  which configuration made it);
 - auto_accept: only when a threshold is set, the verifier did not say none_fit, and the
   top candidate is a confident "match". config.LIVE_AUTO_ACCEPT_THRESHOLD is None, so
   this never happens yet;
@@ -94,8 +96,14 @@ def build_proposal(
     verifier_error: str | None,
     none_fit: bool | None,
     threshold: float | None,
+    embedding_model: str,
+    prompt_version: str,
 ) -> MappingProposal:
-    """Put the verified candidates, none_fit and the auto-accept outcome into one proposal."""
+    """Put the verified candidates, none_fit and the auto-accept outcome into one proposal.
+
+    embedding_model and prompt_version record which configuration made it (the live index's
+    model name and the verifier's prompt version), so a saved decision can be traced to it.
+    """
     return MappingProposal(
         query=query,
         candidates=candidates,
@@ -104,6 +112,8 @@ def build_proposal(
         none_fit=none_fit,
         auto_accept_threshold=threshold,
         auto_accepted=top_is_auto_accepted(candidates, none_fit, threshold),
+        embedding_model=embedding_model,
+        prompt_version=prompt_version,
     )
 
 
@@ -152,7 +162,9 @@ class LangGraphWorkflow:
     Everything it needs is passed in, so tests use fakes: retrieve and verify functions,
     the auto-accept threshold (None: always ask a human), a check that a topic id exists
     (for "correct"), the LangGraph checkpointer (in memory for tests, PostgresSaver live),
-    the decision store, and callbacks (e.g. the LangSmith tracer) for every graph run.
+    the decision store, the embedding model and prompt version written into every
+    proposal (no defaults: each workflow must say what it runs), and callbacks (e.g. the
+    LangSmith tracer) for every graph run.
     """
 
     def __init__(
@@ -163,12 +175,16 @@ class LangGraphWorkflow:
         topic_exists: TopicExistsFn,
         checkpointer: BaseCheckpointSaver[Any],
         store: DecisionStore,
+        embedding_model: str,
+        prompt_version: str,
         callbacks: list[BaseCallbackHandler] | None = None,
     ) -> None:
         """Keep the parts and compile the graph once; every mapping reuses it."""
         self._retrieve_fn = retrieve
         self._verify_fn = verify
         self._threshold = threshold
+        self._embedding_model = embedding_model
+        self._prompt_version = prompt_version
         self._topic_exists = topic_exists
         self._store = store
         self._callbacks = list(callbacks or [])
@@ -214,6 +230,8 @@ class LangGraphWorkflow:
             result.verifier_error,
             result.none_fit,
             self._threshold,
+            self._embedding_model,
+            self._prompt_version,
         )
         return {"proposal": proposal.model_dump(mode="json")}
 

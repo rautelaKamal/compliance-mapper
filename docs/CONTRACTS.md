@@ -102,7 +102,14 @@ Migrations are plain SQL files applied in filename order and recorded in a
 `schema_migrations(filename text primary key, applied_at timestamptz)` table.
 
 Week 3 adds `migrations/002_mappings.sql`: one `mappings` row per live mapping (the review
-queue and the saved decisions; written only by `compliance_mapper/decisions.py`). The
+queue and the saved decisions; written only by `compliance_mapper/decisions.py`).
+`migrations/003_mapping_provenance.sql` (2026-12-09) adds two nullable columns to it,
+`embedding_model` and `prompt_version`: copies of the proposal's fields of the same names
+(section 7), which CHECK constraints keep equal to the proposal JSON. Rows saved before
+003 keep `NULL` in both: pre-6b rows, made by the live service before step 6b went live
+(base `BAAI/bge-m3`, prompt v3), which did not record them. (Step 6b went live in
+`285ad72`, a few hours before 003; the project's database held no mapping at all when 003
+was applied on 2026-12-09, so no step-6b mapping has `NULL`.) The
 LangGraph checkpointer's own tables (`checkpoints`, `checkpoint_blobs`,
 `checkpoint_writes`, `checkpoint_migrations`) are created in the same database by
 `PostgresSaver.setup()` when the live service starts, not by our migrations.
@@ -173,21 +180,28 @@ and the MCP server all speak them, so each is built and tested on its own with f
 
 The live service runs the adopted step 6b (owner, 2026-12-09, after the final TEST run):
 step 1b's retriever with the fine-tuned bge-m3 of seed 1, then step 5's verifier (prompt
-v4). `VerifierResult` and `MappingProposal` carry `none_fit: bool | None` (default
-`None`): `true` when the verifier says none of the candidates fits, `false` when at least
-one does, `None` with no usable verifier answer and in proposals saved before the field
-existed.
+v4). `LIVE_EMBEDDING=base` in `.env` swaps in the public `BAAI/bge-m3` for a clone
+without the owner's Hugging Face token (step 5's configuration); missing, empty or
+`finetuned` keeps step 6b, any other value stops the start, and the start-up log says
+which is active. `VerifierResult` and `MappingProposal` carry `none_fit: bool | None`
+(default `None`): `true` when the verifier says none of the candidates fits, `false` when
+at least one does, `None` with no usable verifier answer and in proposals saved before the
+field existed. `MappingProposal` also carries `embedding_model: str | None` (the name the
+live index rows are stored under: `"step6-seed1"` or `"BAAI/bge-m3"`) and
+`prompt_version: str | None` (`"v4"`). The workflow sets both on every new proposal; they
+are `None` only in proposals saved before they existed (2026-12-09, migration 003), i.e.
+before step 6b went live.
 
 | piece | module | gets (injected) | gives |
 |---|---|---|---|
-| live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"`, rows under model `step6-seed1` | — | topic text with **every** standard's expert-linked sections, embedded with the fine-tuned model; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
-| embedding model | `live_model.py` | the local folder `data/models/step6-seed1/` (from `scripts.fetch_step6_model --seed 1`, read token `HF_TOKEN` from `.env`) | seed 1's fine-tuned bge-m3, checked at start (pinned SHA-256 of the weights, every file against the training manifest), loaded on the first mapping; a missing or different model stops the start, never a fallback to the base model |
+| live index | `topic_text.LIVE_VARIANT` = `"live:all-standards"`, rows under model `step6-seed1` (or `BAAI/bge-m3` for base) | — | topic text with **every** standard's expert-linked sections, embedded with the active model; used only by the live service, never by an eval (eval code only ever builds `exclude:<X>`) |
+| embedding model | `live_wiring.live_embedding()`, `live_model.py` | `LIVE_EMBEDDING` from the repo `.env`; fine-tuned: the local folder `data/models/step6-seed1/` (from `scripts.fetch_step6_model --seed 1`, read token `HF_TOKEN` from `.env`); base: `BAAI/bge-m3` in the local Hugging Face cache | the embedder and its index model name. Fine-tuned (default): seed 1's bge-m3, checked at start (pinned SHA-256 of the weights, every file against the training manifest); base: checked in the cache. Loaded on the first mapping; a missing or different model stops the start, never a fallback to the other model, never a download |
 | retrieve | `live.make_retrieve(...)` | DB connection, embedder | `RetrieveFn`: query → top 10 `Candidate`s (step 1b over the live variant) |
 | verify | `live.make_verify(...)` | LLM calls in order (Groq; Gemini 3.6-flash follows only if `.env` says `LIVE_GEMINI_FALLBACK=on`), each answering in prompt v4's schema | `VerifyFn`: (query, candidates) → `VerifierResult` (prompt v4, final order as in step 4, plus `none_fit`; an answer without a true/false `none_fit` is malformed and the next LLM is tried) |
 | topic lookup | `live.make_topic_lookup(...)` | DB connection | `TopicLookup`: cre_id → `TopicDetail` or None; each section's text passes through `restricted.shown_text` (full text only for allow-listed standards; `docs/API.md`) |
-| workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store | `MappingWorkflow`: `start`, `pending`, `review` |
+| workflow | `workflow.py` (LangGraph) | `RetrieveFn`, `VerifyFn`, threshold, topic-exists check, checkpointer, decision store, embedding model name and prompt version (required: written into every proposal) | `MappingWorkflow`: `start`, `pending`, `review` |
 | HTTP API | `api.py` (FastAPI) | `MappingWorkflow`, `TopicLookup`, the API token (`MAPPER_API_TOKEN` from the repo `.env`, at least 32 characters) | `POST /map`, `GET /review`, `POST /review/{thread_id}`, `GET /topics/{cre_id}` (each needs `Authorization: Bearer <token>`, else 401), `GET /health` (no token) |
-| MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control` (its result has `none_fit`; when true, the review note says so first), `get_topic` |
+| MCP server | `mcp_server.py` | `MappingWorkflow`, `TopicLookup` | tools `map_control` (its result has `none_fit`, when true the review note says so first, and `embedding_model` and `prompt_version`), `get_topic` |
 | remote MCP server (week 4) | `mcp_remote.py` | the deployed API's base URL (HTTP, standard library) and its token (`COMPLIANCE_MAPPER_API_TOKEN`, sent when set; the API needs it) | the same two tools, same names, descriptions and result types; `RemoteWorkflow` implements only `start` (`POST /map`) |
 | review UI (week 4) | `ui/` (Next.js) | the API's base URL and token (`MAPPER_API_URL`, `MAPPER_API_TOKEN`, both server-side only) | `ui/lib/api-types.ts` mirrors `live_models.py` and `api.py` by hand: change them together |
 | tracing | `tracing.py` | the repo `.env` | LangChain callbacks for the live service only |

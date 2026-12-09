@@ -1,12 +1,14 @@
 """The real live wiring end to end: Postgres, the live index, the workflow and the HTTP API.
 
 Only the embedder and the LLM are fakes (no model, no network); everything else is the
-code the live service runs: both migrations, PostgresSaver, PostgresDecisionStore, step 1b
-over the live index, and step 5's prompt v4 with step 4's order and none_fit.
+code the live service runs: the three migrations, PostgresSaver, PostgresDecisionStore,
+step 1b over the live index, and step 5's prompt v4 with step 4's order and none_fit.
 """
 
 import re
+import shutil
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +19,7 @@ pytest.importorskip("langgraph.checkpoint.postgres")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from compliance_mapper.api import create_app  # noqa: E402
+from compliance_mapper.config import MIGRATIONS_DIR  # noqa: E402
 from compliance_mapper.db import apply_migrations, connect  # noqa: E402
 from compliance_mapper.embed_topics import embed_live_variant  # noqa: E402
 from compliance_mapper.embedding import FakeEmbedder  # noqa: E402
@@ -43,7 +46,7 @@ def fake_llm(prompt: str) -> dict[str, Any]:
 
 @pytest.fixture
 def ready_url(empty_db_url: str, tiny_topics: list[Topic], tiny_sections: list[Section]) -> str:
-    """A throwaway database with both migrations, the tiny data and its live index."""
+    """A throwaway database with every migration, the tiny data and its live index."""
     with connect(empty_db_url) as conn:
         apply_migrations(conn)
         load_records(conn, tiny_topics, tiny_sections)
@@ -80,6 +83,7 @@ def test_map_review_and_topic_through_the_api(services: LiveServices) -> None:
     assert proposal["verifier"] == "fake/llm"
     assert proposal["none_fit"] is False
     assert proposal["auto_accepted"] is False  # no threshold: every mapping is reviewed
+    assert (proposal["embedding_model"], proposal["prompt_version"]) == (FAKE, "v4")
     top = proposal["candidates"][0]
     assert (top["cre_id"], top["verdict"], top["retriever_rank"]) == ("100-002", "match", 1)
 
@@ -126,6 +130,16 @@ def test_refuses_without_the_live_index(
 
 def test_refuses_without_the_migrations(empty_db_url: str) -> None:
     with pytest.raises(SystemExit, match="002_mappings.sql"):
+        build(empty_db_url)
+
+
+def test_refuses_a_database_migrated_before_003(empty_db_url: str, tmp_path: Path) -> None:
+    """A database set up before 2026-12-09 must get migration 003 before the service starts."""
+    for name in ("001_core.sql", "002_mappings.sql"):
+        shutil.copy(MIGRATIONS_DIR / name, tmp_path / name)
+    with connect(empty_db_url) as conn:
+        apply_migrations(conn, tmp_path)
+    with pytest.raises(SystemExit, match=r"\['003_mapping_provenance.sql'\]"):
         build(empty_db_url)
 
 

@@ -1,9 +1,11 @@
 """Migrations: applied in order, recorded, idempotent, and atomic per file."""
 
+import shutil
 from pathlib import Path
 
 import pytest
 
+from compliance_mapper.config import MIGRATIONS_DIR
 from compliance_mapper.db import apply_migrations, connect
 
 pytestmark = pytest.mark.db
@@ -18,12 +20,20 @@ def table_names(url: str) -> set[str]:
 
 def test_migrations_create_schema_and_are_idempotent(empty_db_url: str) -> None:
     with connect(empty_db_url) as conn:
-        assert apply_migrations(conn) == ["001_core.sql", "002_mappings.sql"]
+        assert apply_migrations(conn) == [
+            "001_core.sql",
+            "002_mappings.sql",
+            "003_mapping_provenance.sql",
+        ]
         assert apply_migrations(conn) == []
         recorded = conn.execute(
             "SELECT filename FROM schema_migrations ORDER BY filename"
         ).fetchall()
-        assert recorded == [("001_core.sql",), ("002_mappings.sql",)]
+        assert recorded == [
+            ("001_core.sql",),
+            ("002_mappings.sql",),
+            ("003_mapping_provenance.sql",),
+        ]
         dims = conn.execute(
             "SELECT atttypmod FROM pg_attribute "
             "WHERE attrelid = 'topic_embeddings'::regclass AND attname = 'embedding'"
@@ -56,3 +66,20 @@ def test_failing_migration_leaves_nothing_behind(empty_db_url: str, tmp_path: Pa
         recorded = conn.execute("SELECT filename FROM schema_migrations").fetchall()
         assert recorded == [("001_ok.sql",)]
     assert table_names(empty_db_url) == {"schema_migrations", "ok_table"}
+
+
+def test_migration_003_keeps_an_existing_pre_6b_row_null(empty_db_url: str, tmp_path: Path) -> None:
+    """A database migrated before 2026-12-09 holds rows without the two fields: 003 still
+    applies over them (its CHECKs accept NULL next to a missing field) and leaves them NULL."""
+    for name in ("001_core.sql", "002_mappings.sql"):
+        shutil.copy(MIGRATIONS_DIR / name, tmp_path / name)
+    with connect(empty_db_url) as conn:
+        assert apply_migrations(conn, tmp_path) == ["001_core.sql", "002_mappings.sql"]
+        conn.execute(
+            "INSERT INTO mappings (thread_id, query, proposal, status) "
+            """VALUES ('t-old', 'q', '{"query": "q", "candidates": []}', 'pending')"""
+        )
+        conn.commit()
+        assert apply_migrations(conn) == ["003_mapping_provenance.sql"]
+        row = conn.execute("SELECT embedding_model, prompt_version FROM mappings").fetchone()
+        assert row == (None, None)

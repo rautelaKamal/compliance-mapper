@@ -36,6 +36,8 @@ export function judgedProposal(): MappingProposal {
     none_fit: false,
     auto_accept_threshold: null,
     auto_accepted: false,
+    embedding_model: "step6-seed1",
+    prompt_version: "v4",
   };
 }
 
@@ -53,6 +55,8 @@ export function unjudgedProposal(): MappingProposal {
     none_fit: null,
     auto_accept_threshold: null,
     auto_accepted: false,
+    embedding_model: "step6-seed1",
+    prompt_version: "v4",
   };
 }
 

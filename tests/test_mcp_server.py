@@ -79,6 +79,8 @@ def make_proposal(
         none_fit=none_fit,
         auto_accept_threshold=threshold,
         auto_accepted=threshold is not None,
+        embedding_model="step6-seed1",
+        prompt_version="v4",
     )
 
 
@@ -206,6 +208,7 @@ def test_map_control_returns_unreviewed_suggestions_in_final_order(client_mode: 
     assert data["verifier"] == "groq/fake-model"
     assert data["verifier_error"] is None
     assert data["none_fit"] is False
+    assert (data["embedding_model"], data["prompt_version"]) == ("step6-seed1", "v4")
     assert "NONE of these topics fits" not in data["review_note"]
     # The verifier's final order, each with its verdict, confidence and search rank.
     assert data["candidates"] == [c.model_dump(mode="json") for c in FINAL_ORDER]
@@ -253,6 +256,7 @@ def test_map_control_auto_accepted_says_no_human_reviewed_it(client_mode: str) -
     assert data["thread_id"] == "thread-2"
     assert data["status"] == "auto_accepted"
     assert data["accepted_cre_ids"] == ["333-333"]
+    assert (data["embedding_model"], data["prompt_version"]) == ("step6-seed1", "v4")
     assert [c["cre_id"] for c in data["candidates"]] == ["333-333", "111-111", "222-222"]
     assert "NOT REVIEWED BY A HUMAN" in data["review_note"]
     assert "0.85" in data["review_note"]

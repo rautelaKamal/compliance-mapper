@@ -50,7 +50,7 @@ and it starts `db` first (its `depends_on`).
 ### One-time setup: the model, migrations and the live index
 
 The API checks all three at start and stops with a clear message if one is missing
-(`compliance_mapper/live_wiring.py`: `fine_tuned_embedder`, `check_database`). None is
+(`compliance_mapper/live_wiring.py`: `live_embedding`, `check_database`). None is
 run at every start.
 
 - **Model** (owner, 2026-12-09: the live service runs step 6b, whose embedding model is
@@ -65,6 +65,13 @@ run at every start.
   if they differ. The image sets `HF_HUB_OFFLINE=1` and the entrypoint drops `HF_TOKEN`
   from the environment, so the container never downloads a model.
 
+  **The image runs the fine-tuned model only.** `LIVE_EMBEDDING=base` in `.env` (the public
+  `BAAI/bge-m3`, for a clone without the owner's token; README, "Which embedding model")
+  needs that model in a Hugging Face cache, and the container has none and never
+  downloads, so the API stops at start and says so. Run the base model with `uv` on the
+  host instead (`docs/API.md`, "How to run"). Leave `LIVE_EMBEDDING` empty or set it to
+  `finetuned` for Docker.
+
 - **Migrations**: `docker compose run --rm api python -m scripts.migrate`. Safe to repeat:
   it applies only what is missing and says "up to date" otherwise.
 - **Live index**: build it **from the host**, with the same fine-tuned model:
@@ -74,7 +81,8 @@ run at every start.
   already there. On the host the model runs on MPS and the report lands in
   `results/embed_step6-seed1_live-all-standards.json`, where it belongs. (The base
   model's week-3 index, `results/embed_live-all-standards.json`, stays in the database
-  under `BAAI/bge-m3`; the live service no longer reads it.)
+  under `BAAI/bge-m3`; the live service reads it only with `LIVE_EMBEDDING=base`, outside
+  Docker.)
 
   Inside the container it would run on the CPU in fp32 (Linux has no MPS), more slowly and
   with about twice the memory of fp16. It would also fail to write its report: `/app/results`
@@ -118,9 +126,9 @@ an empty `/app/.env` (owned by the app user, mode 600). `.dockerignore` keeps th
 - **Never from environment variables** (owner, 2026-12-03: D3 "no"). The entrypoint
   copies nothing into `/app/.env`. It removes these names from the app's environment,
   naming each one that was set (never its value): `MAPPER_API_TOKEN`, `GROQ_API_KEY`,
-  `GEMINI_API_KEY`, `LIVE_GEMINI_FALLBACK`, `LIVE_TRACING`, `LANGSMITH_API_KEY`,
-  `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`, `HF_TOKEN`. Every other variable is left
-  alone.
+  `GEMINI_API_KEY`, `LIVE_GEMINI_FALLBACK`, `LIVE_EMBEDDING`, `LIVE_TRACING`,
+  `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT`, `HF_TOKEN`. Every other
+  variable is left alone.
 - **`HF_TOKEN`**: the container never uses it (the model is mounted, `HF_HUB_OFFLINE=1`),
   but the whole `.env` is mounted, so the read token is readable inside the container's
   `/app/.env`. It can only read the owner's private model repo.
@@ -227,10 +235,19 @@ It printed: the check (pins and manifest, read through the bind mount) 7.8 s, in
 healthcheck's 30 s `start_period`; the model load 65.7 s, offline; one query embedded as
 `(1, 1024)`; peak RSS 3207 MB.
 
+Checked again on 2026-12-09, after the `LIVE_EMBEDDING` switch (`docker compose build api`,
+then `docker compose run --rm --no-deps api python -c ...`, with a made-up env file saying
+`LIVE_EMBEDDING=base` passed to `live_wiring.live_embedding`, never the real `.env`):
+`HF_HUB_OFFLINE` was `1`, `model_in_hf_cache('BAAI/bge-m3')` was `False`, and the start
+stopped with "BAAI/bge-m3 is not in the local Hugging Face cache. ... In Docker, use
+LIVE_EMBEDDING=finetuned: the image never downloads a model".
+
 The `hf-cache` volume of the old setup (base `BAAI/bge-m3`, downloaded on the first
-`POST /map`) is no longer used by compose. Docker keeps it until it is removed on purpose:
-`docker volume rm compliance-mapper_hf-cache` (about the size of the base model; the
-owner decides).
+`POST /map`) was removed on 2026-12-09 (owner decision). The stopped `api` container of
+that setup still mounted it, so it was removed first (`docker rm compliance-mapper-api-1`;
+compose creates the container again from the current file on the next `up`), then
+`docker volume rm compliance-mapper_hf-cache`. The `pgdata` volume (the database) was not
+touched.
 
 `docker compose config` validates the compose file with and without the `api` profile.
 

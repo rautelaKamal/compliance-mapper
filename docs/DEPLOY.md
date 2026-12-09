@@ -74,7 +74,8 @@ solved.
 | MCP thin client (`compliance_mapper/mcp_remote.py`) | the user's machine | the API, over HTTPS, with the bearer token from `COMPLIANCE_MAPPER_API_TOKEN` (the API requires it, D2) |
 
 What the API needs at start (`compliance_mapper/live_wiring.py`): Postgres with
-`001_core.sql` and `002_mappings.sql` applied and the `live:all-standards` rows present
+`001_core.sql`, `002_mappings.sql` and (since 2026-12-09) `003_mapping_provenance.sql`
+applied and the `live:all-standards` rows present
 (it stops otherwise), a `GROQ_API_KEY` in the repo's `.env` (it stops otherwise), and no
 blocked shell variable set (`llm_client.BLOCKED_ENV_VARS`, e.g. `LANGSMITH_TRACING`).
 `DATABASE_URL` is read from the process environment (`config.database_url()`), not from
@@ -255,7 +256,8 @@ DATABASE_URL="$NEON_URL" uv run python -m scripts.migrate
 ```
 
 This applies `001_core.sql` (it runs `CREATE EXTENSION IF NOT EXISTS vector`, which Neon
-supports) and `002_mappings.sql`, and records both in `schema_migrations`, which
+supports), `002_mappings.sql` and `003_mapping_provenance.sql`, and records each in
+`schema_migrations`, which
 `live_wiring.check_database` requires. Check:
 
 ```bash
@@ -263,7 +265,7 @@ docker compose exec -T db psql "$NEON_URL" -c "SELECT extversion FROM pg_extensi
 docker compose exec -T db psql "$NEON_URL" -c "SELECT filename FROM schema_migrations ORDER BY 1"
 ```
 
-Expect `0.8.7` and the two file names.
+Expect `0.8.7` and the three file names.
 
 ### 4.3 Data: copy rows, do not re-embed
 

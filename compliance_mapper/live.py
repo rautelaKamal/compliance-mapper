@@ -8,16 +8,17 @@ passes the real ones.
 What is the same as the adopted step 6b (owner, 2026-12-09, after the TEST run;
 docs/TEST-RESULTS.md):
 - retrieve = step 1b's retriever with step 6b's embedding model (the fine-tuned bge-m3
-  of seed 1, compliance_mapper/live_model.py): dense top 50 + full-text top 50 on the
-  query's first line, fused with RRF (k = 60), top 10 kept;
+  of seed 1, compliance_mapper/live_model.py; or the public base model when .env says
+  LIVE_EMBEDDING=base, which makes it step 5's configuration, live_wiring.py): dense top
+  50 + full-text top 50 on the query's first line, fused with RRF (k = 60), top 10 kept;
 - verify = step 5's verifier: the same prompt (v4: step 4's v3 plus the none_fit
   question; letters instead of ids, ids stripped), the same answer check and the same
   final order (verdict, then confidence inside "match", then retriever rank). none_fit
   is passed on to the reviewer, who sees it as a warning.
 What is different, on purpose:
-- the index is the live variant (topic_text.LIVE_VARIANT), embedded with the same
-  fine-tuned model: every standard's text is in it, because a live query is not a
-  section of any standard;
+- the index is the live variant (topic_text.LIVE_VARIANT), embedded with the same model
+  as the queries: every standard's text is in it, because a live query is not a section
+  of any standard;
 - the verifier may fall back to a second LLM when the first one fails, but only if .env
   says LIVE_GEMINI_FALLBACK=on (off by default, owner 2026-12-03: live sessions use Groq
   only; scored runs never have a fallback);
@@ -90,8 +91,8 @@ LIVE_INDEX_COMMAND = "uv run python -m scripts.embed_topics --live"
 def live_index_command(model_name: str) -> str:
     """The command that builds the live index for this model.
 
-    The live service's model is the fine-tuned seed 1 (live_model.LIVE_MODEL_NAME): its
-    index needs the model folder and name. Plain --live builds the base model's index.
+    The fine-tuned seed 1 (live_model.LIVE_MODEL_NAME, the default) needs the model folder
+    and name. Plain --live builds the base model's index (LIVE_EMBEDDING=base).
     """
     if model_name == LIVE_MODEL_NAME:
         folder = f"data/models/{LIVE_MODEL_NAME}"

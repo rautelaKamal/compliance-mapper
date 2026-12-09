@@ -10,7 +10,11 @@ fine-tuned bge-m3 of seed 1 (`compliance_mapper/live_model.py`), then step 5's v
 (prompt v4), which also answers whether none of the candidates fits: the proposal's
 `none_fit` (`true`: the verifier says none fits; `false`: at least one does; `null`: no
 verifier answer, or a proposal made before this field existed). It is a suggestion like
-the verdicts; the review UI shows `true` as a warning. Auto-accept is off
+the verdicts; the review UI shows `true` as a warning. Every proposal also says which
+configuration made it: `embedding_model` (`"step6-seed1"`, the fine-tuned model, or
+`"BAAI/bge-m3"`, the public base model that `LIVE_EMBEDDING=base` in `.env` switches to;
+section "How to run") and `prompt_version` (`"v4"`); both are `null` on a proposal saved
+before they existed, i.e. before step 6b went live. Auto-accept is off
 (`config.LIVE_AUTO_ACCEPT_THRESHOLD` is `None`), so **every** mapping goes to the review
 queue: `GET /review` lists it, `POST /review/{thread_id}` saves the decision.
 
@@ -150,7 +154,8 @@ curl -s -X POST http://127.0.0.1:8000/map -H "Authorization: Bearer $TOKEN" \
                              "verdict": "related", "confidence": 0.4}],
                           "verifier": "fake/verifier", "verifier_error": null,
                           "none_fit": false,
-                          "auto_accept_threshold": null, "auto_accepted": false},
+                          "auto_accept_threshold": null, "auto_accepted": false,
+                          "embedding_model": "step6-seed1", "prompt_version": "v4"},
              "created_at": "2026-12-03T12:00:00Z"}}
 ```
 
@@ -203,9 +208,21 @@ body itself was invalid.
 The API first reads `MAPPER_API_TOKEN` from this repo's `.env` and stops if it is missing
 or unusable (section "Authentication"), before anything else is built. The real services
 are built by `compliance_mapper.live_wiring.build_live_services()`. It needs the
-fine-tuned model in `data/models/step6-seed1/` with seed 1's pinned weights (fetched with
-the read token `HF_TOKEN` from `.env`), Postgres with both migrations applied and the
-live index built with that model, and a `GROQ_API_KEY` in this repo's `.env`. It uses Groq only; the live-only Gemini fallback is added only when `.env` also
+embedding model that `LIVE_EMBEDDING` in `.env` chooses, Postgres with the three
+migrations applied and the live index built with that model, and a `GROQ_API_KEY` in this
+repo's `.env`:
+
+- `LIVE_EMBEDDING=finetuned`, or missing or empty (the default): step 6b, the adopted
+  configuration. The fine-tuned model in `data/models/step6-seed1/` with seed 1's pinned
+  weights, fetched with the owner's read token `HF_TOKEN` from `.env`.
+- `LIVE_EMBEDDING=base`: the public `BAAI/bge-m3`, for a clone without that token. No
+  token; its live index is built with `uv run python -m scripts.embed_topics --live`,
+  which also downloads the model. With prompt v4 this is step 5's configuration (scored on
+  DEV only). The service checks the model is in the local Hugging Face cache at start and
+  loads it from there only, never from the Hub.
+
+Any other value stops the start. The start-up line `[live] embedding: LIVE_EMBEDDING=...`
+says which model is active. It uses Groq only; the live-only Gemini fallback is added only when `.env` also
 says `LIVE_GEMINI_FALLBACK=on` (with a `GEMINI_API_KEY`), and the start-up line
 `[live] LLM providers active: ...` names the providers in use. It refuses to start
 while a shell variable could redirect the prompts or switch on LangSmith's global tracing;
@@ -214,10 +231,13 @@ live tracing is switched on in `.env` (`docs/TRACING.md`).
 ```bash
 uv sync --extra embed --extra llm --extra api   # embedder, LLM clients, FastAPI/uvicorn
 docker compose up -d --wait
-uv run python -m scripts.migrate                # adds the mappings table (002_mappings.sql)
-uv run python -m scripts.fetch_step6_model --seed 1   # the fine-tuned model (HF_TOKEN in .env)
+uv run python -m scripts.migrate                # the mappings table and its 003 columns
+# Fine-tuned (default, needs HF_TOKEN in .env): the model, then its live index
+uv run python -m scripts.fetch_step6_model --seed 1
 uv run python -m scripts.embed_topics --live --model-path data/models/step6-seed1 \
   --model-name step6-seed1                      # the live index: every standard's text
+# Or base (no token): set LIVE_EMBEDDING=base in .env, then build its live index
+uv run python -m scripts.embed_topics --live    # downloads BAAI/bge-m3 (public) once
 python -c "import secrets; print(secrets.token_urlsafe(32))"   # paste as MAPPER_API_TOKEN in .env
 uv run python -m compliance_mapper.api           # http://127.0.0.1:8000
 uv run python -m compliance_mapper.api --host 127.0.0.1 --port 8001

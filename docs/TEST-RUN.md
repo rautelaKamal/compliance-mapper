@@ -1,8 +1,13 @@
 # Final TEST run: the plan (declared before any TEST number exists)
 
-Owner decision, 2026-12-05. Status: **declared, not run.** This file is committed and
-reviewed before the first TEST command; it is not changed after any TEST number is seen,
-except to record what happened (dated, under "Run log").
+Owner decision, 2026-12-05. Status: **run once, scored.** Declared on 2026-12-05, run
+once from 2026-12-07 to 2026-12-09 (every step's times: "Run log" below; the result
+lines: `results/test/test-runs.log`), results in [`TEST-RESULTS.md`](TEST-RESULTS.md).
+This file is committed and reviewed before the first TEST command; it is not changed after
+any TEST number is seen, except to record what happened (dated, under "Run log"). One
+exception, by owner decision on 2026-12-09: this status line, which said "declared, not
+run" until then (Run log, last entry). Nothing else above "Run log" has changed since the
+last commit before the run (`8d337d9`).
 
 **Step 6 was adopted on DEV on 2026-12-07** (`docs/ABLATION.md`, "Step 6 in plain words";
 `docs/STEP6.md`). As its declaration says, the run scores the baseline, step 1b and step
@@ -257,3 +262,6 @@ section text goes into a tracked file.
   and the README's "Final TEST results" block. The run is scored once and complete. After
   the first TEST number was seen, nothing was changed except this run log (the header's
   status line above is left as declared, by the rule at the top of this file).
+- 2026-12-09, after the run, owner decision: the status line at the top changed from
+  "declared, not run" to "run once, scored", with the dates. Nothing else above this log
+  changed; no TEST number, setting or result was touched.

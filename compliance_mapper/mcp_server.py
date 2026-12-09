@@ -23,8 +23,10 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from compliance_mapper.live_models import (
+    EMBEDDING_MODEL_DESCRIPTION,
     MAX_QUERY_CHARS,
     NONE_FIT_DESCRIPTION,
+    PROMPT_VERSION_DESCRIPTION,
     Candidate,
     MappingWorkflow,
     PendingReview,
@@ -56,7 +58,8 @@ verifier is null, none_fit is null and verifier_error says why.
 Output: thread_id, status, review_note, query, candidates in their final order (cre_id, \
 name, verdict, confidence, retriever_rank = position in the search results), verifier \
 ("<provider>/<model>" of the LLM that judged) or verifier_error, none_fit (true: the \
-verifier says none of the topics fits the rule) and accepted_cre_ids.
+verifier says none of the topics fits the rule), accepted_cre_ids, and which embedding \
+model and verifier prompt version made the mapping (embedding_model, prompt_version).
 
 IMPORTANT: the candidates are UNREVIEWED SUGGESTIONS, not a decision. A human must accept, \
 reject or correct them through this project's HTTP API, POST /review/{thread_id}, before \
@@ -113,6 +116,8 @@ class MapControlResult(BaseModel):
     verifier_error: str | None = Field(description="why no LLM judged, when verifier is null")
     none_fit: bool | None = Field(description=NONE_FIT_DESCRIPTION)
     accepted_cre_ids: list[str] = Field(description="empty unless status is auto_accepted")
+    embedding_model: str | None = Field(description=EMBEDDING_MODEL_DESCRIPTION)
+    prompt_version: str | None = Field(description=PROMPT_VERSION_DESCRIPTION)
 
 
 def pending_review_note(thread_id: str, none_fit: bool | None = None) -> str:
@@ -155,6 +160,8 @@ def result_from_pending(pending: PendingReview) -> MapControlResult:
         verifier_error=proposal.verifier_error,
         none_fit=proposal.none_fit,
         accepted_cre_ids=[],
+        embedding_model=proposal.embedding_model,
+        prompt_version=proposal.prompt_version,
     )
 
 
@@ -177,6 +184,8 @@ def result_from_decision(decision: SavedDecision) -> MapControlResult:
         verifier_error=proposal.verifier_error,
         none_fit=proposal.none_fit,
         accepted_cre_ids=decision.cre_ids,
+        embedding_model=proposal.embedding_model,
+        prompt_version=proposal.prompt_version,
     )
 
 

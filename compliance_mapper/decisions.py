@@ -1,7 +1,9 @@
 """The review queue and the saved decisions of the live service (week 3).
 
 One row per mapping (migrations/002_mappings.sql): "pending" while the proposal waits
-for a human, "decided" once the decision is saved. The workflow
+for a human, "decided" once the decision is saved. Since migrations/003_mapping_provenance.sql
+the row also copies the proposal's embedding_model and prompt_version into columns of their
+own, so plain SQL can filter by them (NULL on rows saved before that migration). The workflow
 (compliance_mapper/workflow.py) only talks to the DecisionStore protocol, so unit tests
 use InMemoryDecisionStore and the live service uses PostgresDecisionStore.
 
@@ -96,24 +98,28 @@ class InMemoryDecisionStore:
 
 
 INSERT_PENDING = """
-INSERT INTO mappings (thread_id, query, proposal, status)
-VALUES (%s, %s, %s, 'pending')
+INSERT INTO mappings (thread_id, query, proposal, status, embedding_model, prompt_version)
+VALUES (%s, %s, %s, 'pending', %s, %s)
 ON CONFLICT (thread_id) DO NOTHING
 """
 
 # One statement does both cases: a new row for an auto-accepted mapping (never queued),
 # or pending -> decided for a reviewed one. The row then holds exactly the SavedDecision
-# (query and proposal too), as in the in-memory store. "WHERE mappings.status = 'pending'"
+# (query and proposal too, with the proposal's embedding model and prompt version copied
+# into their columns), as in the in-memory store. "WHERE mappings.status = 'pending'"
 # makes the update skip a row that is already decided; then RETURNING gives no row, and
 # the caller knows someone decided first. Postgres locks the row for this statement, so
 # two reviewers at the same moment cannot both succeed.
 SAVE_DECISION = """
 INSERT INTO mappings
-    (thread_id, query, proposal, status, action, cre_ids, reviewer, note, decided_at)
-VALUES (%s, %s, %s, 'decided', %s, %s::text[], %s, %s, %s)
+    (thread_id, query, proposal, status, action, cre_ids, reviewer, note, decided_at,
+     embedding_model, prompt_version)
+VALUES (%s, %s, %s, 'decided', %s, %s::text[], %s, %s, %s, %s, %s)
 ON CONFLICT (thread_id) DO UPDATE SET
     query = EXCLUDED.query,
     proposal = EXCLUDED.proposal,
+    embedding_model = EXCLUDED.embedding_model,
+    prompt_version = EXCLUDED.prompt_version,
     status = 'decided',
     action = EXCLUDED.action,
     cre_ids = EXCLUDED.cre_ids,
@@ -190,7 +196,13 @@ class PostgresDecisionStore:
         with self._connection() as conn:
             conn.execute(
                 INSERT_PENDING,
-                (thread_id, proposal.query, Jsonb(proposal.model_dump(mode="json"))),
+                (
+                    thread_id,
+                    proposal.query,
+                    Jsonb(proposal.model_dump(mode="json")),
+                    proposal.embedding_model,
+                    proposal.prompt_version,
+                ),
             )
 
     def save_decision(self, decision: SavedDecision) -> None:
@@ -204,6 +216,8 @@ class PostgresDecisionStore:
             decision.reviewer,
             decision.note,
             decision.decided_at,
+            decision.proposal.embedding_model,
+            decision.proposal.prompt_version,
         )
         with self._connection() as conn:
             written = conn.execute(SAVE_DECISION, params).fetchone()

@@ -42,6 +42,21 @@ NONE_FIT_DESCRIPTION = (
     "true: the LLM verifier says none of the candidates fits the rule; false: at least one "
     "does; null: no verifier answer, or a proposal made before this field existed"
 )
+# Which configuration made a proposal (owner, 2026-12-09: the live service can run the
+# fine-tuned or the base embedding model, LIVE_EMBEDDING in .env). The workflow sets both
+# on every new proposal; None only on a proposal saved before these fields existed
+# (migrations/003_mapping_provenance.sql), made by the live service before step 6b went
+# live (base BAAI/bge-m3, prompt v3).
+EMBEDDING_MODEL_DESCRIPTION = (
+    "the embedding model whose live index found the candidates: 'step6-seed1' (step 6b's "
+    "fine-tuned bge-m3, seed 1) or 'BAAI/bge-m3' (the base model); null: a proposal made "
+    "before this field existed, i.e. before step 6b went live"
+)
+PROMPT_VERSION_DESCRIPTION = (
+    "the version of the prompt the LLM verifier was asked with ('v4': step 5's prompt, "
+    "which also asks for none_fit); null: a proposal made before this field existed, i.e. "
+    "before step 6b went live"
+)
 # A reviewer's name: spaces at both ends removed, then at least one character.
 ReviewerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -82,6 +97,8 @@ class MappingProposal(BaseModel):
     none_fit: bool | None = Field(default=None, description=NONE_FIT_DESCRIPTION)
     auto_accept_threshold: float | None = Field(description="None: never auto-accept")
     auto_accepted: bool
+    embedding_model: str | None = Field(default=None, description=EMBEDDING_MODEL_DESCRIPTION)
+    prompt_version: str | None = Field(default=None, description=PROMPT_VERSION_DESCRIPTION)
 
 
 class ReviewDecision(BaseModel):

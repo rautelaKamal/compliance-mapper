@@ -14,7 +14,9 @@ It puts the model at data/models/step6-seed1/ (gitignored) and the manifest next
 The live service never downloads anything itself: at start it checks that this folder
 holds exactly those weights (live_model_problems) and stops with the fetch command if not,
 so it can never quietly run on other weights or fall back to the base model. The model
-itself is loaded later, on the first mapping (live_wiring.LazyEmbedder).
+itself is loaded later, on the first mapping (live_wiring.LazyEmbedder). Running the
+public base model instead is an explicit choice in .env (LIVE_EMBEDDING=base,
+compliance_mapper/live_wiring.py), never a fallback.
 
 The CI eval gate stays on base BAAI/bge-m3 (docs/EVAL-GATE.md says why); tests never load
 these weights (they pass a fake embedder).
@@ -44,6 +46,11 @@ LIVE_WEIGHTS_SHA256 = {
 # (a test checks that), so anyone can verify it from git.
 LIVE_MANIFEST_SHA256 = "8e30b585ceec1fdad318e76519de128409665029a3a44787444e8e7dafb0a8bc"
 FETCH_COMMAND = "uv run python -m scripts.fetch_step6_model --seed 1"
+# Without the owner's read token the weights cannot be fetched; the public base model is
+# the other choice (LIVE_EMBEDDING in .env, compliance_mapper/live_wiring.py).
+BASE_HINT = (
+    "without access to the weights, outside Docker, set LIVE_EMBEDDING=base in .env (public model)"
+)
 
 
 def folder_sha256s(folder: Path) -> dict[str, str]:
@@ -111,8 +118,10 @@ def live_model_problems(
 def require_live_model(folder: Path = LIVE_MODEL_DIR, manifest: Path = LIVE_MANIFEST) -> Path:
     """Return the model folder if it holds seed 1's exact model; otherwise stop with why.
 
-    The message always ends with how to fix it. The fetch script refuses to overwrite, so
-    a wrong folder and manifest are deleted first, on purpose.
+    The message always ends with how to fix it: the fetch command (it needs the owner's
+    read token, HF_TOKEN in .env), or the base model for anyone without that token. The
+    fetch script refuses to overwrite, so a wrong folder and manifest are deleted first,
+    on purpose.
     """
     problems = live_model_problems(folder, manifest)
     if problems:
@@ -120,7 +129,7 @@ def require_live_model(folder: Path = LIVE_MODEL_DIR, manifest: Path = LIVE_MANI
             "live embedding model not usable: "
             + "; ".join(problems)
             + f". To fix: delete {folder} and {manifest} if they exist, then run "
-            + FETCH_COMMAND
+            + f"{FETCH_COMMAND} (needs HF_TOKEN in .env); or, {BASE_HINT}"
         )
     return folder
 

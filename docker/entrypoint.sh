@@ -16,9 +16,10 @@ set -eu
 
 ENV_FILE=/app/.env
 # Names that must never reach the app from the environment: the API token, the LLM keys,
-# the Gemini fallback switch, the LangSmith settings and the Hugging Face read token of
-# .env.example (the container never uses that token: the model is mounted).
-KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_GEMINI_FALLBACK LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT HF_TOKEN"
+# the Gemini fallback switch, the embedding model switch, the LangSmith settings and the
+# Hugging Face read token of .env.example (the container never uses that token: the model
+# is mounted).
+KEY_NAMES="MAPPER_API_TOKEN GROQ_API_KEY GEMINI_API_KEY LIVE_GEMINI_FALLBACK LIVE_EMBEDDING LIVE_TRACING LANGSMITH_API_KEY LANGSMITH_PROJECT LANGSMITH_ENDPOINT HF_TOKEN"
 
 say() {
     # A status line on stderr, like the app's own "[live] ..." lines.

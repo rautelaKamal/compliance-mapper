@@ -11,7 +11,7 @@ database and the LLM keys all stay on the deployed service.
 | | in-process server (`mcp_server.py`, README "MCP server") | remote server (`mcp_remote.py`, this page) |
 |---|---|---|
 | runs the search, model, database, LLM | on your machine | on the deployed service |
-| you need | Docker Postgres, the data, the live index, the fine-tuned model (private weights, `HF_TOKEN`), a Groq key | `uv` and a clone of this repo |
+| you need | Docker Postgres, the data, the live index, the fine-tuned model (private weights, `HF_TOKEN`) or the public base model (`LIVE_EMBEDDING=base`), a Groq key | `uv` and a clone of this repo |
 | tools | `map_control`, `get_topic` | the same two, same names, descriptions and result shapes |
 
 **Not published yet.** The remote server is not on PyPI or any MCP registry. For now you
@@ -143,7 +143,8 @@ See the README "MCP server" table for what each returns.
   error. The answer is the same `MapControlResult`: `thread_id`, `status`, `review_note`,
   the candidate topics in their final order, the verifier (or `verifier_error`),
   `none_fit` (true: the verifier says none of the topics fits; the review note then says
-  so first) and `accepted_cre_ids`.
+  so first), `accepted_cre_ids`, and which embedding model and prompt made the mapping
+  (`embedding_model`, `prompt_version`).
 - `get_topic(cre_id)` sends `GET {api_url}/topics/{cre_id}`. The id is URL-encoded, so it
   is always one path segment. The API's own "no topic with id ..." 404 gives the
   in-process error:

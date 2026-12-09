@@ -5,6 +5,7 @@ from functools import partial
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from compliance_mapper.db import Connection, connect
@@ -39,6 +40,8 @@ def proposal(query: str = "All admin logins need an OTP") -> MappingProposal:
         verifier_error=None,
         auto_accept_threshold=None,
         auto_accepted=False,
+        embedding_model="step6-seed1",
+        prompt_version="v4",
     )
 
 
@@ -148,6 +151,81 @@ def test_postgres_store_reject_and_auto_accept(db: Connection, empty_db_url: str
     check_reject_and_auto_accept(store)
     row = db.execute("SELECT cre_ids, status FROM mappings WHERE thread_id = 't-r'").fetchone()
     assert row == ([], "decided")
+
+
+@pytest.mark.db
+def test_postgres_store_copies_model_and_prompt_into_columns(
+    db: Connection, empty_db_url: str
+) -> None:
+    """Pending and decided rows carry the proposal's embedding model and prompt version."""
+    store = PostgresDecisionStore(partial(connect, empty_db_url))
+    store.add_pending("t-p", proposal())
+    store.save_decision(decision("t-auto", action="auto_accept"))  # a direct insert
+    store.add_pending("t-d", proposal())
+    store.save_decision(decision("t-d"))  # pending -> decided
+    rows = db.execute(
+        "SELECT thread_id, status, embedding_model, prompt_version FROM mappings ORDER BY 1"
+    ).fetchall()
+    assert rows == [
+        ("t-auto", "decided", "step6-seed1", "v4"),
+        ("t-d", "decided", "step6-seed1", "v4"),
+        ("t-p", "pending", "step6-seed1", "v4"),
+    ]
+
+
+@pytest.mark.db
+def test_a_pre_6b_row_keeps_null_and_reads_as_none(db: Connection, empty_db_url: str) -> None:
+    """A row saved before migration 003 has neither field: NULL columns, None when read."""
+    old = proposal().model_dump(mode="json")
+    del old["embedding_model"], old["prompt_version"]
+    db.execute(
+        "INSERT INTO mappings (thread_id, query, proposal, status) VALUES (%s, %s, %s, 'pending')",
+        ("t-old", old["query"], Jsonb(old)),
+    )
+    row = db.execute(
+        "SELECT embedding_model, prompt_version FROM mappings WHERE thread_id = 't-old'"
+    ).fetchone()
+    assert row == (None, None)
+    pending = PostgresDecisionStore(partial(connect, empty_db_url)).get("t-old")
+    assert isinstance(pending, PendingReview)
+    assert (pending.proposal.embedding_model, pending.proposal.prompt_version) == (None, None)
+
+
+@pytest.mark.db
+def test_a_pre_6b_row_decided_after_003_stays_null(db: Connection, empty_db_url: str) -> None:
+    """Deciding an old pending row writes its proposal back with null fields: still NULL."""
+    old = proposal().model_copy(update={"embedding_model": None, "prompt_version": None})
+    dumped = old.model_dump(mode="json")
+    del dumped["embedding_model"], dumped["prompt_version"]
+    db.execute(
+        "INSERT INTO mappings (thread_id, query, proposal, status) VALUES (%s, %s, %s, 'pending')",
+        ("t-old", old.query, Jsonb(dumped)),
+    )
+    store = PostgresDecisionStore(partial(connect, empty_db_url))
+    pending = store.get("t-old")
+    assert isinstance(pending, PendingReview)
+    saved = decision("t-old").model_copy(update={"proposal": pending.proposal})
+    store.save_decision(saved)
+    row = db.execute(
+        "SELECT status, embedding_model, prompt_version, proposal ->> 'embedding_model' "
+        "FROM mappings WHERE thread_id = 't-old'"
+    ).fetchone()
+    assert row == ("decided", None, None, None)
+    assert store.get("t-old") == saved
+
+
+@pytest.mark.db
+def test_mappings_table_refuses_a_column_that_differs_from_the_proposal(db: Connection) -> None:
+    """Each column is a copy of the proposal's field: the CHECKs refuse a mismatch."""
+    dumped = Jsonb(proposal().model_dump(mode="json"))
+    insert = (
+        "INSERT INTO mappings (thread_id, query, proposal, status, embedding_model, "
+        "prompt_version) VALUES (%s, 'q', %s, 'pending', %s, %s)"
+    )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute(insert, ("t-m", dumped, "BAAI/bge-m3", "v4"))  # proposal says step6-seed1
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute(insert, ("t-v", dumped, "step6-seed1", None))  # proposal says v4
 
 
 @pytest.mark.db

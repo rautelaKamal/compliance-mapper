@@ -42,6 +42,12 @@ export type MappingProposal = {
   // null: never auto-accept (the setting today).
   auto_accept_threshold: number | null;
   auto_accepted: boolean;
+  // Which configuration made the proposal: the embedding model whose live index found the
+  // candidates ("step6-seed1": step 6b's fine-tuned bge-m3; "BAAI/bge-m3": the base model)
+  // and the verifier's prompt version ("v4"). null: a proposal saved before these fields
+  // existed, i.e. before step 6b went live.
+  embedding_model: string | null;
+  prompt_version: string | null;
 };
 
 // A proposal waiting for a human, identified by its workflow thread id (PendingReview).

@@ -326,9 +326,21 @@ def live_embedding(env_path: Path = env_file.ENV_FILE) -> tuple[Embedder, str]:
 
 
 def open_pool(url: str, kwargs: dict[str, Any]) -> ConnectionPool[Any]:
-    """Open a small connection pool and wait until it has a connection."""
+    """Open a small connection pool and wait until it has a connection.
+
+    check=ConnectionPool.check_connection makes the pool test a connection (one empty
+    query) each time it hands one out, and replace it if the server closed it. Without
+    it, a Postgres restart left every pooled connection dead, and the first request on
+    each one failed with a 500 (seen live on 2026-12-09; owner exception 2026-12-10 in
+    CLAUDE.md). Nothing else changes: same pool sizes, same connections, same queries.
+    """
     pool: ConnectionPool[Any] = ConnectionPool(
-        url, kwargs=kwargs, min_size=1, max_size=POOL_MAX_SIZE, open=False
+        url,
+        kwargs=kwargs,
+        min_size=1,
+        max_size=POOL_MAX_SIZE,
+        open=False,
+        check=ConnectionPool.check_connection,
     )
     pool.open(wait=True)
     return pool

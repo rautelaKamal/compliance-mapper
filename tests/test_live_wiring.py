@@ -151,6 +151,36 @@ def test_refuses_while_langsmith_tracing_is_exported(
         build(ready_url)
 
 
+def test_the_pool_replaces_a_connection_the_server_closed(empty_db_url: str) -> None:
+    """After Postgres closes a pooled connection (as a restart does), the next use works.
+
+    The pool holds one connection (min_size=1). The test ends that connection's server
+    process from outside with pg_terminate_backend, the way a server restart ends it, and
+    waits until it is gone. Then it asks the pool for a connection: open_pool's check finds
+    the dead one, drops it and hands out a new one, so the query works instead of raising
+    psycopg.OperationalError ("server closed the connection unexpectedly"), as the live
+    API did on 2026-12-09.
+    """
+    import psycopg
+
+    from compliance_mapper.live_wiring import open_pool
+
+    pool = open_pool(empty_db_url, {"autocommit": True})
+    try:
+        with pool.connection() as conn:
+            dead_pid = conn.info.backend_pid
+        with psycopg.connect(empty_db_url, autocommit=True) as admin:
+            # the timeout (ms) makes Postgres wait until the process has really ended
+            ended = admin.execute("SELECT pg_terminate_backend(%s, 5000)", (dead_pid,)).fetchone()
+        assert ended == (True,)
+
+        with pool.connection() as conn:
+            assert conn.execute("SELECT 1").fetchone() == (1,)
+            assert conn.info.backend_pid != dead_pid
+    finally:
+        pool.close()
+
+
 def test_lazy_embedder_loads_the_model_once_on_first_use() -> None:
     """A process that only reviews never loads the model (one model at a time, 8 GB)."""
     from compliance_mapper.live_wiring import LazyEmbedder

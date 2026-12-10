@@ -30,7 +30,13 @@ without the owner.
 - Declared exception (owner, 2026-12-10): a UI-only polish in `ui/` (look and layout, Map
   page, Review queue, a new About page). No change to the API contract, retrieval, the
   verifier, scoring, `results/` or any number in a doc. The UI's security checks (host
-  check, token forwarding, body limits, Sec-Fetch-Site check) stay as they are.
+  check, token forwarding, body limits, Sec-Fetch-Site check) stay as they are. The same
+  exception covers, also on 2026-12-10, three copy fixes and dark mode (`ui/` only).
+- Declared exception (owner, 2026-12-10), robustness, no behaviour change: the live
+  service's connection pool checks a connection before handing it out
+  (`check=ConnectionPool.check_connection` in `live_wiring.open_pool`), so a Postgres
+  restart no longer turns into 500s (seen live on 2026-12-09). Same pools, connections and
+  queries; retrieval, the verifier, scoring and `results/` are untouched.
 
 ## Never add
 

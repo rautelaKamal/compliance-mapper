@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { ReviewForm } from "../components/ReviewForm";
 import { installFakeFetch, sentBody, sentRequests, type FakeReply } from "./fake-fetch";
-import { pendingReview, savedDecision, topicDetail } from "./fixtures";
+import { pendingReview, savedDecision, topicDetail, unjudgedProposal } from "./fixtures";
 
 /** Render the form for thread-1 with the given fake API answers. */
 function setup(replies: Record<string, FakeReply>) {
@@ -43,16 +43,65 @@ describe("ReviewForm decision choice", () => {
 
     await user.click(screen.getByLabelText(/^Accept/));
 
-    const group = screen.getByRole("group", { name: "Topics to accept (tick one or more)" });
-    expect(
-      within(group)
-        .getAllByRole("checkbox")
-        .map((box) => box.closest("li")?.textContent),
-    ).toEqual([
-      "MFA (111-111) suggested: match 90%",
-      "Sessions (222-222) suggested: related 40%",
-      "Logging (333-333) suggested: no match 5%",
+    // A confidence (with its hidden word) only for match and related: next to "no match" a
+    // percentage would read as a match score.
+    expect(acceptTexts()).toEqual([
+      "MFA (111-111) suggested: match 90% confidence",
+      "Sessions (222-222) suggested: related 40% confidence",
+      "Logging (333-333) suggested: no match",
     ]);
+    // "confidence" is for screen readers only; "no match" gets no hidden word either.
+    expect(hiddenTexts(/^MFA/)).toEqual(["suggested: ", " confidence"]);
+    expect(hiddenTexts(/^Logging/)).toEqual(["suggested: "]);
+  });
+
+  test("accept shows no confidence for candidates that were not judged", async () => {
+    installFakeFetch({});
+    const user = userEvent.setup();
+    render(
+      <ReviewForm pending={pendingReview("thread-1", unjudgedProposal())} onDecided={vi.fn()} />,
+    );
+
+    await user.click(screen.getByLabelText(/^Accept/));
+
+    expect(acceptTexts()).toEqual([
+      "Sessions (222-222) suggested: not judged",
+      "MFA (111-111) suggested: not judged",
+    ]);
+  });
+});
+
+/** Each accept checkbox's list item as one line of text, spaces at the ends removed. */
+function acceptTexts(): (string | undefined)[] {
+  const group = screen.getByRole("group", { name: "Topics to accept (tick one or more)" });
+  return within(group)
+    .getAllByRole("checkbox")
+    .map((box) => box.closest("li")?.textContent?.trim());
+}
+
+/** The screen-reader-only texts in the list item of the accept checkbox named by `name`. */
+function hiddenTexts(name: RegExp): (string | null)[] {
+  const item = screen.getByRole("checkbox", { name }).closest("li");
+  return Array.from(item?.querySelectorAll(".visually-hidden") ?? []).map((el) => el.textContent);
+}
+
+describe("ReviewForm waiting-since line", () => {
+  test("by default (the Map page) names the mapping and says since when it has waited", () => {
+    setup({});
+
+    const line = screen.getByText(/waiting since/);
+    expect(line.textContent).toMatch(/^Mapping thread-1, waiting since .+\.$/);
+    expect(line.querySelector('time[datetime="2026-12-03T12:00:00Z"]')).not.toBeNull();
+  });
+
+  test("with showWaitingSince false (the review panel) names only the mapping", () => {
+    installFakeFetch({});
+    render(<ReviewForm pending={pendingReview()} onDecided={vi.fn()} showWaitingSince={false} />);
+
+    const form = screen.getByRole("form", { name: "Review this mapping" });
+    expect(within(form).getByText("thread-1").closest("p")?.textContent).toBe("Mapping thread-1.");
+    expect(form.textContent).not.toMatch(/waiting since/i);
+    expect(form.querySelector("time")).toBeNull();
   });
 });
 

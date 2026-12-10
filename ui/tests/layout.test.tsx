@@ -1,11 +1,12 @@
-// The page frame: the top bar's navigation (and which page it marks as current), the footer
-// note, and the root layout that puts them around every page.
+// The page frame: the top bar's navigation (and which page it marks as current) and theme
+// switch, the footer note, and the root layout that puts them around every page.
 import { render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import RootLayout from "../app/layout";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteHeader } from "../components/shell/SiteHeader";
+import { THEME_SCRIPT } from "../lib/theme";
 
 // The address the mocked usePathname returns; each test sets it before rendering.
 const currentPage = vi.hoisted(() => ({ pathname: "/" }));
@@ -56,6 +57,21 @@ describe("SiteHeader", () => {
 
     expect(navLinks().filter((link) => link.hasAttribute("aria-current"))).toEqual([]);
   });
+
+  test("ends with the theme switch: System, Light and Dark, after the navigation", () => {
+    currentPage.pathname = "/";
+    render(<SiteHeader />);
+
+    const banner = screen.getByRole("banner");
+    const toggle = within(banner).getByRole("group", { name: "Theme" });
+    expect(within(toggle).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "System",
+      "Light",
+      "Dark",
+    ]);
+    const nav = within(banner).getByRole("navigation", { name: "Main" });
+    expect(nav.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("SiteFooter", () => {
@@ -89,5 +105,31 @@ describe("RootLayout", () => {
     expect(page.querySelector("footer")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
       FOOTER_NOTE,
     );
+  });
+
+  test("sets the theme before the first paint: the head script, and <html> expects it", () => {
+    currentPage.pathname = "/";
+    const markup = renderToStaticMarkup(
+      <RootLayout>
+        <p>Page body</p>
+      </RootLayout>,
+    );
+    const page = new DOMParser().parseFromString(markup, "text/html");
+
+    const scripts = page.head.querySelectorAll("script");
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0].textContent).toBe(THEME_SCRIPT);
+    // The server never knows the theme: the script sets it in the browser.
+    expect(page.documentElement.hasAttribute("data-theme")).toBe(false);
+
+    // suppressHydrationWarning is a React prop, not an HTML attribute, so it is read from
+    // the element the layout returns. It is on <html> only, not on <body>.
+    const html = RootLayout({ children: null });
+    expect(html.type).toBe("html");
+    expect(html.props.suppressHydrationWarning).toBe(true);
+    const [head, body] = html.props.children;
+    expect([head.type, body.type]).toEqual(["head", "body"]);
+    expect(body.props.suppressHydrationWarning).toBeUndefined();
+    expect(markup).not.toContain("suppressHydrationWarning");
   });
 });

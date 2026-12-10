@@ -108,7 +108,8 @@ export function ReviewPanel({ item, now, onClose, onDecided }: Props) {
             {now !== null && ` (${ageLabel(item.created_at, now)})`}
           </p>
           <ProposalView proposal={item.proposal} showQuery={false} />
-          <ReviewForm pending={item} onDecided={onDecided} />
+          {/* The form leaves out its own "waiting since": the line above already says it. */}
+          <ReviewForm pending={item} onDecided={onDecided} showWaitingSince={false} />
         </div>
       </div>
     </>

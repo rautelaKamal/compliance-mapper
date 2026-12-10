@@ -8,10 +8,17 @@ import { buildReviewDecision } from "../lib/review-request";
 import { ApiErrorMessage } from "./ApiErrorMessage";
 import styles from "./ReviewForm.module.css";
 import { TopicPicker, type CheckedTopic } from "./TopicPicker";
-import { confidencePercent } from "./ui/ConfidenceBar";
+import { ConfidenceText } from "./ui/ConfidenceBar";
+import { showsConfidence } from "./ui/confidence";
 import { VerdictBadge } from "./ui/VerdictBadge";
 
-type Props = { pending: PendingReview; onDecided: (decision: SavedDecision) => void };
+type Props = {
+  pending: PendingReview;
+  onDecided: (decision: SavedDecision) => void;
+  // Whether the line under the title also says since when the mapping has waited (default
+  // true, the Map page). The review panel passes false: it already says so above.
+  showWaitingSince?: boolean;
+};
 
 // The three choices, each with a short line on what it means (ReviewDecision in
 // live_models.py). The label is the first word, so "Accept", "Reject" and "Correct" are
@@ -26,9 +33,9 @@ const ACTIONS: { value: ReviewAction; label: string; hint: string }[] = [
  * The reviewer's decision on one pending mapping: accept / reject / correct, the topic ids
  * that go with it, the reviewer's name and an optional note. It sends
  * POST /review/{thread_id} and calls onDecided with the saved decision; API errors (404,
- * 409, 422, ...) are shown in the form.
+ * 409, 422, ...) are shown in the form. The mapping's id is always shown: reviewers use it.
  */
-export function ReviewForm({ pending, onDecided }: Props) {
+export function ReviewForm({ pending, onDecided, showWaitingSince = true }: Props) {
   const [reviewer, setReviewer] = useState("");
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
@@ -92,9 +99,16 @@ export function ReviewForm({ pending, onDecided }: Props) {
         <h2 id={`${formId}-h`} className={styles.title}>
           Review this mapping
         </h2>
+        {/* "Mapping <id>, waiting since <time>." or, without the time, "Mapping <id>." */}
         <p className={styles.meta}>
-          Mapping <code className={styles.mono}>{pending.thread_id}</code>, waiting since{" "}
-          <time dateTime={pending.created_at}>{exactTimeLabel(pending.created_at)}</time>.
+          Mapping <code className={styles.mono}>{pending.thread_id}</code>
+          {showWaitingSince && (
+            <>
+              , waiting since{" "}
+              <time dateTime={pending.created_at}>{exactTimeLabel(pending.created_at)}</time>
+            </>
+          )}
+          .
         </p>
       </div>
       <fieldset className={styles.group}>
@@ -197,7 +211,10 @@ type AcceptChoicesProps = {
   onToggle: (creId: string) => void;
 };
 
-/** One checkbox per proposed topic, for "accept"; the verifier's suggestion is shown beside. */
+/**
+ * One checkbox per proposed topic, for "accept"; the verifier's suggestion is shown beside:
+ * its verdict, and its confidence only for "match" and "related" (showsConfidence).
+ */
 function AcceptChoices({ formId, candidates, ticked, onToggle }: AcceptChoicesProps) {
   return (
     <fieldset className={styles.group}>
@@ -221,8 +238,11 @@ function AcceptChoices({ formId, candidates, ticked, onToggle }: AcceptChoicesPr
                 <span className={styles.checkSuggestion}>
                   <span className="visually-hidden">suggested: </span>
                   <VerdictBadge verdict={candidate.verdict} />{" "}
+                  {/* Always there, empty without a confidence, so the badges line up. */}
                   <span className={styles.checkConfidence}>
-                    {confidencePercent(candidate.confidence)}
+                    {showsConfidence(candidate.verdict) && (
+                      <ConfidenceText confidence={candidate.confidence} />
+                    )}
                   </span>
                 </span>
               </label>

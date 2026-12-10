@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import type { Candidate } from "../../lib/api-types";
 import { TopicDetailView } from "../TopicDetailView";
 import { ConfidenceBar } from "../ui/ConfidenceBar";
+import { showsConfidence } from "../ui/confidence";
 import { VerdictBadge } from "../ui/VerdictBadge";
 import styles from "./CandidateList.module.css";
 
@@ -25,9 +26,11 @@ type CandidateRowProps = { candidate: Candidate; position: number };
 
 /**
  * One candidate: its rank, name and id, then the verifier's verdict and confidence and the
- * search's own rank (reviewers compare the two orders). OpenCRE topics have no description:
- * a topic's text is the sections of standards linked to it, so "Show" opens those
- * (GET /topics/{id}) under the row. They load only when opened, and again on each opening.
+ * search's own rank (reviewers compare the two orders). The confidence is shown only for
+ * "match" and "related" (showsConfidence). OpenCRE topics have no description: a topic's
+ * text is the sections of standards linked to it, so "Show" opens those (GET /topics/{id})
+ * under the row, without the topic's name and id again: the row already shows both. They
+ * load only when opened, and again on each opening.
  */
 function CandidateRow({ candidate, position }: CandidateRowProps) {
   const [open, setOpen] = useState(false);
@@ -46,7 +49,13 @@ function CandidateRow({ candidate, position }: CandidateRowProps) {
           <span className={styles.verdict}>
             <VerdictBadge verdict={candidate.verdict} />
           </span>{" "}
-          <ConfidenceBar confidence={candidate.confidence} />{" "}
+          {/* Always in the row, empty for "no match" and "not judged", so the search ranks
+              still line up from row to row. */}
+          <span className={styles.confidence}>
+            {showsConfidence(candidate.verdict) && (
+              <ConfidenceBar confidence={candidate.confidence} />
+            )}
+          </span>{" "}
           <span className={styles.searchRank}>search rank {candidate.retriever_rank}</span>
         </span>{" "}
         {/* The label starts with the visible word, so speech commands still match it. */}
@@ -64,7 +73,7 @@ function CandidateRow({ candidate, position }: CandidateRowProps) {
       </div>
       {/* Always in the page, so aria-controls points at something; hidden while closed. */}
       <div id={detailsId} className={styles.details} hidden={!open}>
-        {open && <TopicDetailView creId={candidate.cre_id} headingLevel={3} />}
+        {open && <TopicDetailView creId={candidate.cre_id} headingLevel={3} showTitle={false} />}
       </div>
     </li>
   );

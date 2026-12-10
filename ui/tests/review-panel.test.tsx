@@ -57,6 +57,16 @@ describe("ReviewPanel", () => {
     expect(within(panel).getByLabelText("Reviewer name (required)")).toBeTruthy();
   });
 
+  test("says 'Waiting since' once, and the form still names the mapping", async () => {
+    await openPanel();
+
+    const panel = screen.getByRole("dialog", { name: "Review mapping" });
+    expect(panel.textContent?.match(/waiting since/gi)).toHaveLength(1);
+    expect(panel.querySelectorAll("time")).toHaveLength(1);
+    const form = within(panel).getByRole("form", { name: "Review this mapping" });
+    expect(within(form).getByText("thread-1").closest("p")?.textContent).toBe("Mapping thread-1.");
+  });
+
   test("makes the page behind it inert while it is open", async () => {
     const { user } = await openPanel();
 

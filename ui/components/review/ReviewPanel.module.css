@@ -3,12 +3,13 @@
    window, not placed in the page's flow. */
 
 /* Covers the whole window, top bar included, to show the page behind is paused (the parent
-   makes it inert as well). A light tint of the text colour; there is no scrim token. */
+   makes it inert as well). --color-scrim: a light tint of the text colour in light, a
+   darker veil in dark (tokens.css). */
 .scrim {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+  background: var(--color-scrim);
 }
 
 /* Width: half the content width less a 40 px gutter, 960 / 2 - 40 = 440 px, built from the
@@ -24,7 +25,7 @@
   display: flex;
   flex-direction: column;
   width: min(100%, calc(var(--content-max) / 2 - var(--space-10)));
-  background: var(--color-bg);
+  background: var(--color-raised);
   border-left: var(--border-width) solid var(--color-border);
   box-shadow: var(--shadow-panel);
 }

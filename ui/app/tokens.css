@@ -1,22 +1,34 @@
 /* Design tokens of the review UI: every colour, size and space the pages use. Pages and
    components refer to these variables, never to raw values, so the look stays consistent.
 
-   Direction (owner, 2026-12-10): calm, trustworthy, professional. Light theme, near-black
-   text, neutral greys, one indigo accent for primary actions and links. Colour shows
-   status only (match, related, no match, warning, error), and every status also has a
-   word, so nothing depends on colour alone.
+   Direction (owner, 2026-12-10): calm, trustworthy, professional. Near-black text on white
+   (light) or near-white text on a calm near-black (dark), neutral greys, one indigo accent
+   for primary actions and links. Colour shows status only (match, related, no match,
+   warning, error), and every status also has a word, so nothing depends on colour alone.
 
-   Contrast (WCAG AA, worked out from the sRGB values below; 4.5:1 is the bar for text):
-   text #18181b on white 17.7:1; muted #52525b on white 7.7:1; subtle #71717a on white
-   4.8:1 (use it only on white or --color-surface); accent #5e6ad2 on white 4.7:1, and
-   white on accent 4.7:1; each status text on its own status background 5.7:1 or more.
-   For the edge of a control, 3:1 is the bar: --color-border-control 3.4:1 on white. */
+   Two themes, one set of variables each: the light set in :root, the dark set under
+   :root[data-theme="dark"] with the same names. app/layout.tsx sets data-theme on <html>
+   before the first paint (lib/theme.ts), and the top bar's toggle changes it. Only colours,
+   shadows and color-scheme differ; sizes, spaces and type are shared.
+
+   Contrast (WCAG AA): 4.5:1 for text, 3:1 for the edge of a control, the focus ring and
+   the confidence bar. Every colour value is plain hex, one per line, so
+   tests/contrast.test.ts can read both sets and check every pair in lib/contrast.ts. The
+   ratios in the comments below are what that test computes. */
 
 :root {
-  /* Neutrals */
+  /* Native controls (scrollbars, checkboxes, radios, text fields) drawn for a light page */
+  color-scheme: light;
+
+  /* Neutrals. Text #18181b on white 17.7:1; muted #52525b on white 7.7:1; subtle #71717a
+     on white 4.8:1 and on --color-surface 4.6:1 (use it only on those two). */
   --color-bg: #ffffff;
   --color-surface: #fafafa;
   --color-surface-hover: #f4f4f5;
+  /* Raised surfaces: cards, the candidate and queue lists, the review side panel and the
+     chosen theme button. In light they are the page colour, set apart by their border; in
+     dark they are a step lighter than the page (below). */
+  --color-raised: #ffffff;
   --color-border: #e4e4e7;
   --color-border-strong: #d4d4d8;
   /* The edge of a text field: 3.4:1 on white, 3.3:1 on --color-surface, so the field is
@@ -26,14 +38,17 @@
   --color-text-muted: #52525b;
   --color-text-subtle: #71717a;
 
-  /* The one accent: primary actions, links, focus */
+  /* The one accent: primary actions, links, focus. Accent on white 4.7:1, white on accent
+     4.7:1; a link (--color-link, the same indigo here) on --color-surface 4.5:1. */
   --color-accent: #5e6ad2;
   --color-accent-hover: #4e59bd;
   --color-accent-text: #ffffff;
   --color-accent-soft: #eef0fb;
   --color-focus: #5e6ad2;
+  --color-link: #5e6ad2;
 
-  /* Status: text, background and border of each state */
+  /* Status: text, background and border of each state. Each text on its own background
+     5.7:1 or more. */
   --color-match-text: #1a6b35;
   --color-match-bg: #e8f5ec;
   --color-match-border: #b7dfc3;
@@ -49,6 +64,9 @@
   --color-error-text: #b42318;
   --color-error-bg: #fdecec;
   --color-error-border: #f5c2c0;
+
+  /* The tint over the page behind the review side panel: the text colour at 12% (1f) */
+  --color-scrim: #18181b1f;
 
   /* Type: Inter (set by app/layout.tsx as --font-inter), then the system stack */
   --font-sans:
@@ -90,6 +108,67 @@
   --content-max: 960px;
   --topbar-height: 56px;
 
-  /* Keyboard focus: a 2 px accent ring with a 2 px white gap, visible on any surface */
+  /* Keyboard focus: a 2 px accent ring with a 2 px gap in the page colour, visible on any
+     surface in both themes */
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+}
+
+/* The dark theme: the same variables, every colour redefined. Calm, not pure black: a
+   near-black page, surfaces a step lighter, near-white text, greys that stay clearly
+   secondary, and the same indigo, lightened for links and the focus ring. */
+:root[data-theme="dark"] {
+  /* Native controls drawn for a dark page */
+  color-scheme: dark;
+
+  /* Neutrals, a ladder from dark to light: the page, raised surfaces (cards, lists, the
+     side panel), grey areas (an opened row, the About figure), hover. Text #f7f8f8 on them
+     17.9:1, 16.8:1, 16.0:1 and 14.6:1; muted #a1a1aa 7.4:1, 7.0:1, 6.6:1 and 6.1:1; subtle
+     #8b8b94 on the page 5.6:1, raised 5.3:1, --color-surface 5.0:1. */
+  --color-bg: #0f1011;
+  --color-raised: #16171a;
+  --color-surface: #1b1c20;
+  --color-surface-hover: #232428;
+  --color-border: #26272c;
+  --color-border-strong: #33343a;
+  /* The edge of a text field: 3.9:1 on the page, 3.6:1 raised, 3.5:1 on --color-surface */
+  --color-border-control: #6e7079;
+  --color-text: #f7f8f8;
+  --color-text-muted: #a1a1aa;
+  --color-text-subtle: #8b8b94;
+
+  /* The accent. The primary button keeps the light theme's indigo, so white on it stays
+     4.7:1 (6.0:1 hovered; the hover darkens, as in light). Links and the focus ring use a
+     lighter indigo: a link 7.0:1 on the page, 6.6:1 raised, 6.3:1 on --color-surface. */
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #4e59bd;
+  --color-accent-text: #ffffff;
+  --color-accent-soft: #1e2140;
+  --color-focus: #8d95f2;
+  --color-link: #8d95f2;
+
+  /* Status: text, background and border of each state, re-tuned for dark. Each text on
+     its own background 6.4:1 or more. */
+  --color-match-text: #62b883;
+  --color-match-bg: #11241a;
+  --color-match-border: #22432f;
+  --color-related-text: #d9a85a;
+  --color-related-bg: #281f10;
+  --color-related-border: #4d3a1a;
+  --color-nomatch-text: #a1a1aa;
+  --color-nomatch-bg: #1e1f23;
+  --color-nomatch-border: #303137;
+  --color-warning-text: #d9a85a;
+  --color-warning-bg: #281f10;
+  --color-warning-border: #4d3a1a;
+  --color-error-text: #ec8f86;
+  --color-error-bg: #2b1516;
+  --color-error-border: #552527;
+
+  /* The tint behind the review side panel: black at 50% (80), which darkens the page; the
+     light theme's tint of the text colour would be a pale veil here */
+  --color-scrim: #00000080;
+
+  /* Shadows are barely seen on a dark page, so they are darker than in light */
+  --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-panel: 0 4px 16px rgb(0 0 0 / 0.5);
 }

@@ -31,6 +31,22 @@ describe("MapControl", () => {
     );
   });
 
+  test("the review form on the Map page still says since when the mapping has waited", async () => {
+    installFakeFetch({
+      "POST /api/map": { status: 200, body: { status: "pending_review", pending: pendingReview() } },
+    });
+    const user = userEvent.setup();
+    render(<MapControl />);
+
+    await user.type(screen.getByLabelText(/Security rule/), QUERY);
+    await user.click(screen.getByRole("button", { name: "Map this control" }));
+
+    const form = await screen.findByRole("form", { name: "Review this mapping" });
+    const line = within(form).getByText(/waiting since/);
+    expect(line.textContent).toMatch(/^Mapping thread-1, waiting since .+\.$/);
+    expect(line.querySelector('time[datetime="2026-12-03T12:00:00Z"]')).not.toBeNull();
+  });
+
   test("shows the verifier error when no LLM judged the candidates", async () => {
     installFakeFetch({
       "POST /api/map": {

@@ -1,6 +1,7 @@
-/* One topic: name and id, parent topics, and the sections of standards linked to it. The
-   view sits in three places (under a candidate on the Map page, in the review side panel,
-   on its own page), so everything stacks and wraps: it reads the same narrow and wide. */
+/* One topic: name and id (left out under a candidate row, which already shows both), parent
+   topics, and the sections of standards linked to it. The view sits in three places (under
+   a candidate on the Map page, in the review side panel, on its own page), so everything
+   stacks and wraps: it reads the same narrow and wide. */
 
 .topic {
   display: flex;

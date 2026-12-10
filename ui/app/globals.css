@@ -66,8 +66,10 @@ ol {
   padding-left: var(--space-6);
 }
 
+/* Links use --color-link: the accent indigo in light, a lighter indigo in dark, where the
+   button indigo would be too dark to read as text. */
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
   text-decoration: none;
 }
 
@@ -76,7 +78,7 @@ a:hover {
 }
 
 /* A link inside running text is underlined, so it is found without colour (WCAG 1.4.1): next
-   to muted text the accent alone is not different enough. Links that stand on their own
+   to muted text the link colour alone is not different enough. Links that stand on their own
    (navigation, lists of links, buttons) keep their own look through their class. */
 :where(p) a {
   text-decoration: underline;
@@ -338,7 +340,7 @@ legend {
 .panel {
   margin: 0 0 var(--space-6);
   padding: var(--space-5);
-  background: var(--color-bg);
+  background: var(--color-raised);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius);
 }

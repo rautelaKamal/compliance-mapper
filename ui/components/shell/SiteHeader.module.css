@@ -1,6 +1,7 @@
-/* The top bar: white, a hairline border at the bottom, the product name and the main
-   navigation. Its inner row has the same width and side padding as the page content, so
-   the name lines up with the page title. */
+/* The top bar: the page colour, a hairline border at the bottom, the product name, the
+   main navigation and the theme switch (ThemeToggle.module.css pushes it to the right
+   end). Its inner row has the same width and side padding as the page content, so the
+   name lines up with the page title. */
 
 .bar {
   background: var(--color-bg);
@@ -8,8 +9,10 @@
 }
 
 /* One row of --topbar-height. On a narrow screen the navigation wraps onto a second row
-   under the name instead of making the page scroll sideways. With one row, that row
-   stretches to the full height, so the current page's underline sits on the bottom edge. */
+   under the name instead of making the page scroll sideways, and the theme switch follows
+   it at that row's right end (or on a third row if it no longer fits). With one row, that
+   row stretches to the full height, so the current page's underline sits on the bottom
+   edge. */
 .inner {
   display: flex;
   flex-wrap: wrap;
@@ -32,10 +35,20 @@
   font-weight: var(--weight-semibold);
 }
 
-/* A small near-black rounded square: decoration only. */
+/* A small rounded square in the text colour (near-black in light, near-white in dark):
+   decoration only. */
 .mark {
   width: var(--space-4);
   height: var(--space-4);
   border-radius: calc(var(--radius) / 2);
   background: var(--color-text);
+}
+
+/* Narrow screens (CSS variables cannot be used in media queries): the name sits alone on
+   the first row, so a smaller gap lets the navigation and the theme switch share the
+   second row of a 390 px phone. */
+@media (max-width: 640px) {
+  .inner {
+    column-gap: var(--space-4);
+  }
 }

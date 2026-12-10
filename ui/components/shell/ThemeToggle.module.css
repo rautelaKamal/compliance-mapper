@@ -1,0 +1,74 @@
+/* The theme switch in the top bar (ThemeToggle.tsx): three icon buttons in one quiet track
+   (the page colour, with a border). The chosen one stands out: the grey surface (a step
+   lighter than the track in dark, a faint grey in light), the text colour and the edge of
+   a control (--color-border-control, 3:1 or more on both, in both themes), so it is found
+   without relying on a faint tint. The others are muted, 4.5:1 or more on the track. */
+
+/* margin-left: auto pushes the switch to the right end of the bar's row, also when the
+   navigation wraps under the product name on a narrow screen. */
+.group {
+  display: inline-flex;
+  align-self: center;
+  gap: calc(var(--space-1) / 2); /* 2 px */
+  margin-left: auto;
+  padding: calc(var(--space-1) / 2);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* 28 px square, the small button size in globals.css. */
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-6) + var(--space-1));
+  height: calc(var(--space-6) + var(--space-1));
+  padding: 0;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.option[aria-pressed="true"] {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border-control);
+}
+
+/* Drawn above its neighbours: the ring reaches 4 px outside the button, and a pressed
+   button next to it would otherwise paint over that side of the ring. */
+.option:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: calc(2 * var(--border-width)) solid transparent; /* shown in Windows high contrast */
+  box-shadow: var(--focus-ring);
+}
+
+/* Windows high-contrast mode draws every button edge in one system colour, so the edge no
+   longer marks the chosen button; the system's highlight colours mark it instead. */
+@media (forced-colors: active) {
+  .option[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/* The icons are drawn with lines in the button's text colour, so they follow the theme. */
+.icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

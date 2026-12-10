@@ -5,10 +5,10 @@ A small Next.js app (App Router, TypeScript strict) for the live mapping service
 
 | page | what it does | API calls |
 |---|---|---|
-| `/` Map | a rule goes in (1 to 4000 characters, the API's rule), typed or filled from four example rules; while it maps, a status line ("Searching 522 topics… verifying with the LLM"), the seconds elapsed and a quiet skeleton; the suggested topics come out as a ranked list in final order: rank, name, topic id, verdict badge, confidence bar with %, the search's own rank, and "Show" to open the topic's linked sections under the row; the review form follows | `POST /map`, then the review form's calls |
+| `/` Map | a rule goes in (1 to 4000 characters, the API's rule), typed or filled from four example rules; while it maps, a status line ("Searching 522 topics… verifying with the LLM"), the seconds elapsed and a quiet skeleton; the suggested topics come out as a ranked list in final order: rank, name, topic id, verdict badge, the confidence (bar and %, shown only for match and related, so a percentage next to "no match" can never read as a match score), the search's own rank, and "Show" to open the topic's linked sections under the row; the review form follows | `POST /map`, then the review form's calls |
 | `/review` Review queue | the mappings waiting for a human, oldest first, one row each: the rule (cut to one line), the top suggestion with its verdict badge, a "verifier: no candidate fits" or "verifier error" mark when it applies, and the age; a row opens a side panel (a full-screen sheet on phones) with the whole proposal and the review form | `GET /review` |
 | review form | the decision as three choices (Accept: tick one or more proposed topics; Reject: no ids; Correct: add topic ids one at a time, each checked and named first), reviewer name (required), optional note, one "Save decision" | `GET /topics/{id}` for each corrected id, `POST /review/{thread_id}` |
-| topic details | inline under a candidate ("Show"), or `/topics/{cre_id}`: the topic's name and the sections of standards experts linked to it (standard, section id, text, link) | `GET /topics/{cre_id}` |
+| topic details | inline under a candidate ("Show"; without the topic's name and id again, which the row shows), or `/topics/{cre_id}`: the topic's name and the sections of standards experts linked to it (standard, section id, text, link) | `GET /topics/{cre_id}` |
 | `/about` About | the problem in one sentence, the pipeline as a diagram, the final TEST result (recall@5 baseline → step 6b on the combined TEST set, the biggest number on the page, with the NIST headline and its CI under it, as EVAL-RULES section 5 asks), the auto-accept result and links to the repo and docs; every number is read from the committed `results/test/*.json` when the app is built (`lib/final-results.ts`), none is typed by hand | none: built once, static |
 
 What every page says plainly, because it is how the service works today:
@@ -25,16 +25,26 @@ What every page says plainly, because it is how the service works today:
 
 ## Look and feel
 
-Calm and plain (owner, 2026-12-10): a light theme, near-black text, neutral greys and one
-indigo accent for primary actions and links. Colour means status only (match green, related
+Calm and plain (owner, 2026-12-10): neutral greys and one indigo accent for primary actions
+and links, in a light and a dark theme. Colour means status only (match green, related
 amber, no match grey, errors red), and every status also has a word, so nothing depends on
-colour. Every colour, size and space is a CSS variable in [`app/tokens.css`](app/tokens.css),
-which also records the contrast of each text colour; `app/globals.css` holds the base styles
+colour. Every colour, size and space is a CSS variable in [`app/tokens.css`](app/tokens.css):
+one set per theme, with the same names, each colour's contrast recorded next to it and
+checked by `tests/contrast.test.ts` (WCAG AA in both themes: 4.5:1 for text, 3:1 for a
+control's edge, the focus ring and the confidence bar). `app/globals.css` holds the base styles
 and the shared classes (`btn`, `field`, `panel`, `message`, `page-header`, ...), and each
 component's own styles sit in a CSS Module next to it. No CSS framework and no new
 dependency. The font is Inter through Next.js's built-in `next/font/google`: the font files
 are fetched once when the app is built and then served by this app, so a browser never asks
 Google for them (the build needs internet access for that).
+
+**Light and dark.** The page follows the operating system's setting (`prefers-color-scheme`)
+until the reader picks System, Light or Dark with the switch at the end of the top bar; the
+choice is kept in `localStorage` (`compliance-mapper:theme`; if the browser blocks storage,
+it falls back to System). A small script in `<head>` (`lib/theme.ts`, a fixed string with no
+user input) sets `data-theme` on `<html>` before the first paint, so the page never flashes
+in the wrong theme; `<html>` alone carries `suppressHydrationWarning` for that attribute.
+Without JavaScript the page is light.
 
 API errors are shown with their status and the API's `detail`: 401 (the API refused the
 UI's token), 404 (unknown mapping or topic), 409 (already decided), 422 with a text (the
@@ -164,16 +174,18 @@ body sent. The sample data in `tests/fixtures.ts` is made up.
 | `tests/map-examples.test.tsx` | the four example rules; a chip fills the field without sending, and the filled rule is what is sent; the empty state before the first mapping, and not under an error |
 | `tests/map-progress.test.tsx` | the "Searching 522 topics… verifying with the LLM" status, the disabled button, the skeleton and the seconds counter (outside the status region) while mapping |
 | `tests/map-candidate-list.test.tsx` | a row's sections load only when opened; `aria-expanded` and `aria-controls`; collapse and reopen; a 404 inside the row |
-| `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action, and the message going away once the form changes; 404, 409, 422 (text and list) and 413 answers shown; the "Decision" radio group; verdict and % in the accept list |
+| `tests/review-form.test.tsx` | the request body of accept, reject and correct; correct checks each id first (404 for an unknown one); Enter in the id field; missing name or action, and the message going away once the form changes; 404, 409, 422 (text and list) and 413 answers shown; the "Decision" radio group; verdict in the accept list, with the confidence only for match and related; "waiting since" left out when the panel already shows it |
 | `tests/review-queue.test.tsx` | list in the API's order, the "no candidate fits" badge (only for `none_fit: true`), empty queue with its link to Map, error, the count in the status line, deciding removes an item and closes the panel, refresh, two saves that finish out of order |
 | `tests/review-row.test.tsx` | one queue row: the rule, top suggestion, verdict badge, marks and age; "no suggestion" without candidates; Tab reaches it and Enter or Space opens its panel |
 | `tests/review-panel.test.tsx` | the side panel: a modal dialog whose heading takes focus, the page behind it inert, Tab stays inside, Esc (also while typing) and Close close it and put focus back on the row, a decision closes it |
 | `tests/age.test.ts` | "just now", minutes, hours and days at their boundaries; an unreadable date; the exact-time label |
-| `tests/topic-detail.test.tsx` | name, linked sections list, links open in a new tab, a non-http address is not a link, 404 |
-| `tests/layout.test.tsx` | the navigation (Map, Review queue, About) and `aria-current` on the current page; the footer note; the frame (skip link first, `main#main`, the font class) |
+| `tests/topic-detail.test.tsx` | name, linked sections list, links open in a new tab, a non-http address is not a link, 404; without the title (`showTitle={false}`) the list heading takes its level |
+| `tests/layout.test.tsx` | the navigation (Map, Review queue, About) and `aria-current` on the current page; the footer note; the frame (skip link first, `main#main`, the font class); the theme switch at the end of the top bar; the head theme script and `suppressHydrationWarning` on `<html>` only |
+| `tests/theme.test.tsx` | the stored preference (missing, unknown, blocked storage: System), all six theme resolutions, the head script against a fake window, the switch (System by default, each choice sets the theme and stores it, a stored Dark is shown, System follows the operating system and stops when left), and no hydration warning |
+| `tests/contrast.test.ts` | reads both token sets in `app/tokens.css` and checks every pair in `lib/contrast.ts` (text, status badges, borders, focus ring, confidence bar) in both themes; both sets name the same colours |
 | `tests/about.test.tsx` | the About page with made-up numbers: the problem sentence, the four pipeline steps, the big number and its label, the NIST headline with its CI, the step table, the auto-accept line ("off" only when no threshold was chosen), the links |
 | `tests/final-results.test.ts` | the pooled recall@5 (case-weighted mean of the stored per-standard values); the loader on the real committed files, headline included; a missing file, a DEV split, a missing CI or mismatched case totals stop it |
-| `tests/ui-primitives.test.tsx` | the verdict badge (always a word) and the confidence bar (a whole percentage, the bar hidden from screen readers) |
+| `tests/ui-primitives.test.tsx` | the verdict badge (always a word), the confidence bar (a whole percentage read as "% confidence", the bar hidden from screen readers) and the rule that shows a confidence only for match and related |
 | `tests/lib.test.ts` | the pure helpers: request body builder, error text (including the 401 title), detail parsing, formatting |
 | `tests/forward.test.ts` | the server-side forwarding and the four route handlers, against a fake API; the 415, 403, 413 and dot-id 404 refusals; the token: sent as `Authorization: Bearer` on every forwarded request, a missing or blank one gives 500 without calling the API, the API's 401 passed back, and the token never in an answer to the browser or in the server log |
 
@@ -221,7 +233,7 @@ when it opens and back to the row when Esc or Close shuts it.
 
 ```
 app/layout.tsx                 frame: skip link, top bar, the page, "no login yet" footer
-app/tokens.css                 the design tokens: every colour, size and space
+app/tokens.css                 the design tokens: every colour, size and space, light and dark
 app/globals.css                base styles and the shared classes (btn, field, message, ...)
 app/icon.svg                   the site icon
 app/page.tsx                   Map
@@ -235,9 +247,11 @@ components/                    MapControl, ReviewQueue, ProposalView, ReviewForm
 components/map/                example rules, progress, empty state, ranked candidate list
 components/review/             the queue row and the review side panel
 components/about/              the About page's parts
-components/shell/              top bar and footer
-components/ui/                 the verdict badge and the confidence bar
+components/shell/              top bar, theme switch and footer
+components/ui/                 the verdict badge, the confidence bar and when to show it
 lib/age.ts                     "3 min ago" and the exact time, for the queue
+lib/theme.ts                   the theme preference, its storage and the head script
+lib/contrast.ts                WCAG contrast and the colour pairs tests/contrast.test.ts checks
 lib/final-results.ts           the About page's numbers, read from results/test/ at build
 lib/api-types.ts               the API's shapes (hand-written)
 lib/api-client.ts              browser-side calls to /api/...

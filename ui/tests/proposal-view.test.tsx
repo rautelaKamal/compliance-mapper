@@ -9,8 +9,9 @@ import { judgedProposal, noneFitProposal, topicDetail, unjudgedProposal } from "
 const NONE_FIT_SENTENCE = "The AI thinks none of these fit; consider searching manually.";
 
 /**
- * The ranked list's rows, each as one line of text: rank, name, id, verdict, confidence,
- * search rank and the "Show" button, with spaces collapsed.
+ * The ranked list's rows, each as one line of text: rank, name, id, verdict, confidence
+ * (match and related only, with its hidden word "confidence"), search rank and the "Show"
+ * button, with spaces collapsed.
  */
 function rowTexts(): string[] {
   const list = screen.getByRole("list", { name: /Candidates in final order/ });
@@ -23,10 +24,11 @@ describe("ProposalView", () => {
   test("shows the candidates in final order with verdict, confidence and search rank", () => {
     render(<ProposalView proposal={judgedProposal()} />);
 
+    // No percentage next to "no match": it would read as a match score.
     expect(rowTexts()).toEqual([
-      "1 MFA 111-111 match 90% search rank 2 Show",
-      "2 Sessions 222-222 related 40% search rank 1 Show",
-      "3 Logging 333-333 no match 5% search rank 3 Show",
+      "1 MFA 111-111 match 90% confidence search rank 2 Show",
+      "2 Sessions 222-222 related 40% confidence search rank 1 Show",
+      "3 Logging 333-333 no match search rank 3 Show",
     ]);
     expect(screen.getByRole("list", { name: "Candidates in final order (3)" })).toBeTruthy();
     expect(screen.getByText("fake/verifier")).toBeTruthy();
@@ -53,8 +55,8 @@ describe("ProposalView", () => {
     expect(screen.getByText("Verifier error: groq: RateLimitError (HTTP 429)")).toBeTruthy();
     expect(screen.getByText(/search \(retriever\) order, without verdicts/)).toBeTruthy();
     expect(rowTexts()).toEqual([
-      "1 Sessions 222-222 not judged no confidence search rank 1 Show",
-      "2 MFA 111-111 not judged no confidence search rank 2 Show",
+      "1 Sessions 222-222 not judged search rank 1 Show",
+      "2 MFA 111-111 not judged search rank 2 Show",
     ]);
   });
 
@@ -116,7 +118,9 @@ describe("ProposalView", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     await user.click(button);
 
-    expect(await screen.findByRole("heading", { name: /Multi-factor authentication/ })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: /linked to this topic by experts \(2\)/ }),
+    ).toBeTruthy();
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(sentRequests(fake)).toEqual(["GET /api/topics/111-111"]);
   });

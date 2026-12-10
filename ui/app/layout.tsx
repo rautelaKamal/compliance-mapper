@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { SiteFooter } from "../components/shell/SiteFooter";
 import { SiteHeader } from "../components/shell/SiteHeader";
+import { THEME_SCRIPT } from "../lib/theme";
 // The design tokens first: globals.css and every CSS Module read their variables.
 import "./tokens.css";
 import "./globals.css";
@@ -18,12 +19,23 @@ export const metadata: Metadata = {
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 /**
- * The frame of every page: a skip link, the top bar with the product name and navigation,
- * the page itself, and a footer that says plainly that there is no login yet.
+ * The frame of every page: the theme script, a skip link, the top bar with the product
+ * name, navigation and theme switch, the page itself, and a footer that says plainly that
+ * there is no login yet.
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    // The head script sets data-theme on <html> before React hydrates, so the browser's
+    // <html> differs from the server's on purpose. suppressHydrationWarning tells React to
+    // expect that, for this one element's own attributes only (not its children): the
+    // standard Next.js pattern for a theme set before the first paint.
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Runs before the first paint, so the page never flashes the wrong theme
+            (lib/theme.ts). Safe to inline: THEME_SCRIPT is a constant string written in
+            this repo, built only from two constants, with no user input in it. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a href="#main" className="skip-link">
           Skip to content

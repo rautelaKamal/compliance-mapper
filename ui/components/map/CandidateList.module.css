@@ -2,7 +2,9 @@
    no breakpoint and looks the same full width and in the ~420 px review side panel:
 
      1   Topic name  123-456                      [Show]
-         [match]  ▬▬▬ 90%   search rank 3                                                  */
+         [match]  ▬▬▬ 90%   search rank 3
+
+   A "no match" or "not judged" row leaves the bar's place empty (components/ui/confidence.ts). */
 
 .list {
   margin: 0;
@@ -10,7 +12,7 @@
   list-style: none;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-bg);
+  background: var(--color-raised);
   /* Keeps an opened row's grey background inside the rounded corners. */
   overflow: hidden;
 }
@@ -80,6 +82,15 @@
 .verdict {
   display: inline-flex;
   min-width: calc(var(--space-16) + var(--space-5));
+}
+
+/* The confidence bar's place: as wide as the bar (track, gap, 4ch of text-sm numbers in
+   ConfidenceBar.module.css) even when it is empty, so "search rank" lines up below. */
+.confidence {
+  display: inline-flex;
+  min-width: calc(var(--space-16) + var(--space-2) + 4ch);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .searchRank {

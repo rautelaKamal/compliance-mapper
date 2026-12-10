@@ -34,6 +34,41 @@ describe("TopicDetailView", () => {
     expect(sentRequests(fake)).toEqual(["GET /api/topics/111-111"]);
   });
 
+  test("keeps the name heading by default, as on the topic page", async () => {
+    installFakeFetch({ "GET /api/topics/111-111": { status: 200, body: topicDetail() } });
+    render(<TopicDetailView creId="111-111" headingLevel={3} />);
+
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Multi-factor authentication 111-111" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 4, name: /linked to this topic by experts \(2\)/ }),
+    ).toBeTruthy();
+  });
+
+  test("without the title, the list's heading takes the title's level and the rest stays", async () => {
+    installFakeFetch({ "GET /api/topics/111-111": { status: 200, body: topicDetail() } });
+    render(<TopicDetailView creId="111-111" headingLevel={3} showTitle={false} />);
+
+    // The list's heading carries the topic's name for screen readers only, so several
+    // opened rows do not all have the same heading; nothing shows the name on screen.
+    const listHeading = await screen.findByRole("heading", {
+      level: 3,
+      name: "Sections of standards linked to this topic by experts (2): Multi-factor authentication",
+    });
+    expect(listHeading.querySelector(".visually-hidden")?.textContent).toBe(
+      ": Multi-factor authentication",
+    );
+    // No heading with the topic's name as its title: the list's is the only one.
+    expect(screen.getAllByRole("heading")).toEqual([listHeading]);
+    expect(screen.queryByText("Multi-factor authentication")).toBeNull();
+    // The parent topics line and the list, still named by its heading.
+    expect(screen.getByText(/^Parent topics:/).textContent).toBe("Parent topics: 000-001");
+    expect(screen.getByRole("link", { name: "000-001" }).getAttribute("href")).toBe("/topics/000-001");
+    const list = screen.getByRole("list", { name: /linked to this topic by experts \(2\)/ });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+  });
+
   test("a section address that is not http(s) is shown as text, not as a link", async () => {
     const topic = topicDetail();
     topic.linked_sections = [{ ...topic.linked_sections[0], hyperlink: "javascript:alert(1)" }];

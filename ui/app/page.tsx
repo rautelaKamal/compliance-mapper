@@ -7,11 +7,13 @@ export const metadata: Metadata = { title: "Map a control" };
 export default function MapPage() {
   return (
     <>
-      <h1>Map a control</h1>
-      <p>
-        Write one security rule in plain English. The service suggests matching OpenCRE topics;
-        a reviewer then accepts, rejects or corrects the suggestion.
-      </p>
+      <header className="page-header">
+        <h1>Map a control</h1>
+        <p className="page-lead">
+          Write one security rule in plain English, see the OpenCRE topics it matches, then
+          accept, reject or correct them.
+        </p>
+      </header>
       <MapControl />
     </>
   );

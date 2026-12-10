@@ -3,6 +3,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { getTopic, type ApiFailure } from "../lib/api-client";
 import { ApiErrorMessage } from "./ApiErrorMessage";
+import styles from "./TopicPicker.module.css";
 
 // A topic id the reviewer added for "correct", with the name the API returned for it.
 export type CheckedTopic = { cre_id: string; name: string };
@@ -55,25 +56,35 @@ export function TopicPicker({ topics, onChange }: Props) {
   }
 
   return (
-    <fieldset>
-      <legend>Correct topics</legend>
-      <p id={hintId} className="hint">
+    <fieldset className={styles.picker}>
+      <legend className={styles.legend}>Correct topics</legend>
+      <p id={hintId} className={styles.hint}>
         Enter one topic id at a time (for example 123-456) and press &ldquo;Check and
         add&rdquo;. Each id is looked up first and its name shown below.
       </p>
-      <div className="inline-field">
-        <label htmlFor={inputId}>Topic id</label>
-        <input
-          id={inputId}
-          type="text"
-          value={idText}
-          aria-describedby={hintId}
-          onChange={(event) => setIdText(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <button type="button" onClick={() => void addTopic()} disabled={checking}>
-          {checking ? "Checking…" : "Check and add"}
-        </button>
+      <div className={styles.field}>
+        <label className="label" htmlFor={inputId}>
+          Topic id
+        </label>
+        <div className={styles.row}>
+          <input
+            id={inputId}
+            className={`input ${styles.input}`}
+            type="text"
+            value={idText}
+            aria-describedby={hintId}
+            onChange={(event) => setIdText(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void addTopic()}
+            disabled={checking}
+          >
+            {checking ? "Checking…" : "Check and add"}
+          </button>
+        </div>
       </div>
       {problem !== null && (
         <p role="alert" className="message message-error">
@@ -82,12 +93,16 @@ export function TopicPicker({ topics, onChange }: Props) {
       )}
       {failure !== null && <ApiErrorMessage status={failure.status} detail={failure.detail} />}
       {topics.length > 0 && (
-        <ul aria-label="Checked topics" className="checked-topics">
+        <ul aria-label="Checked topics" className={styles.list}>
           {topics.map((topic) => (
-            <li key={topic.cre_id}>
-              {topic.name} <code>{topic.cre_id}</code>{" "}
+            <li key={topic.cre_id} className={styles.item}>
+              <span className={styles.topic}>
+                <span className={styles.name}>{topic.name}</span>{" "}
+                <code className={styles.id}>{topic.cre_id}</code>
+              </span>{" "}
               <button
                 type="button"
+                className="btn btn-ghost btn-sm"
                 aria-label={`Remove topic ${topic.cre_id}`}
                 onClick={() => onChange(topics.filter((other) => other.cre_id !== topic.cre_id))}
               >

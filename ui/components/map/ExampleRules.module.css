@@ -1,0 +1,29 @@
+/* The "Try an example" row under the rule field: a label, then the example chips. */
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A long example wraps inside its chip instead of making the page scroll sideways. */
+.chips button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}

@@ -1,0 +1,95 @@
+/* The "Correct topics" box: an id field with "Check and add", then the checked topics. */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* The gap spaces the parts, so their own margins (e.g. of .message) go.
+   "fieldset" makes this rule win over a global class. */
+fieldset.picker > * {
+  margin: 0;
+}
+
+/* A fieldset's legend sits in its top border by default. Floated, it is an ordinary part
+   of the box instead (here a flex item), so it reads like a heading and the gap spaces it. */
+.legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.hint {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field > * {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1 1 calc(var(--space-16) * 2);
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.item + .item {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.topic {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: var(--text-md);
+  color: var(--color-text);
+}
+
+.id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}

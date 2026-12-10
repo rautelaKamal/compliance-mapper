@@ -1,0 +1,96 @@
+/* The review panel: on wide screens a full-height panel on the right; on small
+   screens a full-screen sheet. It sits above the page (z-index) because it is fixed to the
+   window, not placed in the page's flow. */
+
+/* Covers the whole window, top bar included, to show the page behind is paused (the parent
+   makes it inert as well). A light tint of the text colour; there is no scrim token. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+/* Width: half the content width less a 40 px gutter, 960 / 2 - 40 = 440 px, built from the
+   tokens because there is no panel-width token. Never wider than the window. Full window
+   height, over the top bar: the top bar is not sticky, so a panel starting under it would
+   leave a tinted strip above it once the page is scrolled. */
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, calc(var(--content-max) / 2 - var(--space-10)));
+  background: var(--color-bg);
+  border-left: var(--border-width) solid var(--color-border);
+  box-shadow: var(--shadow-panel);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* The heading only takes focus when the panel opens (tabindex="-1"); it is not a control,
+   so it gets no focus ring. */
+.heading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.heading:focus,
+.heading:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Only the body scrolls, so the heading and Close button stay in view. */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+/* The full rule, as typed: line breaks kept, long words wrapped. */
+.rule {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Small screens (CSS variables cannot be used in media queries): a full-screen sheet. */
+@media (max-width: 640px) {
+  .panel {
+    top: 0;
+    width: 100%;
+    border-left: 0;
+    box-shadow: none;
+  }
+
+  .header,
+  .body {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

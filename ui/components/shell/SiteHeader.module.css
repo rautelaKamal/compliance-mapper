@@ -1,0 +1,41 @@
+/* The top bar: white, a hairline border at the bottom, the product name and the main
+   navigation. Its inner row has the same width and side padding as the page content, so
+   the name lines up with the page title. */
+
+.bar {
+  background: var(--color-bg);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* One row of --topbar-height. On a narrow screen the navigation wraps onto a second row
+   under the name instead of making the page scroll sideways. With one row, that row
+   stretches to the full height, so the current page's underline sits on the bottom edge. */
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: stretch;
+  align-items: stretch;
+  column-gap: var(--space-8);
+  min-height: var(--topbar-height);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-10);
+  margin: 0;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* A small near-black rounded square: decoration only. */
+.mark {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: calc(var(--radius) / 2);
+  background: var(--color-text);
+}

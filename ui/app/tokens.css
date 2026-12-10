@@ -1,0 +1,95 @@
+/* Design tokens of the review UI: every colour, size and space the pages use. Pages and
+   components refer to these variables, never to raw values, so the look stays consistent.
+
+   Direction (owner, 2026-12-10): calm, trustworthy, professional. Light theme, near-black
+   text, neutral greys, one indigo accent for primary actions and links. Colour shows
+   status only (match, related, no match, warning, error), and every status also has a
+   word, so nothing depends on colour alone.
+
+   Contrast (WCAG AA, worked out from the sRGB values below; 4.5:1 is the bar for text):
+   text #18181b on white 17.7:1; muted #52525b on white 7.7:1; subtle #71717a on white
+   4.8:1 (use it only on white or --color-surface); accent #5e6ad2 on white 4.7:1, and
+   white on accent 4.7:1; each status text on its own status background 5.7:1 or more.
+   For the edge of a control, 3:1 is the bar: --color-border-control 3.4:1 on white. */
+
+:root {
+  /* Neutrals */
+  --color-bg: #ffffff;
+  --color-surface: #fafafa;
+  --color-surface-hover: #f4f4f5;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
+  /* The edge of a text field: 3.4:1 on white, 3.3:1 on --color-surface, so the field is
+     seen (WCAG 1.4.11 asks 3:1 for the boundary of a control) */
+  --color-border-control: #8a8a92;
+  --color-text: #18181b;
+  --color-text-muted: #52525b;
+  --color-text-subtle: #71717a;
+
+  /* The one accent: primary actions, links, focus */
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #4e59bd;
+  --color-accent-text: #ffffff;
+  --color-accent-soft: #eef0fb;
+  --color-focus: #5e6ad2;
+
+  /* Status: text, background and border of each state */
+  --color-match-text: #1a6b35;
+  --color-match-bg: #e8f5ec;
+  --color-match-border: #b7dfc3;
+  --color-related-text: #8a5300;
+  --color-related-bg: #fdf3e1;
+  --color-related-border: #f0d29b;
+  --color-nomatch-text: #52525b;
+  --color-nomatch-bg: #f4f4f5;
+  --color-nomatch-border: #e4e4e7;
+  --color-warning-text: #8a5300;
+  --color-warning-bg: #fdf3e1;
+  --color-warning-border: #f0d29b;
+  --color-error-text: #b42318;
+  --color-error-bg: #fdecec;
+  --color-error-border: #f5c2c0;
+
+  /* Type: Inter (set by app/layout.tsx as --font-inter), then the system stack */
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xl: 28px; /* page title (h1) */
+  --text-lg: 20px; /* section title (h2) */
+  --text-md: 15px; /* body */
+  --text-sm: 13px; /* hints, ids, badges, footer */
+  --text-display: 56px; /* the one big number on the About page */
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Space: a 4 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Shape: subtle 1 px borders, 8 px radius, almost no shadow */
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --shadow-subtle: 0 1px 2px rgb(24 24 27 / 0.05);
+  --shadow-panel: 0 4px 16px rgb(24 24 27 / 0.08); /* the review side panel only */
+
+  /* Layout */
+  --content-max: 960px;
+  --topbar-height: 56px;
+
+  /* Keyboard focus: a 2 px accent ring with a 2 px white gap, visible on any surface */
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+}

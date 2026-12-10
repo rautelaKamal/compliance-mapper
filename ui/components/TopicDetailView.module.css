@@ -1,0 +1,108 @@
+/* One topic: name and id, parent topics, and the sections of standards linked to it. The
+   view sits in three places (under a candidate on the Map page, in the review side panel,
+   on its own page), so everything stacks and wraps: it reads the same narrow and wide. */
+
+.topic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The name, then the id in muted mono; the id moves to the next line if there is no room. */
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  margin: 0;
+}
+
+.creId {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.parents {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.idLink {
+  font-family: var(--font-mono);
+}
+
+/* Loading, and "no sections": a quiet line. */
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.linked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.listTitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* Hairlines between the sections, none at the sides: light, not a boxed table. */
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.section {
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* Standard, section id and link on one line; the link keeps to the right edge. */
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.standard {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.sectionId {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.open,
+.noLink {
+  margin-left: auto;
+}
+
+.open {
+  font-weight: var(--weight-medium);
+}
+
+/* Muted, not subtle: the view may sit on a grey surface, where subtle text is too faint. */
+.noLink {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.sectionText {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}

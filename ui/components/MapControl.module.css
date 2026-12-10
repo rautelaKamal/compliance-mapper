@@ -1,0 +1,81 @@
+/* The rule composer (field, examples, button and status line) and the results area. */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* The gap spaces the parts, so their own margins (e.g. of the global .field) go.
+   "form" makes this rule win over a global class. */
+form.composer > * {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field > * {
+  margin: 0;
+}
+
+.textarea {
+  width: 100%;
+  min-height: calc(var(--space-16) * 2);
+  resize: vertical;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+
+.hint {
+  margin: 0;
+  flex: 1 1 calc(var(--space-16) * 4);
+}
+
+.counter {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Proposal, review form or saved decision, one under the other. */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+  min-width: 0;
+}
+
+/* The gap spaces the parts, so their own margins (e.g. of .panel or .message) go. */
+div.results > * {
+  margin: 0;
+}

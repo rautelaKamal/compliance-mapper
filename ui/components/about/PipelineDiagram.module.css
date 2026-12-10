@@ -1,0 +1,71 @@
+/* The pipeline diagram: four boxes joined by arrows. Narrow screens (the default here)
+   stack the boxes with a downward arrow between them; wide screens put them side by side.
+   Each arrow sits in the gap after its box, in a square as wide as that gap. */
+
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+}
+
+.card {
+  flex: 1;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+}
+
+.text {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+/* Narrow: the arrow sits in the gap below its box, turned to point down. */
+.arrow {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  font-size: var(--text-lg);
+  color: var(--color-text-subtle);
+  transform: translateX(-50%) rotate(90deg);
+}
+
+/* Wide: four boxes in a row, each arrow in the gap to the right of its box. CSS variables
+   cannot be used in media queries, so this width is the one raw size here: about where
+   four boxes still have room for their text. */
+@media (min-width: 900px) {
+  .steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
+
+  .arrow {
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+  }
+}

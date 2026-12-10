@@ -12,19 +12,24 @@ describe("TopicDetailView", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Multi-factor authentication 111-111" }),
     ).toBeTruthy();
-    const table = screen.getByRole("table", { name: /linked to this topic by experts \(2\)/ });
-    const rows = within(table).getAllByRole("row").slice(1);
-    const firstCells = within(rows[0]).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(firstCells.slice(0, 3)).toEqual([
-      "ASVS",
-      "V2.8.1",
-      "Verify that time-based OTPs have a defined lifetime.",
-    ]);
-    const link = within(rows[0]).getByRole("link", { name: /Open ASVS V2.8.1/ });
+    // The sections are a list named by a heading one level below the topic's.
+    expect(
+      screen.getByRole("heading", { level: 3, name: /linked to this topic by experts \(2\)/ }),
+    ).toBeTruthy();
+    const list = screen.getByRole("list", { name: /linked to this topic by experts \(2\)/ });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByText("ASVS")).toBeTruthy();
+    expect(within(items[0]).getByText("V2.8.1")).toBeTruthy();
+    expect(
+      within(items[0]).getByText("Verify that time-based OTPs have a defined lifetime."),
+    ).toBeTruthy();
+    const link = within(items[0]).getByRole("link", { name: /Open ASVS V2.8.1/ });
     expect(link.getAttribute("href")).toBe("https://example.org/asvs#v2.8.1");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(within(rows[1]).queryByRole("link")).toBeNull();
+    expect(within(items[1]).queryByRole("link")).toBeNull();
+    expect(within(items[1]).getByText("No link")).toBeTruthy();
     expect(screen.getByRole("link", { name: "000-001" }).getAttribute("href")).toBe("/topics/000-001");
     expect(sentRequests(fake)).toEqual(["GET /api/topics/111-111"]);
   });

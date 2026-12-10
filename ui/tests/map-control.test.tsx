@@ -1,9 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { MapControl } from "../components/MapControl";
 import { installFakeFetch, sentBody, sentRequests } from "./fake-fetch";
 import { QUERY, pendingReview, savedDecision, unjudgedProposal } from "./fixtures";
+
+/** The ranked list of suggested topics. */
+function candidateList(): HTMLElement {
+  return screen.getByRole("list", { name: /Candidates in final order/ });
+}
 
 describe("MapControl", () => {
   test("sends the rule (spaces trimmed) and shows the unreviewed candidates and the review form", async () => {
@@ -19,7 +24,7 @@ describe("MapControl", () => {
     expect(await screen.findByText("Unreviewed suggestions")).toBeTruthy();
     expect(sentRequests(fake)).toEqual(["POST /api/map"]);
     expect(sentBody(fake, 0)).toEqual({ query: QUERY });
-    expect(screen.getByRole("cell", { name: "MFA" })).toBeTruthy();
+    expect(within(candidateList()).getByText("MFA")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Review this mapping" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe(
       "Done: 3 suggested topics, waiting for review.",
@@ -133,9 +138,7 @@ describe("MapControl", () => {
     expect(await screen.findByText("Unreviewed suggestions")).toBeTruthy();
     expect(screen.getByText(/^Nothing here is decided/).textContent).toBe(
       "Nothing here is decided until a reviewer accepts, rejects or corrects it. " +
-        "Auto-accept is off, so every mapping waits for a human. " +
-        "The verdicts and confidences come from an LLM verifier: they are suggestions too, " +
-        "not answers.",
+        "Auto-accept is off, so every mapping waits for a human.",
     );
 
     await user.type(screen.getByLabelText("Reviewer name (required)"), "rev-1");
@@ -144,7 +147,7 @@ describe("MapControl", () => {
     await screen.findByRole("heading", { name: "Decision saved" });
 
     // After it: the proposal is still shown, but only the LLM-suggestions sentence is left.
-    expect(screen.getByRole("cell", { name: "MFA" })).toBeTruthy();
+    expect(within(candidateList()).getByText("MFA")).toBeTruthy();
     expect(screen.queryByText(/Nothing here is decided/)).toBeNull();
     expect(screen.queryByText(/every mapping waits for a human/)).toBeNull();
     expect(screen.queryByText("Unreviewed suggestions")).toBeNull();

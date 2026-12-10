@@ -1,0 +1,18 @@
+/* The footer: small, muted text above a hairline border, lined up with the page content. */
+
+.footer {
+  background: var(--color-bg);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6);
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: 0;
+}

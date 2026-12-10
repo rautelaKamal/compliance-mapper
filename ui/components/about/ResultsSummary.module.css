@@ -1,0 +1,132 @@
+/* The final TEST result: one big number in a quiet card, then a small table. Colour is
+   not used for meaning here: the baseline is muted, the final number is full text colour. */
+
+.figure {
+  margin: 0;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Narrow screens get three quarters of the display size, so both numbers and the arrow
+   fit on one line of a phone; wide screens get the full size (below). */
+.value {
+  font-size: calc(var(--text-display) * 0.75);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.before {
+  color: var(--color-text-muted);
+}
+
+.arrow {
+  font-weight: var(--weight-regular);
+  color: var(--color-text-subtle);
+}
+
+.sideLabel {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.caption {
+  margin-top: var(--space-4);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+}
+
+.definition {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.table {
+  width: 100%;
+  margin-top: var(--space-6);
+  border-collapse: collapse;
+  font-size: var(--text-md);
+  background: var(--color-bg);
+}
+
+.tableCaption {
+  padding: 0 0 var(--space-2);
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.table thead th {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.table tbody th {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.table td {
+  color: var(--color-text-muted);
+}
+
+.table .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.final th,
+.final .number {
+  font-weight: var(--weight-semibold);
+}
+
+.more {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* See PipelineDiagram.module.css: CSS variables cannot be used in media queries, so this
+   width is a raw size, roughly where two full-size numbers fit side by side. */
+@media (min-width: 480px) {
+  .value {
+    font-size: var(--text-display);
+  }
+}
+
+/* The NIST headline under the big number: body size, the text colour, a little space. */
+.headlineLine {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-md);
+  color: var(--color-text);
+}

@@ -1,0 +1,211 @@
+/* The review form: a segmented Accept / Reject / Correct choice, the topics that go with
+   it, the reviewer's name, a note and "Save decision". Works full width and in the
+   ~420 px review side panel. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* The gap spaces the parts, so their own margins (e.g. of .field or .message) go.
+   "form" makes this rule win over a global class. */
+form.form > * {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* A fieldset without its default frame: the legend reads like a field label. */
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+/* The segmented control: three real radio buttons, side by side in one frame. */
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.segment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: var(--border-width) solid var(--color-border-strong);
+}
+
+.segment:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.segment:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.segment:hover {
+  background: var(--color-surface-hover);
+}
+
+/* The chosen segment: accent frame and tint, plus the filled radio and a bolder word, so
+   the choice also reads in greyscale. */
+.segment:has(.radio:checked) {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-accent);
+}
+
+.segment:has(.radio:checked) .segmentLabel {
+  font-weight: var(--weight-semibold);
+}
+
+/* Keyboard focus shows on the whole segment instead of on the small radio. */
+.segment:has(.radio:focus-visible) {
+  position: relative;
+  box-shadow: var(--focus-ring);
+}
+
+.segment:has(.radio:checked):has(.radio:focus-visible) {
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-accent), var(--focus-ring);
+}
+
+.radio:focus-visible {
+  outline: calc(2 * var(--border-width)) solid transparent; /* shown in Windows high contrast */
+  box-shadow: none;
+}
+
+.segmentTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.radio {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.segmentLabel {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.segmentHint {
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--color-text-muted);
+}
+
+/* The proposed topics to tick for "accept", as a framed list. */
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.check + .check {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.checkbox {
+  flex: none;
+  margin: var(--space-1) 0 0;
+  accent-color: var(--color-accent);
+}
+
+.checkLabel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.checkName {
+  min-width: 0;
+  font-size: var(--text-md);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.checkSuggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checkConfidence {
+  min-width: var(--space-8);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  width: 100%;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}

@@ -1,0 +1,28 @@
+/* The document links: one row each, separated by thin lines, link above its description. */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.link {
+  align-self: flex-start;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.detail {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}

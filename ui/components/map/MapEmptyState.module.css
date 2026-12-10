@@ -1,0 +1,23 @@
+/* The quiet box where results will appear, before the first mapping. */
+
+.empty {
+  padding: var(--space-6);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.text {
+  margin: 0 auto;
+  max-width: calc(var(--space-16) * 8);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}

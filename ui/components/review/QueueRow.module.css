@@ -1,0 +1,148 @@
+/* One row of the review queue: a full-width button on a single line, with a 1 px divider
+   between rows. Secondary text uses --color-text-muted, not --color-text-subtle: the subtle
+   grey drops below 4.5:1 on the hover background. */
+
+.item + .item {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--space-12);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The list has rounded corners; the first and last rows follow them, so a hover or open
+   background does not poke out past the border. */
+.item:first-child .row {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+
+.item:last-child .row {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+/* The row whose review panel is open, so it is still clear which one is being reviewed. */
+.rowOpen,
+.rowOpen:hover {
+  background: var(--color-accent-soft);
+}
+
+/* position: relative lifts the ring above the next row's divider. */
+.row:focus-visible {
+  position: relative;
+  outline: calc(2 * var(--border-width)) solid transparent; /* shown in Windows high contrast */
+  box-shadow: var(--focus-ring);
+}
+
+/* The rule takes the free space and is cut to one line; the full text opens in the panel. */
+.rule {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--weight-medium);
+}
+
+/* Suggestion, badges and age on the right; at most half the row, so the rule stays readable. */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A long topic name is cut, never the badges or the age. */
+.suggestion {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta > :not(.suggestion) {
+  flex-shrink: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+/* A warning, so the warning colours; the words say it as well. */
+.noneFit {
+  color: var(--color-warning-text);
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  font-weight: var(--weight-medium);
+}
+
+/* Muted on purpose: the proposal still has candidates, only without verdicts. */
+.verifierError {
+  color: var(--color-text-muted);
+  background: transparent;
+  border-color: var(--color-border-strong);
+}
+
+/* Right-aligned with even digit widths, so the ages line up down the list. */
+.age {
+  min-width: var(--space-16);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small screens (CSS variables cannot be used in media queries): rule on the first line,
+   suggestion, badges and age on the second. */
+@media (max-width: 640px) {
+  .row {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  .rule {
+    flex-basis: 100%;
+  }
+
+  .meta {
+    max-width: 100%;
+  }
+
+  .age {
+    min-width: 0;
+    text-align: left;
+  }
+}

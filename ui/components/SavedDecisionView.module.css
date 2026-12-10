@@ -1,0 +1,56 @@
+/* A saved decision: a green frame and heading (success is a status), then its facts. The
+   heading says "Decision saved" in words, so it reads without colour. */
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* "section" makes the green frame win over the global .panel border. */
+section.saved {
+  border-color: var(--color-match-border);
+}
+
+/* The gap spaces the parts. "section" makes this rule win over a global class. */
+section.saved > * {
+  margin: 0;
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--color-match-text);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+}
+
+.facts dt {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* The rule and the note as typed: their line breaks kept. */
+.query {
+  white-space: pre-wrap;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

@@ -1,0 +1,120 @@
+/* The ranked list of candidate topics. Each row has two lines at every width, so it needs
+   no breakpoint and looks the same full width and in the ~420 px review side panel:
+
+     1   Topic name  123-456                      [Show]
+         [match]  ▬▬▬ 90%   search rank 3                                                  */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  /* Keeps an opened row's grey background inside the rounded corners. */
+  overflow: hidden;
+}
+
+.item + .item {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.open {
+  background: var(--color-surface);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "rank topic toggle"
+    ". signals signals";
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.rank {
+  grid-area: rank;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.topic {
+  grid-area: topic;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.signals {
+  grid-area: signals;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Same width for every badge, so the confidence bars line up from row to row. */
+.verdict {
+  display: inline-flex;
+  min-width: calc(var(--space-16) + var(--space-5));
+}
+
+.searchRank {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toggle {
+  grid-area: toggle;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A small chevron drawn with two borders: down when closed, up when open. */
+.chevron {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-right: var(--border-width) solid currentColor;
+  border-bottom: var(--border-width) solid currentColor;
+  transform: translateY(calc(var(--space-1) * -0.5)) rotate(45deg);
+}
+
+.toggle[aria-expanded="true"] .chevron {
+  transform: translateY(calc(var(--space-1) * 0.5)) rotate(-135deg);
+}
+
+.details {
+  padding: 0 var(--space-4) var(--space-4) calc(var(--space-4) + var(--space-6) + var(--space-3));
+  min-width: 0;
+}
+
+.details[hidden] {
+  display: none;
+}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { ReviewForm } from "../components/ReviewForm";
@@ -20,6 +20,41 @@ async function typeReviewer(user: UserEvent, name: string) {
 }
 
 const SAVE = { name: "Save decision" };
+
+describe("ReviewForm decision choice", () => {
+  test("is three radio buttons in a 'Decision' group, none chosen at first", async () => {
+    const { fake, user } = setup({});
+
+    const group = screen.getByRole("group", { name: "Decision" });
+    const radios = within(group).getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.map((radio) => radio.value)).toEqual(["accept", "reject", "correct"]);
+    expect(radios.map((radio) => radio.checked)).toEqual([false, false, false]);
+    expect(within(group).getByRole("radio", { name: /^Accept/ })).toBe(radios[0]);
+    expect(within(group).getByRole("radio", { name: /^Reject/ })).toBe(radios[1]);
+    expect(within(group).getByRole("radio", { name: /^Correct/ })).toBe(radios[2]);
+
+    await user.click(screen.getByLabelText(/^Reject/));
+    expect(radios.map((radio) => radio.checked)).toEqual([false, true, false]);
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  test("accept lists the proposed topics with their suggested verdict and confidence", async () => {
+    const { user } = setup({});
+
+    await user.click(screen.getByLabelText(/^Accept/));
+
+    const group = screen.getByRole("group", { name: "Topics to accept (tick one or more)" });
+    expect(
+      within(group)
+        .getAllByRole("checkbox")
+        .map((box) => box.closest("li")?.textContent),
+    ).toEqual([
+      "MFA (111-111) suggested: match 90%",
+      "Sessions (222-222) suggested: related 40%",
+      "Logging (333-333) suggested: no match 5%",
+    ]);
+  });
+});
 
 describe("ReviewForm request bodies", () => {
   test("accept sends the ticked proposed topics in the proposal's order", async () => {

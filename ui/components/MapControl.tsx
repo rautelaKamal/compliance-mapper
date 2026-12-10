@@ -4,13 +4,18 @@ import { useId, useState, type FormEvent } from "react";
 import { mapControl, type ApiResult } from "../lib/api-client";
 import { MAX_QUERY_CHARS, type MapResponse, type SavedDecision } from "../lib/api-types";
 import { ApiErrorMessage } from "./ApiErrorMessage";
+import styles from "./MapControl.module.css";
+import { ExampleRules } from "./map/ExampleRules";
+import { MapEmptyState } from "./map/MapEmptyState";
+import { ElapsedSeconds, MAPPING_STATUS, ResultsSkeleton } from "./map/MappingProgress";
 import { ProposalView } from "./ProposalView";
 import { ReviewForm } from "./ReviewForm";
 import { SavedDecisionView } from "./SavedDecisionView";
 
 /**
  * The "Map a control" page body: a rule goes in (POST /map), the suggested topics come out,
- * and the review form for that mapping follows right below.
+ * and the review form for that mapping follows right below. Before the first mapping the
+ * results area explains what will come back; while mapping it shows a quiet skeleton.
  */
 export function MapControl() {
   const [query, setQuery] = useState("");
@@ -36,43 +41,64 @@ export function MapControl() {
     setMapping(false);
   }
 
+  /** Put new text in the rule field (typed or an example) and drop an outdated message. */
+  function changeQuery(text: string) {
+    setQuery(text);
+    setProblem(null);
+  }
+
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className="panel">
-        <div className="field">
-          <label htmlFor={`${fieldId}-query`}>Security rule (control), in plain English</label>
+      <form onSubmit={handleSubmit} noValidate className={`panel ${styles.composer}`}>
+        <div className={`field ${styles.field}`}>
+          <label className="label" htmlFor={`${fieldId}-query`}>
+            Security rule (control), in plain English
+          </label>
           <textarea
             id={`${fieldId}-query`}
+            className={`input ${styles.textarea}`}
             rows={5}
             value={query}
             required
             maxLength={MAX_QUERY_CHARS}
-            aria-describedby={`${fieldId}-hint`}
-            onChange={(event) => setQuery(event.target.value)}
+            aria-describedby={`${fieldId}-hint ${fieldId}-count`}
+            onChange={(event) => changeQuery(event.target.value)}
           />
-          <p id={`${fieldId}-hint`} className="hint">
-            1 to {MAX_QUERY_CHARS} characters ({query.length} used). The keyword search reads only
-            the first line, so put the key words there.
-          </p>
+          <div className={styles.meta}>
+            <p id={`${fieldId}-hint`} className={`hint ${styles.hint}`}>
+              The keyword search reads only the first line, so put the key words there.
+            </p>
+            <p id={`${fieldId}-count`} className={styles.counter}>
+              {query.length} / {MAX_QUERY_CHARS} characters
+            </p>
+          </div>
         </div>
+        <ExampleRules onPick={changeQuery} />
         {problem !== null && (
           <p role="alert" className="message message-error">
             {problem}
           </p>
         )}
-        <button type="submit" className="primary" disabled={mapping}>
-          {mapping ? "Mapping…" : "Map this control"}
-        </button>
-        <p role="status" className="hint">
-          {statusText(mapping, result)}
-        </p>
+        <div className={styles.actions}>
+          <button type="submit" className="btn btn-primary" disabled={mapping}>
+            {mapping ? "Mapping…" : "Map this control"}
+          </button>
+          <p role="status" className={styles.status}>
+            {statusText(mapping, result)}
+          </p>
+          {mapping && <ElapsedSeconds />}
+        </div>
       </form>
-      {result !== null && !result.ok && (
-        <ApiErrorMessage status={result.status} detail={result.detail} />
-      )}
-      {result !== null && result.ok && (
-        <MapResult answer={result.data} decision={decision} onDecided={setDecision} />
-      )}
+      <div className={styles.results}>
+        {mapping && <ResultsSkeleton />}
+        {!mapping && result === null && <MapEmptyState />}
+        {result !== null && !result.ok && (
+          <ApiErrorMessage status={result.status} detail={result.detail} />
+        )}
+        {result !== null && result.ok && (
+          <MapResult answer={result.data} decision={decision} onDecided={setDecision} />
+        )}
+      </div>
     </>
   );
 }
@@ -80,7 +106,7 @@ export function MapControl() {
 /** The live status line, read out by screen readers when it changes. */
 function statusText(mapping: boolean, result: ApiResult<MapResponse> | null): string {
   if (mapping) {
-    return "Mapping… the search and the LLM verifier can take a minute.";
+    return MAPPING_STATUS;
   }
   if (result !== null && result.ok && result.data.status === "pending_review") {
     const count = result.data.pending.proposal.candidates.length;

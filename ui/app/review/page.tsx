@@ -7,11 +7,13 @@ export const metadata: Metadata = { title: "Review queue" };
 export default function ReviewPage() {
   return (
     <>
-      <h1>Review queue</h1>
-      <p>
-        Mappings waiting for a human decision, oldest first. Each one is an unreviewed
-        suggestion until a reviewer decides.
-      </p>
+      <div className="page-header">
+        <h1>Review queue</h1>
+        <p className="page-lead">
+          Mappings waiting for a human decision, oldest first. Each one is only a suggestion
+          until a reviewer decides.
+        </p>
+      </div>
       <ReviewQueue />
     </>
   );

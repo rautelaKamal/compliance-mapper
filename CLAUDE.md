@@ -22,6 +22,16 @@ are the answer key. Every change is scored with recall@k and MRR against that ke
 Do not pull later-week work forward. Ask the owner before doing anything outside the
 current week's scope.
 
+## Code freeze (owner, 2026-12-09)
+
+The mapper's code is frozen since CI went green on `92e0130` (2026-12-09). Change nothing
+without the owner.
+
+- Declared exception (owner, 2026-12-10): a UI-only polish in `ui/` (look and layout, Map
+  page, Review queue, a new About page). No change to the API contract, retrieval, the
+  verifier, scoring, `results/` or any number in a doc. The UI's security checks (host
+  check, token forwarding, body limits, Sec-Fetch-Site check) stay as they are.
+
 ## Never add
 
 Pinecone, FAISS, LlamaIndex, fine-tuning, Kubernetes, Redis.

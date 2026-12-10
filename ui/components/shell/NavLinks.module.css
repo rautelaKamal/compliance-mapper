@@ -1,0 +1,55 @@
+/* The main navigation in the top bar (components/NavLinks.tsx). Links are muted; the
+   current page's link is in the text colour with a 2 px accent line on the bar's bottom
+   edge. Hover only changes the colour, so the line always means "you are here". */
+
+.nav {
+  display: flex;
+}
+
+.list {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each item is as tall as the bar; the link sits in its middle. The item is the reference
+   box of the current page's line (position: relative). */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--space-10);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-8);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.link[aria-current="page"] {
+  color: var(--color-text);
+}
+
+/* The line: placed against the item, over the bar's 1 px bottom border. */
+.link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: calc(-1 * var(--border-width));
+  left: 0;
+  height: calc(2 * var(--border-width)); /* 2 px */
+  background: var(--color-accent);
+}

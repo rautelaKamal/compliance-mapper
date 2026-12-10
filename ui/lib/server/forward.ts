@@ -124,6 +124,53 @@ export async function readJsonPost(
   return { body };
 }
 
+// The connection-level failures, before any answer came back, after which a GET is tried
+// once more (owner, 2026-12-10): the API's side reset the connection (ECONNRESET), it was
+// closed under a request being written (EPIPE), or undici, Node's fetch, found a kept-alive
+// connection closed ("other side closed", UND_ERR_SOCKET; or "socket hang up"). Anything
+// else, such as a refused connection (the API is down) or a bad address, is not retried.
+const RESET_CODES = new Set(["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"]);
+const RESET_MESSAGES = /socket hang up|other side closed/i;
+
+/**
+ * True when a fetch error is one of those connection-level failures. Node's fetch throws a
+ * TypeError("fetch failed") whose cause (or the cause's cause) carries the code, so the
+ * chain of causes is followed a few steps.
+ */
+export function isConnectionReset(error: unknown): boolean {
+  let current: unknown = error;
+  for (let step = 0; step < 4 && current instanceof Error; step += 1) {
+    const code = (current as { code?: unknown }).code;
+    if ((typeof code === "string" && RESET_CODES.has(code)) || RESET_MESSAGES.test(current.message)) {
+      return true;
+    }
+    current = current.cause;
+  }
+  return false;
+}
+
+/**
+ * fetch, and for a GET only, once more if the first try broke at the connection level
+ * before any answer (isConnectionReset). A GET only reads, so sending it twice is safe. A
+ * POST is never sent twice: POST /map spends LLM quota and adds a review item, and POST
+ * /review saves a decision. Any other error, and a second failure, is thrown as it is.
+ */
+export async function fetchWithOneRetry(
+  url: string,
+  init: RequestInit,
+  method: "GET" | "POST",
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (method !== "GET" || !isConnectionReset(error)) {
+      throw error;
+    }
+    console.error(`the connection to the mapping API broke before an answer; GET ${url} once more`);
+    return await fetch(url, init);
+  }
+}
+
 /**
  * Send one request to the mapping API, with the API token, and return its answer: same
  * status, same body, same content type, so the browser sees the API's own error details
@@ -133,6 +180,17 @@ export async function readJsonPost(
  * that says where to set it, and the server log gets one line without any value. If the
  * API cannot be reached at all, the answer is a 502 with a JSON detail. The API's address
  * goes to the server log only, not to the browser. The token goes only to the API.
+ *
+ * Every request asks for its connection to be closed after the answer ("connection:
+ * close"), so this server never keeps an idle connection to the API and never reuses one
+ * the API has closed. Before (owner, 2026-12-10): Node's fetch kept an idle connection for
+ * 4 s (its default, measured), the API (uvicorn 0.55.0, timeout_keep_alive at its default
+ * of 5 s) closes one after 5 s, and that 1 s margin slipped once: a GET /topics went out on
+ * a connection the API had just closed, and the browser got a 502. Node's fetch has no
+ * setting for its own idle time without adding the undici package; with "close" it is 0 s,
+ * below the API's 5 s. Opening a new connection to the API, on this machine, costs nothing
+ * a reader notices. A GET that still breaks before any answer is tried once more
+ * (fetchWithOneRetry).
  */
 export async function forwardToApi(
   method: "GET" | "POST",
@@ -145,7 +203,10 @@ export async function forwardToApi(
     return Response.json({ detail: NO_TOKEN_DETAIL }, { status: 500 });
   }
   const url = `${apiBaseUrl()}${path}`;
-  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    connection: "close",
+  };
   const init: RequestInit = { method, cache: "no-store", headers };
   if (body !== undefined) {
     init.body = body;
@@ -153,7 +214,7 @@ export async function forwardToApi(
   }
   let answer: Response;
   try {
-    answer = await fetch(url, init);
+    answer = await fetchWithOneRetry(url, init, method);
   } catch {
     console.error(`could not reach the mapping API at ${url}`);
     return Response.json({ detail: "could not reach the mapping API" }, { status: 502 });

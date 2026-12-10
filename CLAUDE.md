@@ -37,6 +37,13 @@ without the owner.
   (`check=ConnectionPool.check_connection` in `live_wiring.open_pool`), so a Postgres
   restart no longer turns into 500s (seen live on 2026-12-09). Same pools, connections and
   queries; retrieval, the verifier, scoring and `results/` are untouched.
+- Declared exception (owner, 2026-12-10), the UI's 502 fix, `ui/lib/server/forward.ts` only:
+  every request to the API sends `connection: close` (the UI keeps no idle connection: 0 s,
+  below uvicorn's `timeout_keep_alive` of 5 s; Node's `fetch` default was 4 s, measured),
+  and a GET that breaks at the connection level before any answer (ECONNRESET, EPIPE, a
+  closed keep-alive connection, socket hang up) is sent once more. A POST is never retried.
+  The host check, token forwarding, body limits and Sec-Fetch-Site check are unchanged.
+  After this fix the code is frozen again, `ui/` included.
 
 ## Never add
 

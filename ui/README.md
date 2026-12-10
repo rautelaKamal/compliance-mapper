@@ -92,6 +92,15 @@ type unchanged. They forward only those four endpoints, nothing else on the API.
   time (`next build` lists all four `/api` routes as dynamic).
 - The forwarding sets no timeout of its own. `POST /map` runs retrieval and an LLM call, so
   it can take a while.
+- Each request to the API asks for its connection to be closed after the answer
+  (`connection: close`), so this server never keeps an idle connection and never reuses one
+  the API has closed (owner, 2026-12-10). Before, Node's `fetch` kept an idle connection for
+  4 s (its default, measured) and the API (uvicorn, `timeout_keep_alive` 5 s, its default)
+  closes one after 5 s; that 1 s margin slipped once and a `GET /topics` got a 502. Node's
+  `fetch` has no setting for its own idle time without adding the `undici` package.
+- A GET whose connection breaks before any answer (a reset, a closed keep-alive connection,
+  a socket hang up) is sent once more; a second failure gives the same 502. A POST is never
+  sent twice: `POST /map` spends LLM quota and `POST /review` saves a decision.
 
 ## The API token
 
@@ -187,6 +196,7 @@ body sent. The sample data in `tests/fixtures.ts` is made up.
 | `tests/final-results.test.ts` | the pooled recall@5 (case-weighted mean of the stored per-standard values); the loader on the real committed files, headline included; a missing file, a DEV split, a missing CI or mismatched case totals stop it |
 | `tests/ui-primitives.test.tsx` | the verdict badge (always a word), the confidence bar (a whole percentage read as "% confidence", the bar hidden from screen readers) and the rule that shows a confidence only for match and related |
 | `tests/lib.test.ts` | the pure helpers: request body builder, error text (including the 401 title), detail parsing, formatting |
+| `tests/forward-retry.test.ts` | the 502 fix: a GET retried once after a reset or a closed keep-alive connection succeeds (directly and through its route), a second failure is the same 502, a POST is never sent twice, a refused connection is not retried, every request asks for `connection: close` |
 | `tests/forward.test.ts` | the server-side forwarding and the four route handlers, against a fake API; the 415, 403, 413 and dot-id 404 refusals; the token: sent as `Authorization: Bearer` on every forwarded request, a missing or blank one gives 500 without calling the API, the API's 401 passed back, and the token never in an answer to the browser or in the server log |
 
 ## Pinned versions
